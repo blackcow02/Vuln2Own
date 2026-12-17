@@ -18,7 +18,7 @@ Status: Open · In progress · Done · Cut
 - [x] 2. Synthetic world + parsers — `gensynth` (CMDB, directory, deploy log, tickets, image labels, KEV/EPSS feeds), `ingest` Trivy + SARIF; CrowdStrike exports/parser deferred to the end (pending sample)
 - [x] 3. Imports + merge + infer — current-state rule (absence = resolved, 20% partial-export guard), exact/fuzzy merge, Nexus client + prompts/schemas, store queries (ccfac63); CrowdStrike CSV import wiring deferred
 - [ ] 3a. Live Nexus Auto check — served model reporting confirmed (`deepseek-v4p1-flash-1214-ultrafast`, 906 ms); still to verify ~1,000-call concurrency/rate limits
-- [ ] 4. Triage pipeline + wall — evidence, 4 calls per case (owner, priority, reachability, fix), SSE events, needs review, team digests
+- [x] 4. Triage pipeline + wall — evidence, 4 calls per case (owner, priority, reachability, fix), event hub, needs review, team digests (2dab66a); HTTP/SSE endpoints and wall UI in UI slice
 - [ ] 5. Scanning + scheduler — Trivy/Scout capability detection, cache + digest pin, report history, diffs, agreement view; flexible schedules + digest pre-check; Docker Scout credentials and schedules in Settings, persisted to SQLite
 - [ ] 6. UI pages — Overview, Vulnerabilities (table/cards, filters, drawer), Resources, Scans & reports, Triage runs, My team/digests, Settings (Scout creds, schedules, timezone), case actions
 - [ ] 7. Ship — Dockerfile + Fly config, README, demo script, Nexus dashboard screenshots
