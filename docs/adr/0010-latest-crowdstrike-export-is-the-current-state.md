@@ -1,0 +1,51 @@
+# 0010. Latest CrowdStrike export is the current state
+
+- Status: Accepted
+- Date: 2026-12-17
+- Source: docs/research/2026-12-17-research/
+
+## Context
+
+Exports are periodic snapshots. A finding missing from the newest export is
+probably resolved, but a partial export could falsely close real issues.
+Engineers also need to signal that a fix has shipped without unverified claims
+closing a case.
+
+## Decision
+
+**Current-state rule.** The latest CrowdStrike export is treated as the
+current state of every host it covers:
+
+- Present before and now → still open, last seen updated.
+- Not seen before → new.
+- Absent and its host is in the export → resolved, with the resolving import.
+- Absent and its host is missing from the export → stays open, flagged "host
+  missing" for review.
+- A resolved finding reported again → reopened, keeping its full history.
+
+Guard against partial exports: if an import is missing more than a set share of
+the hosts in the previous one, it is held for confirmation before anything is
+resolved. A merged case is resolved only when every contributing source's
+latest report no longer contains it. Containers and repos follow the same rule
+per image or repo.
+
+**"Mark fixed" waits for the next scan.** Setting a case fixed sets its status
+to "Fixed · awaiting next scan". It does not resolve the case; the next scan or
+CrowdStrike import confirms the fix under the current-state rule, or the case
+stays open if the finding is still reported. The action is recorded in the case
+history with who and when, and can be undone
+(`POST /api/v1/cases/{id}/fixed`).
+
+## Consequences
+
+- Resolution is automatic and auditable, with dates and import ids.
+- Partial exports cannot silently close findings; they are held or flagged.
+- Status always reflects scanner truth; engineer intent is visible in between.
+
+## Alternatives considered
+
+- **Treat any absence as resolved:** partial exports would close real issues.
+- **Resolve immediately when an engineer marks fixed:** hides findings that
+  are still present.
+- **Manual closure only:** loses the "resolved itself" demo moment and adds
+  busywork.

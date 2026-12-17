@@ -1,0 +1,28 @@
+# Tasks
+
+Status: Open · In progress · Done · Cut
+
+## Phase 0 — Docs
+
+- [x] ADRs 0001–0013 (`docs/adr/`)
+- [x] `docs/design.md` skeleton (as-built)
+- [x] `docs/tasks.md` running list
+
+## Phase 1 — Implementation
+
+- [ ] 1. Foundation — core types + Service, config, SQLite store + migrations, server + `/healthz`, auth (seeded accounts, sessions, CSRF)
+- [ ] 2. Synthetic world + parsers — `gensynth`, `ingest` (CrowdStrike, Trivy, SARIF), `enrich` (bundled KEV/EPSS)
+- [ ] 3. Imports + merge + infer — CrowdStrike import flow, current-state rule, exact/fuzzy merge with undo/review queue, Nexus client + prompts
+- [ ] 4. Triage pipeline + wall — evidence, four parallel judgments + fix drafts, SSE events, replay mode
+- [ ] 5. Scanning — Trivy/Scout capability detection, cache + digest pin, report history, diffs, agreement view
+- [ ] 6. UI pages — Overview, Vulnerabilities (table/cards, filters, drawer), Resources, Scans & reports, Triage runs, My team/digests, case actions
+- [ ] 7. Ship — Dockerfile + Fly config, README, demo script, Nexus dashboard screenshots
+
+## Cut order (from design summary)
+
+- [ ] Services page
+- [ ] Teams page
+- [ ] Settings page
+- [ ] In-app Scout scanning
+- [ ] In-app Trivy scanning
+- [ ] Hosting
