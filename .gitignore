@@ -31,7 +31,7 @@ Thumbs.db
 .vscode/
 
 # Scratch and local-only files
-tmp/
+/tmp/
 hack-notes
 vuln2own-files.zip
 /zscaler-root-ca.crt
