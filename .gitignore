@@ -36,6 +36,8 @@ hack-notes
 vuln2own-files.zip
 /zscaler-root-ca.crt
 /zscaler-root-ca.pem
+/.devcontainer/zscaler-root-ca.crt
+/.devcontainer/zscaler-root-ca.pem
 /SUMMARY-20261216.md
 /.devcontainer/Dockerfile-copy
 /mockup-cve-triage-wall.html
