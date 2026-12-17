@@ -206,7 +206,10 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 			calls = (len(candidates) + batchSize - 1) / batchSize
 			res, err := merge.FuzzyMerge(ctx, im.model, candidates, batchSize)
 			if err != nil {
-				return core.ImportSummary{}, fmt.Errorf("fuzzy merge: %w", err)
+				// Without a working model (e.g. no API key) the import still
+				// applies exact matching and the current-state rule; fuzzy
+				// merges are skipped.
+				res = merge.FuzzyResult{}
 			}
 			incomingByID := make(map[string]core.Finding, len(unmatched))
 			for _, f := range unmatched {

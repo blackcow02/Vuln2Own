@@ -221,6 +221,37 @@ func TestImportSequence(t *testing.T) {
 	}
 }
 
+type failingModel struct{}
+
+func (failingModel) Call(context.Context, string, string, string, any) error {
+	return errors.New("HTTP 401: missing api key")
+}
+
+func TestImportWithoutModelFallsBackToExact(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	imp := New(st, failingModel{}, nil)
+
+	s1, err := imp.Import(ctx, "dec-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0)
+	if err != nil {
+		t.Fatalf("import with failing model: %v", err)
+	}
+	if s1.Status != "done" || s1.NewCount != 9 || s1.MergedCount != 0 {
+		t.Fatalf("summary = %+v", s1)
+	}
+	s2, err := imp.Import(ctx, "dec-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0)
+	if err != nil {
+		t.Fatalf("second import: %v", err)
+	}
+	if s2.NewCount != 2 || s2.ResolvedCount != 1 {
+		t.Fatalf("dec 5 summary = %+v", s2)
+	}
+}
+
 func TestHeldPartialImportAndConfirm(t *testing.T) {
 	ctx := context.Background()
 	imp, st, _ := setup(t)
