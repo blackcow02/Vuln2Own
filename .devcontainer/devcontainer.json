@@ -1,0 +1,93 @@
+{
+  "name": "Fireworks AI Hackathon 2026-12",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2.7.1": {
+      "installZsh": false,
+      "configureZshAsDefaultShell": false,
+      "username": "claudeuser",
+      "upgradePackages": false
+    },
+    // Go toolchain. Pin to the version `go version` prints after the first build.
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "latest"
+    }
+    //"ghcr.io/devcontainers/features/php:1": {
+    //  "version": "8.5"
+    //},
+    //"ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+    //  "moby": false
+    //}
+  },
+
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+
+  // Runs on the host before the container is created: make sure mount sources exist.
+  "initializeCommand": "mkdir -p \"${localWorkspaceFolder}/../../worktrees/personal/${localWorkspaceFolderBasename}\" \"$HOME/.claude-fireworks\" && touch \"$HOME/.empty\"",
+
+  "mounts": [
+    // --- the two repos this system spans ---
+    //"source=${localEnv:HOME}/source/repos/work/CareValue.Blue,target=${localEnv:HOME}/source/repos/work/CareValue.Blue,type=bind",
+
+    // --- read-only, no changes allowed ---
+    //"source=${localEnv:HOME}/source/repos/work/CareValue.Sam.E,target=${localEnv:HOME}/source/repos/work/CareValue.Sam.E,type=bind,readonly",
+
+    // --- shared components library ---
+    //"source=${localEnv:HOME}/source/repos/work/CareValue.Components,target=${localEnv:HOME}/source/repos/work/CareValue.Components,type=bind",
+
+    // --- shadow real secrets with an empty file (create ~/.empty first) ---
+    //"source=${localEnv:HOME}/.empty,target=${localEnv:HOME}/source/repos/work/CareValue.Blue/.env,type=bind,readonly",
+    //"source=${localEnv:HOME}/.empty,target=${localEnv:HOME}/source/repos/work/CareValue.Blue.Api/src/app/.env,type=bind,readonly",
+
+    // --- worktree tree (agent can create/remove branches here) ---
+    "source=${localWorkspaceFolder}/../../worktrees/personal/${localWorkspaceFolderBasename},target=${localWorkspaceFolder}/../../worktrees/personal/${localWorkspaceFolderBasename},type=bind",
+
+    // --- agent state: own folder, because `nexus claude on` rewrites settings.json in it ---
+    "source=${localEnv:HOME}/.claude-fireworks,target=/home/claudeuser/.claude,type=bind",
+
+    // --- git identity (file must already exist on the host) ---
+    "source=${localEnv:HOME}/.gitconfig-personal,target=/home/claudeuser/.gitconfig,type=bind,readonly",
+
+    // --- agent can read but not modify the devcontainer config (initializeCommand runs on the host) ---
+    "source=${localWorkspaceFolder}/.devcontainer,target=${localWorkspaceFolder}/.devcontainer,type=bind,readonly",
+
+    // --- shared agent instructions (AGENTS.md is imported by CLAUDE.md) ---
+    "source=${localWorkspaceFolder}/../AGENTS.md,target=${localWorkspaceFolder}/../AGENTS.md,type=bind,readonly",
+    "source=${localWorkspaceFolder}/../CLAUDE.md,target=${localWorkspaceFolder}/../CLAUDE.md,type=bind,readonly"
+  ],
+
+  "remoteUser": "claudeuser",
+
+  // Host env file: FIREWORKS_API_KEY, plus DOCKER_SCOUT_HUB_USER and DOCKER_SCOUT_HUB_PASSWORD for Scout.
+  "runArgs": ["--env-file", "${localEnv:HOME}/.fireworks.env"],
+
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/claudeuser/.claude"
+    // Passed through from the host shell; Nexus CLI reads this name.
+    //"FIREWORKS_API_KEY": "${localEnv:FIREWORKS_API_KEY}"
+  },
+
+  "remoteEnv": {
+    "PATH": "/home/claudeuser/.local/bin:/home/claudeuser/.nvm/versions/node/v20.20.2/bin:${containerEnv:PATH}",
+    //"FW_API_KEY": "${localEnv:FW_API_KEY}"
+  },
+
+  // Web app (Go server).
+  "forwardPorts": [8080],
+
+  // Connect Claude Code to Fireworks via Nexus CLI, then fetch Go modules if go.mod exists.
+  //"postCreateCommand": "nexus claude on --model auto && (test -f go.mod && go mod download || true)",
+  "postCreateCommand": "printf '%s' \"$FW_API_KEY\" | nexus login --with-token && nexus auto --providers fireworks && NEXUS_CLAUDE_KEY_HELPER=1 nexus claude on --model auto && (test -f go.mod && go mod download || true)",
+  // Installed inside the container on every (re)build.
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "golang.go"
+      ]
+    }
+  }
+}

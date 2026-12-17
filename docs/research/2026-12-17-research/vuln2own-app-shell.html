@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vuln2Own app shell</title>
+<!-- Standalone version of the Vuln2Own app shell mock-up. Sample data only.
+     Open this file in any browser; no server or build step needed.
+     Fonts load from Google Fonts when online and fall back to system fonts offline. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0;background:#0f1115}
+a{color:#7fb3fa}a:hover{color:#a9cbfc}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #6aa6f8;outline-offset:2px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #2c313b;border-radius:10px;font-size:13px}
+.t th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#a3aab6;background:#181b21;padding:10px 12px;border-bottom:1px solid #2c313b}
+.t td{padding:10px 12px;border-bottom:1px solid #23272f;vertical-align:top;color:#d5d9e0}
+.t tbody tr:last-child td{border-bottom:none}
+.t tbody tr:hover td{background:#181c23}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<template id="app">
+<div style="min-height: 100vh; box-sizing: border-box; background: #0f1115; color: #eef0f3; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<template data-if="isLogin">
+  <div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; box-sizing: border-box">
+    <form onSubmit="{{ submitLogin }}" style="width: 100%; max-width: 400px; background: #181b21; border: 1px solid #2c313b; border-radius: 14px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6aa6f8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span style="font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Vuln<span style="color: #6aa6f8">2</span>Own</span>
+      </div>
+      <div>
+        <h1 style="margin: 0; font-size: 20px; font-weight: 600">Sign in</h1>
+        <p style="margin: 4px 0 0; color: #a3aab6; font-size: 14px">Every vulnerability gets an owner.</p>
+      </div>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Email
+        <input type="email" value="security@demo.com" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a404c; background: #0f1115; color: #eef0f3; font: inherit">
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Password
+        <input type="password" value="demo-password" style="height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a404c; background: #0f1115; color: #eef0f3; font: inherit">
+      </label>
+      <button type="submit" style="height: 44px; border: none; border-radius: 8px; background: #6aa6f8; color: #0b0d11; font-weight: 700">Sign in</button>
+      <div style="border-top: 1px solid #2c313b; padding-top: 16px; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 12px; color: #a3aab6">Demo accounts (sample data)</span>
+        <button type="button" onClick="{{ loginSecurity }}" style="min-height: 44px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid #3a404c; background: #20242c; color: #eef0f3"><strong>IT Security</strong> · security@demo.com · sees every team</button>
+        <button type="button" onClick="{{ loginEngineer }}" style="min-height: 44px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid #3a404c; background: #20242c; color: #eef0f3"><strong>M. Chen</strong> · mchen@demo.com · HR Systems engineer</button>
+        <button type="button" onClick="{{ loginData }}" style="min-height: 44px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid #3a404c; background: #20242c; color: #eef0f3"><strong>R. Iyer</strong> · riyer@demo.com · Data team engineer</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<template data-if="isApp">
+  <div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+
+    <nav aria-label="Main" style="flex: 1 1 232px; max-width: 100%; box-sizing: border-box; background: #14171c; border-right: 1px solid #2c313b; padding: 18px 12px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 4px 10px 16px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6aa6f8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span style="font-size: 17px; font-weight: 700">Vuln<span style="color: #6aa6f8">2</span>Own</span>
+      </div>
+      <template data-for="nav" data-as="n">
+        <button type="button" onClick="{{ n.go }}" style="min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border: none; border-radius: 8px; text-align: left; background: {{ n.bg }}; color: {{ n.fg }}; font-weight: {{ n.weight }}">
+          <span style="display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><template data-for="n.icon" data-as="p"><path d="{{ p }}"></path></template></svg><span>{{ n.label }}</span></span>
+          <span style="font-size: 12px; color: #a3aab6">{{ n.count }}</span>
+        </button>
+      </template>
+      <div style="margin-top: 14px; padding: 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #8a919d">Later</div>
+      <div style="padding: 8px 10px; color: #8a919d; display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path d="M3 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path d="M10 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>Services</div>
+      <div style="padding: 8px 10px; color: #8a919d; display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Teams</div>
+      <div style="padding: 8px 10px; color: #8a919d; display: flex; align-items: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>Settings</div>
+      <div style="margin-top: auto; border-top: 1px solid #2c313b; padding: 14px 10px 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-weight: 600">{{ userName }}</div>
+        <div style="font-size: 12px; color: #a3aab6">{{ userRole }}</div>
+        <button type="button" onClick="{{ signOut }}" style="min-height: 36px; border-radius: 8px; border: 1px solid #3a404c; background: transparent; color: #d5d9e0; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</button>
+      </div>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 28px 48px; display: flex; flex-direction: column; gap: 18px">
+      <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+        <div style="min-width: 0">
+          <h1 style="margin: 0; font-size: 22px; font-weight: 650">{{ pageTitle }}</h1>
+          <p style="margin: 2px 0 0; font-size: 13px; color: #a3aab6">{{ pageSub }}</p>
+        </div>
+        <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid #3a404c; border-radius: 8px; background: #181b21; min-width: 240px; color: #a3aab6; font-size: 13px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search</span>
+          <input type="search" placeholder="Search CVE, host, image, package" style="flex: 1; min-width: 0; border: none; background: transparent; color: #eef0f3; font: inherit; outline: none">
+        </label>
+        <span style="font-size: 12px; color: #a3aab6; border: 1px solid #2c313b; border-radius: 999px; padding: 3px 10px">Sample data</span>
+      </header>
+
+      <template data-if="teamScoped">
+        <div style="font-size: 13px; color: #cfe0fb; background: #15233a; border: 1px solid #2f4d79; border-radius: 8px; padding: 8px 12px">Showing {{ teamName }} only. Signed in as an engineer, you see your team's systems.</div>
+      </template>
+
+      <template data-if="isOverview">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px">
+          <template data-for="tiles" data-as="t">
+            <div style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 14px 16px">
+              <div style="font-size: 12px; color: #a3aab6">{{ t.label }}</div>
+              <div style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ t.fg }}">{{ t.value }}</div>
+            </div>
+          </template>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+          <section style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 16px">
+            <h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Sources</h2>
+            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+              <div style="display: flex; justify-content: space-between"><span>CrowdStrike export</span><span style="color: #a3aab6">uploaded today 08:12</span></div>
+              <div style="display: flex; justify-content: space-between"><span>Trivy · 3 images, 3 repos</span><span style="color: #a3aab6">scanned 2h ago</span></div>
+              <div style="display: flex; justify-content: space-between"><span>Docker Scout · 3 images</span><span style="color: #a3aab6">scanned 2h ago</span></div>
+            </div>
+          </section>
+          <section style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 16px">
+            <h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Open by team</h2>
+            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+              <template data-for="byTeam" data-as="b">
+                <div style="display: flex; justify-content: space-between"><span>{{ b.team }}</span><span style="font-variant-numeric: tabular-nums; color: #d5d9e0">{{ b.count }}</span></div>
+              </template>
+            </div>
+          </section>
+        </div>
+      </template>
+
+      <template data-if="isMyTeam">
+        <section style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">This week's digest for {{ teamName }}</h2>
+            <button type="button" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a404c; background: #20242c; color: #eef0f3">Copy digest</button>
+          </div>
+          <p style="margin: 0; font-size: 13px; color: #d5d9e0; white-space: pre-line">{{ digestText }}</p>
+        </section>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px">
+          <template data-for="teamCards" data-as="c">
+            <article style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; justify-content: space-between; gap: 8px">
+                <div style="min-width: 0"><div class="mono" style="font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3aab6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><template data-for="c.typeIcon" data-as="p"><path d="{{ p }}"></path></template></svg>{{ c.resource }}</div><div style="font-size: 12px; color: #a3aab6">{{ c.pkg }} · {{ c.id }}</div></div>
+                <span style="font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 999px; padding: 2px 8px; height: fit-content; color: {{ c.sevFg }}; background: {{ c.sevBg }}">{{ c.sev }}</span>
+              </div>
+              <div style="font-size: 13px; color: #d5d9e0">{{ c.fix }}</div>
+              <button type="button" onClick="{{ c.open }}" style="min-height: 40px; margin-top: auto; border-radius: 8px; border: 1px solid #3a404c; background: transparent; color: #7fb3fa; font-weight: 600">Open</button>
+            </article>
+          </template>
+        </div>
+      </template>
+
+      <template data-if="isVulns">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a3aab6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+          <div role="group" aria-label="Status" style="display: flex; flex-wrap: wrap; gap: 6px">
+            <template data-for="statusPills" data-as="p">
+              <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ p.bd }}; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 13px">{{ p.label }}</button>
+            </template>
+          </div>
+          <div role="group" aria-label="Severity" style="display: flex; flex-wrap: wrap; gap: 6px">
+            <template data-for="sevPills" data-as="p">
+              <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ p.bd }}; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 13px">{{ p.label }}</button>
+            </template>
+          </div>
+          <div role="group" aria-label="Source" style="display: flex; flex-wrap: wrap; gap: 6px">
+            <template data-for="srcPills" data-as="p">
+              <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ p.bd }}; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 13px">{{ p.label }}</button>
+            </template>
+          </div>
+          <div role="group" aria-label="Resource type" style="display: flex; flex-wrap: wrap; gap: 6px">
+            <template data-for="typePills" data-as="p">
+              <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ p.bd }}; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 13px">{{ p.label }}</button>
+            </template>
+          </div>
+          <div role="group" aria-label="View" style="margin-left: auto; display: flex; border: 1px solid #3a404c; border-radius: 8px; overflow: hidden">
+            <button type="button" onClick="{{ showTable }}" aria-pressed="{{ isTable }}" style="min-height: 34px; padding: 0 14px; border: none; background: {{ tableBg }}; color: #eef0f3; font-size: 13px; display: flex; align-items: center; gap: 6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>Table</button>
+            <button type="button" onClick="{{ showCards }}" aria-pressed="{{ isCards }}" style="min-height: 34px; padding: 0 14px; border: none; background: {{ cardsBg }}; color: #eef0f3; font-size: 13px; display: flex; align-items: center; gap: 6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/><path d="M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></svg>Cards</button>
+          </div>
+        </div>
+        <template data-if="hasResFilter">
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px">
+            <span style="color: #a3aab6">Resource:</span><span class="mono">{{ resFilter }}</span>
+            <button type="button" onClick="{{ clearRes }}" aria-label="Clear resource filter" style="min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #3a404c; background: transparent; color: #d5d9e0">Clear</button>
+          </div>
+        </template>
+        <div style="font-size: 13px; color: #a3aab6">{{ resultCount }}</div>
+
+        <template data-if="isTable">
+          <div style="overflow-x: auto">
+            <table class="t" style="min-width: 960px">
+              <thead>
+                <tr>
+                  <th scope="col" style="width: 9%">Severity</th>
+                  <th scope="col" style="width: 14%">ID</th>
+                  <th scope="col" style="width: 17%">Package</th>
+                  <th scope="col" style="width: 17%">Resource</th>
+                  <th scope="col" style="width: 17%">Owner</th>
+                  <th scope="col" style="width: 10%">KEV · EPSS</th>
+                  <th scope="col" style="width: 10%">Found by</th>
+                  <th scope="col" style="width: 6%">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template data-for="rows" data-as="r">
+                  <tr>
+                    <td><span style="font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; color: {{ r.sevFg }}; background: {{ r.sevBg }}">{{ r.sev }}</span></td>
+                    <td><button type="button" onClick="{{ r.open }}" class="mono" style="padding: 0; border: none; background: none; color: #7fb3fa; font-size: 12px; text-align: left">{{ r.id }}</button></td>
+                    <td><div class="mono" style="font-size: 12px">{{ r.pkg }}</div><div style="font-size: 12px; color: #a3aab6">{{ r.inst }} → {{ r.fixed }}</div></td>
+                    <td><div class="mono" style="font-size: 12px; display: flex; align-items: center; gap: 6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a3aab6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><template data-for="r.typeIcon" data-as="p"><path d="{{ p }}"></path></template></svg>{{ r.resource }}</div><div style="font-size: 12px; color: #a3aab6">{{ r.typeLabel }} · {{ r.service }}</div></td>
+                    <td><div>{{ r.owner }}</div><div style="font-size: 12px; color: {{ r.confFg }}">{{ r.conf }} confidence</div></td>
+                    <td><div style="font-size: 12px; color: {{ r.kevFg }}; display: flex; align-items: center; gap: 4px"><template data-if="r.kev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></template>{{ r.kevText }}</div><div style="font-size: 12px; color: #a3aab6">EPSS {{ r.epss }}</div></td>
+                    <td style="font-size: 12px">{{ r.srcText }}</td>
+                    <td style="font-size: 12px; color: {{ r.statusFg }}">{{ r.statusText }}</td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <template data-if="isCards">
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px">
+            <template data-for="rows" data-as="r">
+              <article style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+                <div style="display: flex; justify-content: space-between; gap: 8px">
+                  <div style="min-width: 0"><div class="mono" style="font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3aab6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><template data-for="r.typeIcon" data-as="p"><path d="{{ p }}"></path></template></svg>{{ r.resource }}</div><div style="font-size: 12px; color: #a3aab6">{{ r.pkg }} · {{ r.id }}</div></div>
+                  <span style="font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 999px; padding: 2px 8px; height: fit-content; color: {{ r.sevFg }}; background: {{ r.sevBg }}">{{ r.sev }}</span>
+                </div>
+                <div style="font-size: 13px"><strong>{{ r.owner }}</strong> <span style="color: {{ r.confFg }}">· {{ r.conf }}</span></div>
+                <div style="font-size: 12px; color: #a3aab6">{{ r.srcText }} · {{ r.kevText }} · EPSS {{ r.epss }}</div>
+                <button type="button" onClick="{{ r.open }}" style="min-height: 40px; margin-top: auto; border-radius: 8px; border: 1px solid #3a404c; background: transparent; color: #7fb3fa; font-weight: 600">Open case</button>
+              </article>
+            </template>
+          </div>
+        </template>
+      </template>
+
+      <template data-if="isResources">
+        <div role="group" aria-label="Resource type" style="display: flex; gap: 4px; border-bottom: 1px solid #2c313b">
+          <template data-for="resTabs" data-as="t">
+            <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="min-height: 40px; padding: 0 14px; border: none; background: transparent; color: {{ t.fg }}; border-bottom: 2px solid {{ t.line }}; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><template data-for="t.icon" data-as="p"><path d="{{ p }}"></path></template></svg>{{ t.label }}</button>
+          </template>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="t" style="min-width: 760px">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 26%">Name</th>
+                <th scope="col" style="width: 24%">Owner</th>
+                <th scope="col" style="width: 10%">Critical</th>
+                <th scope="col" style="width: 10%">High</th>
+                <th scope="col" style="width: 10%">Medium</th>
+                <th scope="col" style="width: 20%">Last scan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template data-for="resRows" data-as="x">
+                <tr>
+                  <th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px; border-bottom: 1px solid #23272f"><button type="button" onClick="{{ x.open }}" class="mono" style="padding: 0; border: none; background: none; color: #7fb3fa; font-size: 13px; text-align: left">{{ x.name }}</button></th>
+                  <td>{{ x.owner }}</td>
+                  <td style="font-variant-numeric: tabular-nums; color: {{ x.critFg }}">{{ x.crit }}</td>
+                  <td style="font-variant-numeric: tabular-nums">{{ x.high }}</td>
+                  <td style="font-variant-numeric: tabular-nums">{{ x.med }}</td>
+                  <td style="color: #a3aab6">{{ x.scan }}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+
+      <template data-if="isScans">
+        <div role="group" aria-label="Scans or imports" style="display: flex; gap: 4px; border-bottom: 1px solid #2c313b">
+          <template data-for="scanTabs" data-as="t">
+            <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="min-height: 40px; padding: 0 14px; border: none; background: transparent; color: {{ t.fg }}; border-bottom: 2px solid {{ t.line }}; font-weight: 600">{{ t.label }}</button>
+          </template>
+        </div>
+      </template>
+
+      <template data-if="isImports">
+        <p style="margin: 0; font-size: 13px; color: #d5d9e0; background: #15233a; border: 1px solid #2f4d79; border-radius: 8px; padding: 10px 12px">The latest CrowdStrike export is the current state. A finding missing from it is resolved if its host is in the export; a new one is added; one that comes back is reopened with its history.</p>
+        <div style="overflow-x: auto">
+          <table class="t" style="min-width: 980px">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 14%">When</th>
+                <th scope="col" style="width: 22%">File</th>
+                <th scope="col" style="width: 8%">Rows</th>
+                <th scope="col" style="width: 8%">New</th>
+                <th scope="col" style="width: 9%">Resolved</th>
+                <th scope="col" style="width: 12%">Merged by model</th>
+                <th scope="col" style="width: 10%">Needs review</th>
+                <th scope="col" style="width: 8%">Rejected</th>
+                <th scope="col" style="width: 9%">Nexus calls</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template data-for="importRows" data-as="m">
+                <tr>
+                  <td style="background: {{ m.bg }}"><button type="button" onClick="{{ m.pick }}" style="padding: 0; border: none; background: none; color: #7fb3fa; font-weight: 600; text-align: left">{{ m.when }}</button></td>
+                  <td class="mono" style="font-size: 12px; background: {{ m.bg }}">{{ m.file }}</td>
+                  <td style="background: {{ m.bg }}">{{ m.rows }}</td>
+                  <td style="background: {{ m.bg }}">{{ m.newC }}</td>
+                  <td style="background: {{ m.bg }}; color: #7fdc9a">{{ m.resolved }}</td>
+                  <td style="background: {{ m.bg }}">{{ m.merged }}</td>
+                  <td style="background: {{ m.bg }}; color: #f5d27a">{{ m.review }}</td>
+                  <td style="background: {{ m.bg }}">{{ m.rejectedC }}</td>
+                  <td style="background: {{ m.bg }}">{{ m.calls }}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <section style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+          <div>
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Import · {{ imp.when }}</h2>
+            <p class="mono" style="margin: 2px 0 0; font-size: 12px; color: #a3aab6">{{ imp.file }} · uploaded by {{ imp.by }}</p>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px">
+            <template data-for="imp.stats" data-as="x">
+              <div style="background: #0f1115; border: 1px solid #2c313b; border-radius: 8px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #a3aab6">{{ x.label }}</div>
+                <div style="font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums">{{ x.value }}</div>
+              </div>
+            </template>
+          </div>
+          <div>
+            <h3 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Changes since the previous import</h3>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <template data-for="imp.changes" data-as="c">
+                <div style="display: flex; align-items: flex-start; gap: 10px; font-size: 13px">
+                  <span style="flex: none; min-width: 92px; text-align: center; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; color: {{ c.fg }}; background: {{ c.bg }}">{{ c.kind }}</span>
+                  <span style="color: #d5d9e0">{{ c.text }}</span>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Merge decisions by the model</h3>
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <template data-for="imp.merges" data-as="g">
+                <article style="background: #0f1115; border: 1px solid #2c313b; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+                  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px">
+                    <span style="font-size: 12px; font-weight: 600; color: {{ g.statusFg }}">{{ g.statusText }} · {{ g.conf }} confidence</span>
+                    <template data-if="g.canUndo">
+                      <button type="button" onClick="{{ g.toggle }}" style="min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a404c; background: transparent; color: #eef0f3; font-size: 12px">{{ g.btn }}</button>
+                    </template>
+                  </div>
+                  <div class="mono" style="font-size: 12px; color: #d5d9e0">{{ g.a }}</div>
+                  <div class="mono" style="font-size: 12px; color: #d5d9e0">↳ {{ g.b }}</div>
+                  <div style="font-size: 13px; color: #a3aab6">{{ g.reason }}</div>
+                </article>
+              </template>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Rejected rows</h3>
+            <template data-if="imp.noRejected">
+              <p style="margin: 0; font-size: 13px; color: #a3aab6">None</p>
+            </template>
+            <template data-for="imp.rejected" data-as="j">
+              <div class="mono" style="font-size: 12px; color: #d5d9e0; padding: 2px 0">{{ j }}</div>
+            </template>
+          </div>
+        </section>
+      </template>
+
+      <template data-if="isScanTab">
+        <section style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 16px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px">
+          <label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Image
+            <input type="text" value="node:14" style="height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a404c; background: #0f1115; color: #eef0f3; font: inherit">
+            <span style="font-size: 12px; font-weight: 400; color: #a3aab6">Tag, with an optional @sha256 digest</span>
+          </label>
+          <div role="group" aria-label="Scanner" style="display: flex; border: 1px solid #3a404c; border-radius: 8px; overflow: hidden; margin-bottom: 22px">
+            <template data-for="scannerOpts" data-as="o">
+              <button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.pressed }}" style="min-height: 42px; padding: 0 14px; border: none; background: {{ o.bg }}; color: #eef0f3">{{ o.label }}</button>
+            </template>
+          </div>
+          <button type="button" style="min-height: 42px; padding: 0 18px; border: none; border-radius: 8px; background: #6aa6f8; color: #0b0d11; font-weight: 700; margin-bottom: 22px; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>Scan</button>
+        </section>
+        <div style="border: 1px dashed #3a404c; border-radius: 10px; padding: 18px; color: #a3aab6; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Drop a Trivy JSON, Docker Scout SARIF or CrowdStrike CSV file here to upload a report</div>
+        <div style="overflow-x: auto">
+          <table class="t" style="min-width: 760px">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 26%">Image or source</th>
+                <th scope="col" style="width: 16%">Scanner</th>
+                <th scope="col" style="width: 18%">When</th>
+                <th scope="col" style="width: 10%">Fixed</th>
+                <th scope="col" style="width: 10%">New</th>
+                <th scope="col" style="width: 20%">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono" style="font-size: 12px">node:14</td><td>Trivy + Scout</td><td style="color: #a3aab6">2h ago</td><td>0</td><td>74</td><td>Done · cached</td></tr>
+              <tr><td class="mono" style="font-size: 12px">storefront-api:1.4</td><td>Trivy + Scout</td><td style="color: #a3aab6">2h ago</td><td>3</td><td>1</td><td>Done</td></tr>
+              <tr><td class="mono" style="font-size: 12px">ml-service:2.1</td><td>Trivy</td><td style="color: #a3aab6">2h ago</td><td>0</td><td>2</td><td>Done</td></tr>
+              <tr><td class="mono" style="font-size: 12px">crowdstrike-export.csv</td><td>Upload</td><td style="color: #a3aab6">today 08:12</td><td>12</td><td>5</td><td>Parsed · 300 rows</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+
+      <template data-if="isRuns">
+        <section style="background: #181b21; border: 1px solid #2c313b; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">Latest run · today 08:15</h2>
+            <button type="button" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 8px; background: #6aa6f8; color: #0b0d11; font-weight: 700">Start new run</button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px">
+            <div><div style="font-size: 12px; color: #a3aab6">Raw findings</div><div style="font-size: 24px; font-weight: 700">412</div></div>
+            <div><div style="font-size: 12px; color: #a3aab6">Cases after merging</div><div style="font-size: 24px; font-weight: 700">241</div></div>
+            <div><div style="font-size: 12px; color: #a3aab6">Model calls</div><div style="font-size: 24px; font-weight: 700">1,012</div></div>
+            <div><div style="font-size: 12px; color: #a3aab6">Elapsed</div><div style="font-size: 24px; font-weight: 700; color: #62d184">[measured]</div></div>
+            <div><div style="font-size: 12px; color: #a3aab6">Routed by Nexus</div><div style="font-size: 24px; font-weight: 700">100%</div></div>
+          </div>
+          <p style="margin: 0; font-size: 13px; color: #a3aab6">The live card wall plays here while a run is in progress; finished runs keep their counters and per-model split.</p>
+        </section>
+      </template>
+    </main>
+  </div>
+
+  <template data-if="hasDrawer">
+    <div style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: flex; justify-content: flex-end; z-index: 10">
+      <aside aria-label="Case detail" style="width: min(480px, 100%); height: 100%; overflow-y: auto; box-sizing: border-box; background: #181b21; border-left: 1px solid #3a404c; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+          <div><div class="mono" style="font-size: 15px; font-weight: 600">{{ d.id }}</div><div style="font-size: 13px; color: #a3aab6">{{ d.pkg }} {{ d.inst }} on <span class="mono">{{ d.resource }}</span></div></div>
+          <button type="button" onClick="{{ closeDrawer }}" aria-label="Close case detail" style="width: 40px; height: 40px; border-radius: 8px; border: 1px solid #3a404c; background: transparent; color: #eef0f3; font-size: 18px">×</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <span style="font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; color: {{ d.sevFg }}; background: {{ d.sevBg }}">{{ d.sev }}</span>
+          <span style="font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid #3a404c">{{ d.kevText }}</span>
+          <span style="font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid #3a404c">EPSS {{ d.epss }}</span>
+          <span style="font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid #3a404c">{{ d.srcText }}</span>
+        </div>
+        <section>
+          <h3 style="margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #a3aab6">Owner · {{ d.conf }} confidence</h3>
+          <div style="background: #0f1115; border: 1px solid #2c313b; border-radius: 8px; padding: 10px 12px; font-size: 13px"><strong>{{ d.owner }}</strong><div style="color: #d5d9e0; margin-top: 4px">{{ d.why }}</div></div>
+        </section>
+        <section>
+          <h3 style="margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #a3aab6">Evidence gathered by code</h3>
+          <div class="mono" style="background: #0f1115; border: 1px solid #2c313b; border-radius: 8px; padding: 10px 12px; font-size: 12px; white-space: pre-line; color: #d5d9e0">{{ d.evidence }}</div>
+        </section>
+        <section>
+          <h3 style="margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #a3aab6">Fix outline</h3>
+          <div style="background: #0f1115; border: 1px solid #2c313b; border-radius: 8px; padding: 10px 12px; font-size: 13px">Upgrade {{ d.pkg }} from {{ d.inst }} to {{ d.fixed }}. {{ d.fix }}</div>
+        </section>
+        <section>
+          <h3 style="margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #a3aab6">History</h3>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <template data-for="d.history" data-as="h">
+              <div style="font-size: 12px; color: #d5d9e0"><span style="color: #a3aab6">{{ h.when }}</span> · {{ h.text }}</div>
+            </template>
+          </div>
+        </section>
+        <template data-if="hasNotice">
+          <div role="status" style="font-size: 13px; font-weight: 600; color: #7fdc9a; background: #16281d; border: 1px solid #2c5a3c; border-radius: 8px; padding: 8px 12px">{{ notice }}</div>
+        </template>
+        <template data-if="reassignOpen">
+          <div role="group" aria-label="Choose a new owner" style="background: #0f1115; border: 1px solid #2c313b; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+            <div style="font-size: 12px; color: #a3aab6">Reassign to</div>
+            <template data-for="ownerOpts" data-as="o">
+              <button type="button" onClick="{{ o.pick }}" style="min-height: 38px; text-align: left; padding: 0 12px; border-radius: 8px; border: 1px solid {{ o.bd }}; background: transparent; color: #eef0f3; font-size: 13px">{{ o.label }}</button>
+            </template>
+          </div>
+        </template>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto">
+          <button type="button" onClick="{{ toggleReassign }}" aria-expanded="{{ reassignExpanded }}" style="min-height: 40px; padding: 0 14px; border: none; border-radius: 8px; background: #6aa6f8; color: #0b0d11; font-weight: 700">{{ reassignLabel }}</button>
+          <button type="button" onClick="{{ toggleFixed }}" style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #3a404c; background: transparent; color: #eef0f3">{{ fixedLabel }}</button>
+        </div>
+      </aside>
+    </div>
+  </template>
+</template>
+
+</div>
+</template>
+
+<script>
+
+// ---------------------------------------------------------------------------
+// Tiny renderer: fills the <template id="app"> markup from Component.renderVals().
+//   {{ path }}               text or attribute value, looked up in the values
+//   onClick / onSubmit="{{ fn }}"   event handlers
+//   <template data-if="x">   shown when x is truthy
+//   <template data-for="list" data-as="item">   repeated per item ($index available)
+// The whole page re-renders after each setState: fine for a mock-up of this size.
+// ---------------------------------------------------------------------------
+class DCLogic {
+  constructor() { this.props = {}; }
+  setState(partial) {
+    Object.assign(this.state, typeof partial === 'function' ? partial(this.state) : partial);
+    scheduleRender();
+  }
+}
+const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+function lookup(path, scope) {
+  if (path === 'true') return true;
+  if (path === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+  let v = scope;
+  for (const key of path.split('.')) { if (v == null) return undefined; v = v[key]; }
+  return v;
+}
+function fill(text, scope) {
+  return text.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+}
+function kids(node) {
+  return node.content ? node.content.childNodes : node.childNodes;
+}
+function build(nodes, scope, out) {
+  for (const node of nodes) {
+    if (node.nodeType === 3) { out.appendChild(document.createTextNode(fill(node.nodeValue, scope))); continue; }
+    if (node.nodeType !== 1) continue;
+    if (node.localName === 'template' && node.hasAttribute('data-if')) {
+      if (lookup(node.getAttribute('data-if'), scope)) build(kids(node), scope, out);
+      continue;
+    }
+    if (node.localName === 'template' && node.hasAttribute('data-for')) {
+      const list = lookup(node.getAttribute('data-for'), scope) || [];
+      const name = node.getAttribute('data-as');
+      list.forEach((item, i) => build(kids(node), Object.assign(Object.create(scope), { [name]: item, $index: i }), out));
+      continue;
+    }
+    const el = document.createElementNS(node.namespaceURI, node.localName);
+    for (const attr of node.attributes) {
+      if (attr.name.startsWith('hint-')) continue;
+      const m = /^on([a-z]+)$/.exec(attr.name);
+      if (m) {
+        const pure = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/.exec(attr.value);
+        const fn = pure && lookup(pure[1], scope);
+        if (typeof fn === 'function') el.addEventListener(m[1], fn);
+        continue;
+      }
+      el.setAttribute(attr.name, fill(attr.value, scope));
+    }
+    build(kids(node), scope, el);
+    out.appendChild(el);
+  }
+  return out;
+}
+let pending = false;
+function scheduleRender() {
+  if (pending) return;
+  pending = true;
+  queueMicrotask(() => { pending = false; render(); });
+}
+const root = document.getElementById('root');
+const tpl = document.getElementById('app');
+let component;
+function render() {
+  const vals = component.renderVals();
+  const frag = build(kids(tpl), vals, document.createDocumentFragment());
+  root.replaceChildren(frag);
+}
+
+// ---------------------------------------------------------------------------
+// App logic: screens, sample data and actions (same as the design mock-up)
+// ---------------------------------------------------------------------------
+class Component extends DCLogic {
+  state = { overrides: {}, fixed: {}, actions: {}, reassignOpen: false, notice: '', status: 'current', scansTab: 'scan', importSel: 'imp3', undone: {}, user: null, screen: 'overview', sev: 'all', src: 'all', type: 'all', res: null, view: 'table', drawer: null, resTab: 'server', scanner: 'both' };
+
+  vulns() {
+    return [
+      { id: 'CVE-2025-24813', sev: 'Critical', pkg: 'tomcat', inst: '9.0.97', fixed: '9.0.99', resource: 'hr-app-02', type: 'server', service: 'hr-portal', team: 'HR Systems', owner: 'HR Systems · M. Chen', conf: 'Conflicting', kev: true, epss: '0.94', src: ['CrowdStrike'], status: 'New', why: 'The CMDB owner left; deploys, tickets and naming all point to HR Systems.', evidence: 'CMDB owner: J. Patel (account disabled)\nDeploy log: last 3 deploys by m.chen\nTicket INC-48213 resolved by HR Systems\nNaming: hr-app-* hosts owned by HR Systems', fix: 'Restart Tomcat; roll back by restoring the snapshot.' },
+      { id: 'CVE-2023-44487', sev: 'High', pkg: 'nghttp2', inst: '1.43.0', fixed: '1.57.0', resource: 'hr-portal:3.2', type: 'container', service: 'hr-portal', team: 'HR Systems', owner: 'HR Systems · M. Chen', conf: 'High', kev: true, epss: '0.81', src: ['Trivy', 'Scout'], status: 'Open', why: 'Image label points to the hr-portal repo; CODEOWNERS names HR Systems.', evidence: 'Image label: source = hr-portal\nCODEOWNERS: @hr-systems\nFound by both scanners', fix: 'Rebuild the image on a patched base.' },
+      { id: 'CVE-2024-4067', sev: 'Medium', pkg: 'micromatch', inst: '4.0.5', fixed: '4.0.8', resource: 'hr-portal', type: 'repo', service: 'hr-portal', team: 'HR Systems', owner: 'HR Systems · M. Chen', conf: 'High', kev: false, epss: '0.01', src: ['Trivy'], status: 'Open', why: 'CODEOWNERS and recent commits agree.', evidence: 'CODEOWNERS: @hr-systems\nRecent committers: m.chen, l.ortiz', fix: 'Bump the dependency and update the lockfile.' },
+      { id: 'CVE-2021-23337', sev: 'High', pkg: 'lodash', inst: '4.17.15', fixed: '4.17.21', resource: 'storefront-api', type: 'repo', service: 'storefront', team: 'Storefront', owner: 'Storefront · K. Osei', conf: 'High', kev: false, epss: '0.02', src: ['Trivy'], status: 'Open', why: 'CODEOWNERS names the team; no call site uses the vulnerable option.', evidence: 'CODEOWNERS: @storefront\ngrep: template() not called with the vulnerable option', fix: 'Patch-level bump, no breaking changes expected.' },
+      { id: 'CVE-2021-3749', sev: 'High', pkg: 'axios', inst: '0.21.1', fixed: '0.21.2', resource: 'storefront-api:1.4', type: 'container', service: 'storefront', team: 'Storefront', owner: 'Storefront · K. Osei', conf: 'High', kev: false, epss: '0.03', src: ['Trivy', 'Scout'], status: 'Open', why: 'Image label points to storefront-api.', evidence: 'Image label: source = storefront-api\nRegistry path: storefront/storefront-api', fix: 'Rebuild after the repo bump.' },
+      { id: 'CVE-2024-6119', sev: 'Medium', pkg: 'openssl', inst: '3.0.13', fixed: '3.0.15', resource: 'web-prod-03', type: 'server', service: 'web-frontend', team: 'Web platform', owner: 'Web platform · A. Ruiz', conf: 'High', kev: false, epss: '0.05', src: ['CrowdStrike'], status: 'Open', why: 'CMDB, deploy log and CODEOWNERS agree.', evidence: 'CMDB owner: A. Ruiz (active)\nDeploy log: web-frontend deploys to web-prod-*', fix: 'Restart nginx after upgrading.' },
+      { id: 'CVE-2021-44906', sev: 'Critical', pkg: 'minimist', inst: '1.2.5', fixed: '1.2.6', resource: 'admin-portal', type: 'repo', service: 'admin-portal', team: 'Business apps', owner: 'Business apps · S. Moreau', conf: 'High', kev: false, epss: '0.01', src: ['Trivy'], status: 'Open', why: 'Dev dependency only; not in the shipped bundle.', evidence: 'CODEOWNERS: @business-apps\nScope: devDependencies', fix: 'Low urgency: dev tooling only.' },
+      { id: 'CVE-2020-14343', sev: 'Critical', pkg: 'PyYAML', inst: '5.3.1', fixed: '5.4', resource: 'ml-service:2.1', type: 'container', service: 'ml-service', team: 'Data team', owner: 'Data team · R. Iyer', conf: 'High', kev: false, epss: '0.12', src: ['Trivy', 'Scout'], status: 'New', why: 'Image label and registry path agree.', evidence: 'Image label: source = ml-service\nRegistry path: data/ml-service', fix: 'Switch to yaml.safe_load while upgrading.' },
+      { id: 'CVE-2024-10979', sev: 'High', pkg: 'postgresql', inst: '16.3', fixed: '16.5', resource: 'db-stg-01', type: 'server', service: 'data-platform', team: 'Unassigned', owner: 'No owner found', conf: 'Unknown', kev: false, epss: '0.04', src: ['CrowdStrike'], status: 'Needs review', why: 'No CMDB owner, no deploys in 90 days, no tickets.', evidence: 'CMDB owner: blank\nDeploy log: no entries in 90 days', fix: 'Apply in the staging window.' },
+      { id: 'CVE-2024-3094', sev: 'Critical', pkg: 'xz-utils', inst: '5.6.0', fixed: '5.6.1', resource: 'build-agent-03', type: 'server', service: 'ci', team: 'Dev tooling', owner: 'Dev tooling · P. Lind', conf: 'High', kev: true, epss: '0.85', src: ['CrowdStrike'], status: 'Resolved', statusNote: 'Resolved Dec 12', why: 'Falcon host tag and past tickets agree.', evidence: 'First seen: Dec 1 import\nLast seen: Dec 5 import\nDec 12 export includes build-agent-03 but not this finding, so it is resolved', fix: 'No action: no longer reported. Reopens automatically if a later export reports it again.' },
+      { id: 'CVE-2024-32002', sev: 'Critical', pkg: 'git', inst: '2.43.0', fixed: '2.45.1', resource: 'build-agent-07', type: 'server', service: 'ci', team: 'Dev tooling', owner: 'Dev tooling · P. Lind', conf: 'High', kev: false, epss: '0.09', src: ['CrowdStrike'], status: 'Open', why: 'Falcon host tag and past tickets agree.', evidence: 'Falcon tag: team-devtools\nTicket INC-47102 resolved by Dev tooling', fix: 'Update the agent image and redeploy.' }
+    ];
+  }
+  resources() {
+    return [
+      { name: 'hr-app-02', type: 'server', owner: 'HR Systems · M. Chen', team: 'HR Systems', scan: 'CrowdStrike · today 08:12' },
+      { name: 'web-prod-03', type: 'server', owner: 'Web platform · A. Ruiz', team: 'Web platform', scan: 'CrowdStrike · today 08:12' },
+      { name: 'db-stg-01', type: 'server', owner: 'No owner found', team: 'Unassigned', scan: 'CrowdStrike · today 08:12' },
+      { name: 'build-agent-03', type: 'server', owner: 'Dev tooling · P. Lind', team: 'Dev tooling', scan: 'CrowdStrike · Dec 12 08:12' },
+      { name: 'build-agent-07', type: 'server', owner: 'Dev tooling · P. Lind', team: 'Dev tooling', scan: 'CrowdStrike · today 08:12' },
+      { name: 'hr-portal:3.2', type: 'container', owner: 'HR Systems · M. Chen', team: 'HR Systems', scan: 'Trivy + Scout · 2h ago' },
+      { name: 'storefront-api:1.4', type: 'container', owner: 'Storefront · K. Osei', team: 'Storefront', scan: 'Trivy + Scout · 2h ago' },
+      { name: 'ml-service:2.1', type: 'container', owner: 'Data team · R. Iyer', team: 'Data team', scan: 'Trivy · 2h ago' },
+      { name: 'hr-portal', type: 'repo', owner: 'HR Systems · M. Chen', team: 'HR Systems', scan: 'Trivy · 2h ago' },
+      { name: 'storefront-api', type: 'repo', owner: 'Storefront · K. Osei', team: 'Storefront', scan: 'Trivy · 2h ago' },
+      { name: 'admin-portal', type: 'repo', owner: 'Business apps · S. Moreau', team: 'Business apps', scan: 'Trivy · 2h ago' }
+    ];
+  }
+  people() {
+    return [
+      { owner: 'HR Systems · M. Chen', team: 'HR Systems' },
+      { owner: 'Data team · R. Iyer', team: 'Data team' },
+      { owner: 'Storefront · K. Osei', team: 'Storefront' },
+      { owner: 'Web platform · A. Ruiz', team: 'Web platform' },
+      { owner: 'Dev tooling · P. Lind', team: 'Dev tooling' },
+      { owner: 'Business apps · S. Moreau', team: 'Business apps' }
+    ];
+  }
+  users() {
+    return {
+      security: { name: 'IT Security', role: 'Security · all teams', team: null },
+      mchen: { name: 'M. Chen', role: 'Engineer · HR Systems', team: 'HR Systems' },
+      riyer: { name: 'R. Iyer', role: 'Engineer · Data team', team: 'Data team' }
+    };
+  }
+  current() {
+    const s = this.state;
+    return this.vulns().map((v) => {
+      const o = s.overrides[v.id];
+      const out = Object.assign({}, v);
+      if (o) { out.owner = o.owner; out.team = o.team; out.conf = 'Manual'; out.why = 'Reassigned by ' + o.by + ' on Dec 17. ' + v.why; }
+      if (s.fixed[v.id] && v.status !== 'Resolved') { out.status = 'Fixed'; out.statusNote = 'Fixed · awaiting next scan'; }
+      out.history = [{ when: v.status === 'New' ? 'Dec 12' : 'Dec 1', text: 'First seen in the CrowdStrike or scanner import' }]
+        .concat(v.status === 'Resolved' ? [{ when: 'Dec 12', text: 'Resolved: not in the latest CrowdStrike export' }] : [])
+        .concat(s.actions[v.id] || []);
+      return out;
+    });
+  }
+  imports() {
+    return [
+      { id: 'imp3', when: 'Dec 12, 08:12', file: 'crowdstrike-2026-12-12.csv', by: 'security@demo.com', rows: 300, newC: 5, open: 268, resolved: 12, merged: 47, review: 3, calls: 52,
+        changes: [
+          { kind: 'New', text: 'CVE-2025-24813 · tomcat on hr-app-02' },
+          { kind: 'New', text: 'CVE-2024-32002 · git on build-agent-07' },
+          { kind: 'Resolved', text: 'CVE-2024-3094 · xz-utils on build-agent-03: first seen Dec 1, host present in this export, finding absent' },
+          { kind: 'Host missing', text: 'legacy-ftp-01 is not in this export: its 2 findings stay open and are flagged for review' }
+        ],
+        merges: [
+          { id: 'm1', a: 'CrowdStrike row 88: openssl 3.0.13 on web-prod-3', b: 'Existing finding: openssl on web-prod-03', conf: 'High', reason: 'Host names differ only by a missing zero; same product, version and CVE; the CMDB has no host named web-prod-3.' },
+          { id: 'm2', a: 'CrowdStrike row 142: libnghttp2-14 on hr-app-02', b: 'Trivy finding: nghttp2 in hr-portal:3.2', conf: 'High', reason: 'The deploy log shows hr-portal:3.2 running on hr-app-02, libnghttp2-14 is the Debian package for nghttp2, and the CVE matches.' },
+          { id: 'm3', a: 'CrowdStrike row 231: postgresql on db-stg-1', b: 'Existing finding: postgresql on db-stg-01', conf: 'Medium', review: true, reason: 'Probably the same host with a mistyped name, but both names appear in older CMDB records, so it was sent to review instead of merged.' }
+        ],
+        rejected: ['Row 117: host name is empty', 'Row 204: first-seen date could not be read'] },
+      { id: 'imp2', when: 'Dec 5, 09:03', file: 'crowdstrike-2026-12-05.csv', by: 'security@demo.com', rows: 296, newC: 9, open: 263, resolved: 4, merged: 44, review: 1, calls: 49,
+        changes: [
+          { kind: 'New', text: 'CVE-2024-6119 · openssl on web-prod-03' },
+          { kind: 'Resolved', text: '4 findings on web-prod-01 after its patch window' }
+        ],
+        merges: [
+          { id: 'm4', a: 'CrowdStrike row 12: git 2.43 on build-agent-7', b: 'Existing finding: git on build-agent-07', conf: 'High', reason: 'Same host apart from a leading zero; same product and CVE.' }
+        ],
+        rejected: [] },
+      { id: 'imp1', when: 'Dec 1, 10:40', file: 'crowdstrike-2026-12-01.csv', by: 'security@demo.com', rows: 290, newC: 212, open: 212, resolved: 0, merged: 41, review: 2, calls: 46,
+        changes: [ { kind: 'First import', text: 'Baseline: 290 rows became 212 findings after merging' } ],
+        merges: [
+          { id: 'm5', a: 'CrowdStrike row 3: xz-utils 5.6.0 on build-agent-03', b: 'CrowdStrike row 4: liblzma5 5.6.0 on build-agent-03', conf: 'High', reason: 'liblzma5 is part of the xz-utils source package; same host and CVE.' }
+        ],
+        rejected: ['Row 9: host name is empty', 'Row 51: no CVE or product', 'Row 260: duplicate of row 259'] }
+    ];
+  }
+  icons() {
+    return {
+      dashboard: ['M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z', 'M4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z'],
+      users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+      bug: ['m8 2 1.88 1.88', 'M14.12 3.88 16 2', 'M9 7.13v-1a3.003 3.003 0 1 1 6 0v1', 'M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6', 'M12 20v-9', 'M6.53 9C4.6 8.8 3 7.1 3 5', 'M6 13H2', 'M3 21c0-2.1 1.7-3.9 3.8-4', 'M20.97 5c0 2.1-1.6 3.8-3.5 4', 'M22 13h-4', 'M17.2 17c2.1.1 3.8 1.9 3.8 4'],
+      server: ['M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z', 'M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z', 'M6 6h.01', 'M6 18h.01'],
+      container: ['M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z', 'M10 21.9V14L2.1 9.1', 'm10 14 11.9-6.9', 'M14 19.8v-8.1', 'M18 17.5V9.4'],
+      branch: ['M6 3v12', 'M21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', 'M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', 'M18 9a9 9 0 0 1-9 9'],
+      scan: ['M3 7V5a2 2 0 0 1 2-2h2', 'M17 3h2a2 2 0 0 1 2 2v2', 'M21 17v2a2 2 0 0 1-2 2h-2', 'M7 21H5a2 2 0 0 1-2-2v-2', 'M7 12h10'],
+      zap: ['M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z']
+    };
+  }
+  pill(active, label, pick) {
+    return { label: label, pick: pick, pressed: active ? 'true' : 'false', bg: active ? '#eef0f3' : 'transparent', fg: active ? '#0b0d11' : '#d5d9e0', bd: active ? '#eef0f3' : '#3a404c' };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const me = this.users()[s.user] || this.users().security;
+    const eng = !!me.team;
+    const all = this.current();
+    const sevStyle = { Critical: ['#ffb0b0', 'rgba(208,59,59,0.22)'], High: ['#f8bd9f', 'rgba(236,131,90,0.2)'], Medium: ['#f5d27a', 'rgba(250,178,25,0.16)'], Low: ['#c8cdd6', 'rgba(255,255,255,0.08)'] };
+    const confFg = { High: '#7fdc9a', Conflicting: '#f5d27a', Unknown: '#ffb0b0', Manual: '#a9cbfc' };
+    const typeLabel = { server: 'Server', container: 'Container', repo: 'Repository' };
+    const ic = this.icons();
+    const typeIcon = { server: ic.server, container: ic.container, repo: ic.branch };
+    const navIcon = { overview: ic.dashboard, myteam: ic.users, vulns: ic.bug, resources: ic.server, scans: ic.scan, runs: ic.zap };
+    const visible = all.filter((v) => !eng || v.team === me.team);
+    const scoped = visible.filter((v) => v.status !== 'Resolved');
+    const pool = s.status === 'current' ? scoped : (s.status === 'Resolved' ? visible.filter((v) => v.status === 'Resolved') : visible);
+    const filtered = pool.filter((v) => (s.sev === 'all' || v.sev === s.sev) && (s.src === 'all' || v.src.indexOf(s.src) >= 0) && (s.type === 'all' || v.type === s.type) && (!s.res || v.resource === s.res));
+    const dress = (v) => Object.assign({}, v, {
+      sevFg: sevStyle[v.sev][0], sevBg: sevStyle[v.sev][1], confFg: confFg[v.conf],
+      kevText: v.kev ? 'In CISA KEV' : 'Not in KEV', kevFg: v.kev ? '#ffb0b0' : '#a3aab6',
+      srcText: v.src.join(' + '), typeLabel: typeLabel[v.type], typeIcon: typeIcon[v.type],
+      statusText: v.statusNote || v.status, statusFg: v.status === 'Resolved' ? '#7fdc9a' : (v.status === 'Fixed' ? '#a9cbfc' : '#d5d9e0'),
+      open: () => this.setState({ drawer: v.id, reassignOpen: false, notice: '' })
+    });
+    const rows = filtered.map(dress);
+    const count = (list, sev) => list.filter((v) => v.sev === sev).length;
+
+    const titles = { overview: ['Overview', 'Current vulnerabilities across servers, containers and code'], myteam: ['My team', 'Issues routed to your team'], vulns: ['Vulnerabilities', 'Every current issue, merged across sources'], resources: ['Resources', 'Servers, containers and repositories with open issues'], scans: ['Scans & reports', 'Scan an image or upload a report'], runs: ['Triage runs', 'Parallel triage through Fireworks Nexus'] };
+    const navKeys = eng ? ['overview', 'myteam', 'vulns', 'resources', 'scans', 'runs'] : ['overview', 'vulns', 'resources', 'scans', 'runs'];
+    const navCounts = { vulns: String(scoped.length), myteam: String(scoped.length) };
+    const nav = navKeys.map((k) => ({ label: titles[k][0], icon: navIcon[k], count: navCounts[k] || '', bg: s.screen === k ? '#22324d' : 'transparent', fg: s.screen === k ? '#ffffff' : '#c3c8d1', weight: s.screen === k ? 600 : 400, go: () => this.setState({ screen: k, drawer: null }) }));
+
+    const teams = {};
+    scoped.forEach((v) => { teams[v.team] = (teams[v.team] || 0) + 1; });
+    const byTeam = Object.keys(teams).sort((a, b) => teams[b] - teams[a]).map((t) => ({ team: t, count: teams[t] }));
+    const tiles = [
+      { label: 'Critical', value: count(scoped, 'Critical'), fg: '#ffb0b0' },
+      { label: 'High', value: count(scoped, 'High'), fg: '#f8bd9f' },
+      { label: 'Medium', value: count(scoped, 'Medium'), fg: '#f5d27a' },
+      { label: 'In CISA KEV', value: scoped.filter((v) => v.kev).length, fg: '#ffb0b0' },
+      { label: 'No owner found', value: scoped.filter((v) => v.conf === 'Unknown').length, fg: '#eef0f3' },
+      { label: 'Routed by Nexus', value: '100%', fg: '#7fdc9a' }
+    ];
+
+    const team = scoped.map(dress);
+    const statusPills = [['current', 'Current'], ['Resolved', 'Resolved'], ['all', 'All statuses']].map((o) => this.pill(s.status === o[0], o[1], () => this.setState({ status: o[0] })));
+    const scanTabs = [['scan', 'Scan an image'], ['imports', 'Import history']].map((o) => ({ label: o[1], pressed: s.scansTab === o[0] ? 'true' : 'false', fg: s.scansTab === o[0] ? '#ffffff' : '#a3aab6', line: s.scansTab === o[0] ? '#6aa6f8' : 'transparent', pick: () => this.setState({ scansTab: o[0] }) }));
+    const kindStyle = { 'New': ['#f8bd9f', 'rgba(236,131,90,0.2)'], 'Resolved': ['#7fdc9a', 'rgba(12,163,12,0.18)'], 'Host missing': ['#f5d27a', 'rgba(250,178,25,0.16)'], 'First import': ['#a9cbfc', 'rgba(57,135,229,0.2)'] };
+    const allImports = this.imports();
+    const importRows = allImports.map((m) => ({ when: m.when, file: m.file, rows: m.rows, newC: m.newC, resolved: m.resolved, merged: m.merged, review: m.review, rejectedC: m.rejected.length, calls: m.calls, bg: m.id === s.importSel ? '#1a2333' : 'transparent', pick: () => this.setState({ importSel: m.id }) }));
+    const sel = allImports.find((m) => m.id === s.importSel) || allImports[0];
+    const imp = {
+      when: sel.when, file: sel.file, by: sel.by,
+      stats: [['Rows', sel.rows], ['New', sel.newC], ['Still open', sel.open], ['Resolved', sel.resolved], ['Merged by model', sel.merged], ['Needs review', sel.review], ['Rejected', sel.rejected.length], ['Nexus calls', sel.calls]].map((x) => ({ label: x[0], value: x[1] })),
+      changes: sel.changes.map((c) => ({ kind: c.kind, text: c.text, fg: kindStyle[c.kind][0], bg: kindStyle[c.kind][1] })),
+      merges: sel.merges.map((g) => {
+        const off = !!s.undone[g.id];
+        return { a: g.a, b: g.b, conf: g.conf, reason: g.reason, canUndo: !g.review,
+          statusText: g.review ? 'Needs review' : (off ? 'Undone, kept separate' : 'Merged'),
+          statusFg: g.review ? '#f5d27a' : (off ? '#a3aab6' : '#7fdc9a'),
+          btn: off ? 'Redo merge' : 'Undo merge',
+          toggle: () => { const u = Object.assign({}, s.undone); u[g.id] = !off; this.setState({ undone: u }); } };
+      }),
+      rejected: sel.rejected, noRejected: sel.rejected.length === 0
+    };
+    const digestText = (me.team || 'Your team') + ': ' + team.length + (team.length === 1 ? ' item needs' : ' items need') + ' your attention\n' + team.map((v) => '• ' + v.resource + ': ' + v.pkg + ' ' + v.id + ' (' + v.sev + ') → ' + v.fixed).join('\n');
+
+    const sevPills = ['all', 'Critical', 'High', 'Medium'].map((k) => this.pill(s.sev === k, k === 'all' ? 'All severities' : k, () => this.setState({ sev: k })));
+    const srcPills = ['all', 'CrowdStrike', 'Trivy', 'Scout'].map((k) => this.pill(s.src === k, k === 'all' ? 'All sources' : k, () => this.setState({ src: k })));
+    const typePills = ['all', 'server', 'container', 'repo'].map((k) => this.pill(s.type === k, k === 'all' ? 'All types' : typeLabel[k] + 's', () => this.setState({ type: k })));
+
+    const resTabs = ['server', 'container', 'repo'].map((k) => ({ label: typeLabel[k] + 's', icon: typeIcon[k], pressed: s.resTab === k ? 'true' : 'false', fg: s.resTab === k ? '#ffffff' : '#a3aab6', line: s.resTab === k ? '#6aa6f8' : 'transparent', pick: () => this.setState({ resTab: k }) }));
+    const resRows = this.resources().filter((r) => r.type === s.resTab && (!eng || r.team === me.team || scoped.some((v) => v.resource === r.name))).map((r) => {
+      const mine = scoped.filter((v) => v.resource === r.name);
+      const crit = count(mine, 'Critical');
+      const moved = mine.find((v) => s.overrides[v.id]);
+      return { name: r.name, owner: moved ? moved.owner : r.owner, scan: r.scan, crit: crit, high: count(mine, 'High'), med: count(mine, 'Medium'), critFg: crit ? '#ffb0b0' : '#d5d9e0', open: () => this.setState({ screen: 'vulns', res: r.name, sev: 'all', src: 'all', type: 'all' }) };
+    });
+
+    const scannerOpts = [['trivy', 'Trivy'], ['scout', 'Docker Scout'], ['both', 'Both']].map((o) => ({ label: o[1], pressed: s.scanner === o[0] ? 'true' : 'false', bg: s.scanner === o[0] ? '#22324d' : 'transparent', pick: () => this.setState({ scanner: o[0] }) }));
+
+    const found = s.drawer ? all.find((v) => v.id === s.drawer) : null;
+    const log = (id, text) => { const a = Object.assign({}, s.actions); a[id] = (a[id] || []).concat([{ when: 'Dec 17', text: text }]); return a; };
+    const ownerOpts = this.people().map((p) => ({ label: p.owner, bd: found && found.owner === p.owner ? '#6aa6f8' : '#3a404c', pick: () => {
+      if (!found) return;
+      const ov = Object.assign({}, s.overrides); ov[found.id] = { owner: p.owner, team: p.team, by: me.name };
+      this.setState({ overrides: ov, reassignOpen: false, notice: 'Reassigned to ' + p.owner + '. They will see it under My team.', actions: log(found.id, 'Reassigned to ' + p.owner + ' by ' + me.name) });
+    } }));
+    const isFixed = !!(found && s.fixed[found.id]);
+    const d = found ? dress(found) : { history: [], id: '', pkg: '', inst: '', fixed: '', resource: '', sev: 'Low', sevFg: '', sevBg: '', kevText: '', epss: '', srcText: '', conf: '', owner: '', why: '', evidence: '', fix: '' };
+
+    const signIn = (who) => this.setState({ user: who, screen: who === 'security' ? 'overview' : 'myteam', res: null, drawer: null, reassignOpen: false, notice: '' });
+    return {
+      isLogin: !s.user, isApp: !!s.user,
+      submitLogin: (e) => { if (e && e.preventDefault) e.preventDefault(); signIn('security'); },
+      loginSecurity: () => signIn('security'), loginEngineer: () => signIn('mchen'), loginData: () => signIn('riyer'),
+      signOut: () => this.setState({ user: null, drawer: null }),
+      userName: me.name, userRole: me.role,
+      nav: nav, pageTitle: titles[s.screen][0], pageSub: titles[s.screen][1],
+      teamScoped: eng && s.screen !== 'myteam',
+      isOverview: s.screen === 'overview', isMyTeam: s.screen === 'myteam', isVulns: s.screen === 'vulns', isResources: s.screen === 'resources', isScans: s.screen === 'scans', isRuns: s.screen === 'runs',
+      isScanTab: s.screen === 'scans' && s.scansTab === 'scan', isImports: s.screen === 'scans' && s.scansTab === 'imports',
+      scanTabs: scanTabs, statusPills: statusPills, importRows: importRows, imp: imp,
+      tiles: tiles, byTeam: byTeam, teamName: me.team || 'All teams', digestText: digestText, teamCards: team,
+      sevPills: sevPills, srcPills: srcPills, typePills: typePills,
+      isTable: s.view === 'table', isCards: s.view === 'cards',
+      tableBg: s.view === 'table' ? '#22324d' : 'transparent', cardsBg: s.view === 'cards' ? '#22324d' : 'transparent',
+      showTable: () => this.setState({ view: 'table' }), showCards: () => this.setState({ view: 'cards' }),
+      hasResFilter: !!s.res, resFilter: s.res || '', clearRes: () => this.setState({ res: null }),
+      resultCount: rows.length + ' of ' + pool.length + ' vulnerabilities',
+      rows: rows, resTabs: resTabs, resRows: resRows, scannerOpts: scannerOpts,
+      hasDrawer: !!found, d: d, closeDrawer: () => this.setState({ drawer: null, reassignOpen: false, notice: '' }),
+      ownerOpts: ownerOpts, reassignOpen: s.reassignOpen, reassignExpanded: s.reassignOpen ? 'true' : 'false',
+      reassignLabel: s.reassignOpen ? 'Cancel reassign' : 'Reassign owner',
+      toggleReassign: () => this.setState({ reassignOpen: !s.reassignOpen, notice: '' }),
+      hasNotice: !!s.notice, notice: s.notice,
+      fixedLabel: isFixed ? 'Undo mark fixed' : 'Mark fixed',
+      toggleFixed: () => {
+        if (!found) return;
+        const fx = Object.assign({}, s.fixed); fx[found.id] = !isFixed;
+        this.setState({ fixed: fx, reassignOpen: false, notice: isFixed ? 'Marked as not fixed.' : 'Marked fixed. The next scan or CrowdStrike import confirms it and resolves the issue.', actions: log(found.id, isFixed ? 'Fixed mark removed by ' + me.name : 'Marked fixed by ' + me.name + '; awaiting next scan') });
+      }
+    };
+  }
+}
+
+component = new Component();
+render();
+</script>
+</body>
+</html>

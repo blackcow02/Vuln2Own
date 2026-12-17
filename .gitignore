@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+/bin/
+*.test
+*.out
+
+# Runtime state (bundled data/ files are committed; caches and DBs are not)
+*.db
+*.db-*
+*.sqlite*
+/data/uploads/
+/data/cache/
+/data/trivy-cache/
+/data/scout-cache/
+
+# Logs
+*.log
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.*.kate-swp
+.idea/
+.vscode/
+
+# Scratch and local-only files
+tmp/
+hack-notes
+vuln2own-files.zip
+/zscaler-root-ca.crt
+/zscaler-root-ca.pem
+/SUMMARY-20261216.md
+/.devcontainer/Dockerfile-copy
+/mockup-cve-triage-wall.html
