@@ -140,6 +140,7 @@ type ScanJob struct {
 	ID     string `json:"id"`
 	Image  string `json:"image"`
 	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
 }
 
 // ReportUpload is a scanner report posted by a user.

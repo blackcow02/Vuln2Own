@@ -6,7 +6,7 @@
   </div>
   {{if .Done}}
   <p class="muted" style="margin:8px 0 0">
-    {{if eq .Job.Status "failed"}}Scan failed — check the server log and scanner capabilities.
+    {{if eq .Job.Status "failed"}}Scan failed{{if .Job.Error}}: <span class="error">{{.Job.Error}}</span>{{else}} — check the server log and scanner capabilities.{{end}}
     {{else if eq .Job.Status "unchanged"}}Image unchanged since the last scan; no new report.
     {{else}}Scan finished. <a href="/resources/container/{{.Job.Image}}">View report history and agreement</a>.{{end}}
   </p>

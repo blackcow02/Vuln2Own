@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"sync"
@@ -145,12 +146,16 @@ func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.Sca
 		runCtx, cancel := context.WithTimeout(context.Background(), ScanTimeout)
 		defer cancel()
 		outcome, err := s.ScanImage(runCtx, ref.Raw, ScanOptions{Scanners: scanners})
+		if err != nil {
+			log.Printf("scan %s (%s): %v", id, ref.Raw, err)
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		j := s.jobs[id]
 		switch {
 		case err != nil:
 			j.Status = "failed"
+			j.Error = err.Error()
 		case outcome.Status == "unchanged":
 			j.Status = "unchanged"
 		default:
