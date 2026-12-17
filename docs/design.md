@@ -257,6 +257,11 @@ Live check (`INFER_LIVE_TEST=1`): one `auto` call succeeded — requested
 value is rejected with HTTP 401 by api.fireworks.ai, while `FW_API_KEY` works;
 for local runs set `FIREWORKS_API_KEY=$FW_API_KEY`.
 
+Development/testing escape hatch: `FIREWORKS_BASE_URL` can point at any local
+OpenAI-compatible server (Ollama, llama.cpp) with `MODEL_DEFAULT`/`ALLOWED_MODELS`
+set to the local model; routing is logged as `pinned`. This is not the
+submitted configuration — the demo and deployed app stay on Nexus Auto.
+
 ## 9. Web UI and auth
 
 htmx + Web Awesome + Lucide, all embedded; seeded demo accounts (quick

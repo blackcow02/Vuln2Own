@@ -117,6 +117,40 @@ Demo flow:
 Nexus Analytics (Usage) and Savings screenshots go in
 [`docs/demo/screenshots/`](docs/demo/screenshots/).
 
+## Local OpenAI-compatible endpoint (development/testing only)
+
+For offline development or testing without spending Fireworks credits, the
+model layer can point at any local OpenAI-compatible server — Ollama,
+`llama-server` from llama.cpp, LM Studio, etc. The app only uses
+`<base>/chat/completions`, so no code changes are needed:
+
+```bash
+# Ollama example (small CPU-friendly model)
+ollama serve
+ollama pull qwen2.5:3b-instruct
+
+FIREWORKS_BASE_URL=http://127.0.0.1:11434/v1 \
+MODEL_DEFAULT=qwen2.5:3b-instruct \
+ALLOWED_MODELS=qwen2.5:3b-instruct \
+./vuln2own
+```
+
+`ALLOWED_MODELS` is required because any model other than `auto` is treated as
+a pin. `FIREWORKS_API_KEY` may stay unset for local servers. With
+`llama-server -m model.gguf --port 8081` use
+`FIREWORKS_BASE_URL=http://127.0.0.1:8081/v1`.
+
+Notes:
+
+- `model_calls.routing` will record `pinned` instead of `nexus-auto`.
+- Small 1–4B CPU models are slower and more likely to fail the strict JSON
+  and grounding validators, so more cases land in `needs_review`; 7–8B models
+  are more reliable if RAM allows.
+- **This is not the submitted configuration.** Hackathon submission requires
+  verified Fireworks Nexus usage and the open-weight category, so the demo and
+  deployed app stay on Nexus Auto (`MODEL_DEFAULT=auto`); this is only a
+  dev/testing escape hatch.
+
 ## Tests
 
 ```bash
