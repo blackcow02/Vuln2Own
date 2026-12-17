@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slices 1–7 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, triage pipeline, scanning + scheduled scans, the htmx UI + JSON API, and ship docs/Docker/Fly config.** This
+> **Status: in progress — Slices 1–7 plus CrowdStrike KEV imports built (2026-12-17).** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in
@@ -118,8 +118,19 @@ artifact, digest from repo digests, per-vulnerability findings) and
 severity, level fallback), both producing stable finding ids and the common
 finding shape, plus `Detect` to tell the formats apart. `internal/app/enrich`
 loads `kev.json` and `epss.csv.gz` and exposes `Lookup(cve) → (kev, epss)`.
-The CrowdStrike CSV parser is deferred until a redacted sample lands (see
-§12).
+
+**As built (CrowdStrike):** two real Falcon Spotlight exports were reviewed:
+the **KEV CSV** (per host + CVE: `Hostname, Asset criticality, Vulnerability
+ID, ExPRT rating, CVSS severity, Exploit status, Remediation, Vulnerable
+product versions, Vulnerability confidence, Days open`) and the
+**Remediations CSV** (per host + product with severity counts, no CVE IDs).
+The KEV CSV is the import format: `ingest.ParseCrowdStrikeRows` handles the
+UTF-8 BOM, maps each row to a server finding (asset = hostname machine, CVE,
+product/version split, severity) and keeps unparseable rows with a reason.
+`Detect` recognises the CSV header. `cmd/gensynth` writes three synthetic
+exports (`data/synthetic/crowdstrike-2026-12-01/05/12.csv`) in the same layout
+plus a partial `crowdstrike-2026-12-12-partial.csv` for the guard. The
+Remediations CSV is not imported (no CVEs, aggregated counts).
 
 ## 6. Processing pipeline
 
@@ -136,17 +147,26 @@ partial-export guard); fuzzy merges are auditable and reversible. **Decisions:**
 - `internal/app/imports` — pure `Reconcile` current-state rule: partial-export
   guard first (held when more than 20% of previous hosts are missing, default
   configurable), then still-open / new / resolved (absence resolves regardless
-  of host presence) / reopened classification. Not yet wired to CSV import
-  (CrowdStrike deferred).
+  of host presence) / reopened classification.
 - `internal/app/merge` — `ExactKey` / `ExactMerge` by normalized asset +
   package + CVE (empty CVE never exact-matches); `FuzzyMerge` batches
   candidates to the `fuzzy_merge` model task and splits high-confidence
-  matches (applied) from medium/low (review queue). Not yet wired to the store
-  or Service.
+  matches (applied) from medium/low (review queue).
 - `prompts/` — embedded markdown prompts for `fuzzy_merge`, `owner`,
   `priority`, `reachability`, `fix`, `digest`, strict JSON output structs,
   `Render`, and validators (`ValidateReliedOn` grounding, enum checks,
   fixed-version grounding, fuzzy id/confidence checks).
+
+**As built (CrowdStrike imports):** `internal/app/imports.Importer` applies a
+CrowdStrike KEV CSV: SHA-256 duplicate rejection, row audit (including
+rejected rows), partial-export guard (import held, nothing changed until
+confirmed), exact matching via `Reconcile`, fuzzy merge through Nexus for
+unmatched rows (high-confidence applied and undoable, medium/low in the review
+queue), current-state updates (still open, new, resolved, reopened), case
+creation/reuse with KEV/EPSS enrichment, `finding_events`, and import history
+with merge decisions and undo. `ConfirmImport` re-applies a held import with
+the guard disabled. Uploads are on Scans & reports (`POST /imports`) and in
+the API (`/api/v1/imports`, `/api/v1/merges/{id}/undo`).
 
 **As built (Slice 4):**
 - `internal/app/evidence` — `LoadWorld` reads the synthetic CMDB, directory,
@@ -286,6 +306,8 @@ Security-only pages redirect engineers to `/my-team`.
 | `GET /api/v1/teams/{team}/digest` | team digest |
 | `GET/POST /api/v1/schedules`, `DELETE /api/v1/schedules/{id}` | schedules |
 | `GET/PUT /api/v1/settings` | settings (Scout password never returned) |
+| `POST /api/v1/imports`, `GET /api/v1/imports`, `GET /api/v1/imports/{id}` | CrowdStrike CSV import, history, detail |
+| `POST /api/v1/imports/{id}/confirm`, `POST /api/v1/merges/{id}/undo` | confirm a held import / undo a merge |
 
 ## 11. Safety and limits
 
@@ -305,8 +327,8 @@ with the scan/triage slices.
 
 ## 12. Open questions and future work
 
-- **Blocked:** CrowdStrike CSV schema and a redacted sample export are needed
-  before the CrowdStrike parser and synthetic exports can be finalised.
+- CrowdStrike **Remediations CSV** (aggregated per host+product, no CVEs) is
+  not imported; only the KEV CSV is the finding feed.
 - Confirm Nexus Auto rate limits allow ~1,000 calls per run (one live call
   verified; a full live triage run over real cases is still to be timed).
 - Docker Scout CLI is not installed in this dev container; Scout is upload-only

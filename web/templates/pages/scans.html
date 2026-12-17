@@ -104,6 +104,42 @@
       </div>
 
       <div class="panel">
+        <h2>CrowdStrike import</h2>
+        <form class="form-grid" method="post" action="/imports" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label class="grow">CrowdStrike KEV CSV export
+            <input type="file" name="file" accept=".csv" required>
+          </label>
+          <button type="submit" class="primary">{{icon "upload"}} Import CSV</button>
+        </form>
+        <p class="muted" style="margin-top:8px">Expected columns: Hostname, Asset criticality, Vulnerability ID, ExPRT rating, CVSS severity, Exploit status, Remediation, Vulnerable product versions, Vulnerability confidence, Days open.</p>
+        <div class="table-wrap" style="margin-top:12px">
+          <table>
+            <thead><tr><th>When</th><th>File</th><th>Status</th><th>Rows</th><th>New</th><th>Resolved</th><th>Merged</th><th>Review</th><th>Rejected</th><th>Calls</th><th></th></tr></thead>
+            <tbody>
+            {{range .Imports}}
+              <tr>
+                <td>{{fmtTime .CreatedAt $.Timezone}}</td>
+                <td><strong>{{.Filename}}</strong></td>
+                <td><span class="badge {{if eq .Status "done"}}resolved{{else if eq .Status "held"}}review{{else if eq .Status "failed"}}critical{{end}}">{{.Status}}</span></td>
+                <td>{{.RowCount}}</td>
+                <td>{{.NewCount}}</td>
+                <td>{{.ResolvedCount}}</td>
+                <td>{{.MergedCount}}</td>
+                <td>{{.ReviewCount}}</td>
+                <td>{{.RejectedCount}}</td>
+                <td>{{.Calls}}</td>
+                <td><a href="/imports/{{.ID}}">Open</a></td>
+              </tr>
+            {{else}}
+              <tr><td colspan="11" class="empty">No imports yet.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
         <h2>Tracked images</h2>
         <div class="table-wrap">
           <table>

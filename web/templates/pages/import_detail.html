@@ -1,0 +1,99 @@
+{{define "import_detail.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Import · {{.Detail.Filename}}</h1>
+          <p class="muted mono">{{.Detail.ID}} · sha256 {{shortDigest .Detail.SHA256}} · {{fmtTime .Detail.CreatedAt .Timezone}}</p>
+        </div>
+        <a class="btn" href="/scans">Back to Scans &amp; reports</a>
+      </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
+
+      <div class="tiles">
+        <div class="tile"><div class="label">Status</div><div class="value" style="font-size:18px">{{.Detail.Status}}</div><div class="sub">{{.Detail.RowCount}} row(s)</div></div>
+        <div class="tile"><div class="label">New</div><div class="value">{{.Detail.NewCount}}</div><div class="sub">findings</div></div>
+        <div class="tile"><div class="label">Resolved</div><div class="value">{{.Detail.ResolvedCount}}</div><div class="sub">absent from export</div></div>
+        <div class="tile"><div class="label">Merged by model</div><div class="value">{{.Detail.MergedCount}}</div><div class="sub">{{.Detail.ReviewCount}} in review · {{.Detail.Calls}} call(s)</div></div>
+        <div class="tile"><div class="label">Rejected rows</div><div class="value">{{.Detail.RejectedCount}}</div><div class="sub">kept with a reason</div></div>
+      </div>
+
+      {{if eq .Detail.Status "held"}}
+      <div class="panel">
+        <h2>Held for confirmation</h2>
+        <p class="secondary">More than 20% of the hosts from the previous export are missing from this file. Nothing was resolved or merged. Confirm to apply it anyway, or re-upload a complete export.</p>
+        <form method="post" action="/imports/{{.Detail.ID}}/confirm">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="primary">{{icon "check"}} Confirm and apply</button>
+        </form>
+      </div>
+      {{end}}
+
+      <div class="panel">
+        <h2>Merge decisions ({{len .Detail.MergeDecisions}})</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Findings</th><th>Decided by</th><th>Confidence</th><th>Reasoning</th><th>State</th><th></th></tr></thead>
+            <tbody>
+            {{range .Detail.MergeDecisions}}
+              <tr>
+                <td class="mono">{{range .FindingIDs}}<div>{{shortDigest .}}</div>{{end}}</td>
+                <td>{{.DecidedBy}}{{if .Model}} · {{.Model}}{{end}}</td>
+                <td><span class="badge {{if eq .Confidence "high"}}resolved{{else}}review{{end}}">{{.Confidence}}</span></td>
+                <td>{{.Reasoning}}</td>
+                <td>{{if .UndoneAt}}undone {{fmtTimePtr .UndoneAt $.Timezone}}{{else if eq .Confidence "high"}}applied{{else}}review queue{{end}}</td>
+                <td>
+                  {{if and (eq .Confidence "high") (not .UndoneAt)}}
+                  <form class="inline" method="post" action="/merges/{{.ID}}/undo">
+                    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                    <input type="hidden" name="import_id" value="{{$.Detail.ID}}">
+                    <button type="submit" style="height:28px">{{icon "refresh-cw"}} Undo</button>
+                  </form>
+                  {{end}}
+                </td>
+              </tr>
+            {{else}}
+              <tr><td colspan="6" class="empty">No merge decisions for this import.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {{if .Detail.ReviewQueue}}
+      <div class="panel">
+        <h2>Review queue ({{len .Detail.ReviewQueue}})</h2>
+        {{range .Detail.ReviewQueue}}
+        <div class="evidence-item">
+          <div class="row spread"><span class="kind">{{.DecidedBy}} · {{.Confidence}}</span><span class="mono muted">{{range .FindingIDs}}{{shortDigest .}} {{end}}</span></div>
+          <div>{{.Reasoning}}</div>
+        </div>
+        {{end}}
+      </div>
+      {{end}}
+
+      {{if .Detail.RejectedRows}}
+      <div class="panel">
+        <h2>Rejected rows ({{len .Detail.RejectedRows}})</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Row</th><th>Reason</th><th>Raw</th></tr></thead>
+            <tbody>
+            {{range .Detail.RejectedRows}}
+              <tr><td>{{.RowNumber}}</td><td>{{.Reason}}</td><td class="mono">{{truncate .RawJSON 160}}</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}

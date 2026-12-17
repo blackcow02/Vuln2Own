@@ -1,0 +1,3 @@
+﻿Hostname,Asset criticality,Vulnerability ID,ExPRT rating,CVSS severity,Exploit status,Remediation,Vulnerable product versions,Vulnerability confidence,Days open
+hr-app-02,Critical,CVE-2026-96951,Critical,High,Actively used (critical),Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085,Windows Server 2019 1809,Confirmed,32 days
+hr-app-02,Critical,CVE-2026-85880,Critical,High,Actively used (critical),Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085,Windows Server 2019 1809,Confirmed,11 days

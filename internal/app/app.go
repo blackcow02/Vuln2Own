@@ -9,7 +9,9 @@ import (
 	"sort"
 	"time"
 
+	"github.com/blackcow02/vuln2own/internal/app/enrich"
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
+	"github.com/blackcow02/vuln2own/internal/app/imports"
 	"github.com/blackcow02/vuln2own/internal/app/pipeline"
 	"github.com/blackcow02/vuln2own/internal/app/scan"
 	"github.com/blackcow02/vuln2own/internal/app/store"
@@ -23,6 +25,7 @@ type Options struct {
 	MaxConcurrency int
 	Scan           *scan.Service
 	ModelRouting   map[string]string
+	Feeds          *enrich.Feeds
 }
 
 // App is the in-process implementation of core.Service.
@@ -30,6 +33,7 @@ type App struct {
 	store        *store.Store
 	pipeline     *pipeline.Pipeline
 	scan         *scan.Service
+	importer     *imports.Importer
 	world        *evidence.World
 	modelRouting map[string]string
 }
@@ -44,6 +48,9 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	}
 	if o.Model != nil {
 		a.pipeline = pipeline.New(st, o.Model, o.World, o.MaxConcurrency)
+		if im, ok := o.Model.(imports.Model); ok {
+			a.importer = imports.New(st, im, o.Feeds)
+		}
 	}
 	a.scan = o.Scan
 	a.world = o.World
@@ -316,6 +323,46 @@ func (a *App) UpdateUserTimezone(ctx context.Context, userID int64, timezone str
 		return fmt.Errorf("%w: unknown timezone %q", core.ErrInvalid, timezone)
 	}
 	return a.store.UpdateUserTimezone(ctx, userID, timezone)
+}
+
+// ImportCrowdStrike parses and applies a CrowdStrike CSV export.
+func (a *App) ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64) (core.ImportSummary, error) {
+	if a.importer == nil {
+		return core.ImportSummary{}, core.ErrUnavailable
+	}
+	return a.importer.Import(ctx, filename, data, uploadedBy)
+}
+
+// ConfirmImport applies a held import.
+func (a *App) ConfirmImport(ctx context.Context, id string) (core.ImportSummary, error) {
+	if a.importer == nil {
+		return core.ImportSummary{}, core.ErrUnavailable
+	}
+	return a.importer.Confirm(ctx, id)
+}
+
+// ListImports returns the import history.
+func (a *App) ListImports(ctx context.Context) ([]core.ImportSummary, error) {
+	if a.importer == nil {
+		return []core.ImportSummary{}, nil
+	}
+	return a.importer.List(ctx)
+}
+
+// GetImport returns one import with merge decisions and rejected rows.
+func (a *App) GetImport(ctx context.Context, id string) (core.ImportDetail, error) {
+	if a.importer == nil {
+		return core.ImportDetail{}, core.ErrUnavailable
+	}
+	return a.importer.Get(ctx, id)
+}
+
+// UndoMerge reverses an applied high-confidence merge decision.
+func (a *App) UndoMerge(ctx context.Context, decisionID string) error {
+	if a.importer == nil {
+		return core.ErrUnavailable
+	}
+	return a.importer.UndoMerge(ctx, decisionID)
 }
 
 // ListHosts returns the synthetic CMDB servers.

@@ -10,18 +10,49 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
 
 // World is the master synthetic world.
 type World struct {
-	Teams   []Team   `yaml:"teams"`
-	People  []Person `yaml:"people"`
-	Hosts   []Host   `yaml:"hosts"`
-	Images  []Image  `yaml:"images"`
-	Deploys []Deploy `yaml:"deploys"`
-	Tickets []Ticket `yaml:"tickets"`
+	Teams       []Team      `yaml:"teams"`
+	People      []Person    `yaml:"people"`
+	Hosts       []Host      `yaml:"hosts"`
+	Images      []Image     `yaml:"images"`
+	Deploys     []Deploy    `yaml:"deploys"`
+	Tickets     []Ticket    `yaml:"tickets"`
+	CrowdStrike CrowdStrike `yaml:"crowdstrike"`
+}
+
+// CrowdStrike describes the synthetic KEV-format exports.
+type CrowdStrike struct {
+	Exports         []CSExport `yaml:"exports"`
+	Vulnerabilities []CSVuln   `yaml:"vulnerabilities"`
+}
+
+// CSExport is one dated export file.
+type CSExport struct {
+	Date      string   `yaml:"date"`
+	Suffix    string   `yaml:"suffix"`
+	OnlyHosts []string `yaml:"only_hosts"`
+}
+
+// CSVuln is one host vulnerability row in the KEV export layout.
+type CSVuln struct {
+	Host             string   `yaml:"host"`
+	CVE              string   `yaml:"cve"`
+	Product          string   `yaml:"product"`
+	Severity         string   `yaml:"severity"`
+	Remediation      string   `yaml:"remediation"`
+	ExploitStatus    string   `yaml:"exploit_status"`
+	Confidence       string   `yaml:"confidence"`
+	AssetCriticality string   `yaml:"asset_criticality"`
+	FirstSeen        string   `yaml:"first_seen"`
+	LastSeen         string   `yaml:"last_seen"`
+	AbsentIn         []string `yaml:"absent_in"`
 }
 
 // Team is an owning team.
@@ -119,7 +150,10 @@ func run(masterPath, outDir string) error {
 	if err := writeTickets(filepath.Join(outDir, "tickets.csv"), w.Tickets); err != nil {
 		return err
 	}
-	return writeImageLabels(filepath.Join(outDir, "image-labels.json"), w.Images)
+	if err := writeImageLabels(filepath.Join(outDir, "image-labels.json"), w.Images); err != nil {
+		return err
+	}
+	return writeCrowdStrike(outDir, w.CrowdStrike)
 }
 
 // Load reads and decodes the master file.
@@ -200,7 +234,109 @@ func Validate(w World) error {
 			return fmt.Errorf("ticket %s: unknown team %q", tk.ID, tk.Team)
 		}
 	}
+	for _, exp := range w.CrowdStrike.Exports {
+		if _, err := time.Parse("2006-01-02", exp.Date); err != nil {
+			return fmt.Errorf("crowdstrike export: bad date %q", exp.Date)
+		}
+	}
+	for _, v := range w.CrowdStrike.Vulnerabilities {
+		if v.Host == "" || v.CVE == "" || v.Product == "" {
+			return fmt.Errorf("crowdstrike vulnerability missing host, cve or product")
+		}
+		if _, err := time.Parse("2006-01-02", v.FirstSeen); err != nil {
+			return fmt.Errorf("crowdstrike %s %s: bad first_seen %q", v.Host, v.CVE, v.FirstSeen)
+		}
+		if _, err := time.Parse("2006-01-02", v.LastSeen); err != nil {
+			return fmt.Errorf("crowdstrike %s %s: bad last_seen %q", v.Host, v.CVE, v.LastSeen)
+		}
+		for _, d := range v.AbsentIn {
+			if _, err := time.Parse("2006-01-02", d); err != nil {
+				return fmt.Errorf("crowdstrike %s %s: bad absent_in date %q", v.Host, v.CVE, d)
+			}
+		}
+	}
 	return nil
+}
+
+// writeCrowdStrike writes the synthetic CrowdStrike KEV-format exports using
+// the same column layout as a Falcon Spotlight KEV CSV export (with a UTF-8
+// BOM, as the real exports have).
+func writeCrowdStrike(outDir string, cs CrowdStrike) error {
+	header := []string{
+		"Hostname", "Asset criticality", "Vulnerability ID", "ExPRT rating",
+		"CVSS severity", "Exploit status", "Remediation",
+		"Vulnerable product versions", "Vulnerability confidence", "Days open",
+	}
+	for _, exp := range cs.Exports {
+		expDate, err := time.Parse("2006-01-02", exp.Date)
+		if err != nil {
+			return err
+		}
+		only := map[string]bool{}
+		for _, h := range exp.OnlyHosts {
+			only[h] = true
+		}
+		name := "crowdstrike-" + exp.Date + exp.Suffix + ".csv"
+		f, err := os.Create(filepath.Join(outDir, name))
+		if err != nil {
+			return err
+		}
+		// UTF-8 BOM, matching the real CrowdStrike export.
+		if _, err := f.WriteString("\uFEFF"); err != nil {
+			f.Close()
+			return err
+		}
+		w := csv.NewWriter(f)
+		if err := w.Write(header); err != nil {
+			f.Close()
+			return err
+		}
+		for _, v := range cs.Vulnerabilities {
+			first, _ := time.Parse("2006-01-02", v.FirstSeen)
+			last, _ := time.Parse("2006-01-02", v.LastSeen)
+			if expDate.Before(first) || expDate.After(last) {
+				continue
+			}
+			if containsDate(v.AbsentIn, exp.Date) {
+				continue
+			}
+			if len(only) > 0 && !only[v.Host] {
+				continue
+			}
+			expt := "High"
+			if strings.Contains(strings.ToLower(v.ExploitStatus), "actively") {
+				expt = "Critical"
+			}
+			days := int(expDate.Sub(first).Hours() / 24)
+			row := []string{
+				v.Host, v.AssetCriticality, v.CVE, expt, v.Severity,
+				v.ExploitStatus, v.Remediation, v.Product, v.Confidence,
+				fmt.Sprintf("%d days", days),
+			}
+			if err := w.Write(row); err != nil {
+				f.Close()
+				return err
+			}
+		}
+		w.Flush()
+		if err := w.Error(); err != nil {
+			f.Close()
+			return err
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func containsDate(dates []string, d string) bool {
+	for _, x := range dates {
+		if x == d {
+			return true
+		}
+	}
+	return false
 }
 
 func writeCSV(path string, header []string, rows [][]string) error {

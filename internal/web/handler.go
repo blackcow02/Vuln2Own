@@ -44,6 +44,7 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"joinInts":    joinInts,
 		"pct":         pct,
 		"shortDigest": shortDigest,
+		"truncate":    truncate,
 	}
 	t, err := template.New("root").Funcs(funcs).ParseFS(webassets.Assets,
 		"templates/layout.html",
@@ -160,6 +161,13 @@ func shortDigest(s string) string {
 		return s[:19] + "…"
 	}
 	return s
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
 }
 
 // ---------- shared data ----------
@@ -325,6 +333,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case path == "/reports" && method == http.MethodPost:
 		h.reportUpload(w, r)
+		return
+	case path == "/imports" && method == http.MethodPost:
+		h.importSubmit(w, r)
+		return
+	case strings.HasPrefix(path, "/imports/") && strings.HasSuffix(path, "/confirm") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/imports/"), "/confirm")
+		h.importConfirm(w, r, id)
+		return
+	case strings.HasPrefix(path, "/imports/") && method == http.MethodGet:
+		h.importDetailPage(w, r, strings.TrimPrefix(path, "/imports/"))
+		return
+	case strings.HasPrefix(path, "/merges/") && strings.HasSuffix(path, "/undo") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/merges/"), "/undo")
+		h.mergeUndo(w, r, id)
 		return
 	case path == "/scans/schedules" && method == http.MethodPost:
 		h.scheduleSubmit(w, r)
@@ -828,6 +850,7 @@ type scansData struct {
 	Job       *scanJobData
 	Schedules []core.ScanSchedule
 	Images    []core.Image
+	Imports   []core.ImportSummary
 	Message   string
 	Error     string
 }
@@ -845,6 +868,9 @@ func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID str
 	}
 	if images, err := h.svc.ListImages(ctx); err == nil {
 		data.Images = images
+	}
+	if imports, err := h.svc.ListImports(ctx); err == nil {
+		data.Imports = imports
 	}
 	return data
 }
@@ -1264,4 +1290,110 @@ func (h *Handler) settingsTimezone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Timezone saved"), http.StatusSeeOther)
+}
+
+// ---------- CrowdStrike imports ----------
+
+type importDetailData struct {
+	baseData
+	Detail  core.ImportDetail
+	Message string
+	Error   string
+}
+
+func (h *Handler) importSubmit(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape("could not read upload"), http.StatusSeeOther)
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape("file field is required"), http.StatusSeeOther)
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 33<<20))
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape("could not read file"), http.StatusSeeOther)
+		return
+	}
+	summary, err := h.svc.ImportCrowdStrike(r.Context(), header.Filename, data, sess.User.ID)
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	msg := "Import complete"
+	if summary.Status == "held" {
+		msg = "Import held: too many hosts missing from this export — review and confirm"
+	}
+	http.Redirect(w, r, "/imports/"+summary.ID+"?msg="+url.QueryEscape(msg), http.StatusSeeOther)
+}
+
+func (h *Handler) importDetailPage(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	detail, err := h.svc.GetImport(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, core.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	q := r.URL.Query()
+	h.render(w, http.StatusOK, "import_detail.html", importDetailData{
+		baseData: h.base(sess, "Import "+detail.ID, "scans"),
+		Detail:   detail,
+		Message:  q.Get("msg"),
+		Error:    q.Get("error"),
+	})
+}
+
+func (h *Handler) importConfirm(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	if _, err := h.svc.ConfirmImport(r.Context(), id); err != nil {
+		http.Redirect(w, r, "/imports/"+id+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/imports/"+id+"?msg="+url.QueryEscape("Import confirmed and applied"), http.StatusSeeOther)
+}
+
+func (h *Handler) mergeUndo(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	importID := strings.TrimSpace(r.FormValue("import_id"))
+	if err := h.svc.UndoMerge(r.Context(), id); err != nil {
+		if importID != "" {
+			http.Redirect(w, r, "/imports/"+importID+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		} else {
+			http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		}
+		return
+	}
+	if importID != "" {
+		http.Redirect(w, r, "/imports/"+importID+"?msg="+url.QueryEscape("Merge undone"), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/scans?msg=Merge+undone", http.StatusSeeOther)
 }

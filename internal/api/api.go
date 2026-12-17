@@ -52,6 +52,11 @@ func NewHandler(svc core.Service, a *auth.Authenticator) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/schedules/{id}", h.deleteSchedule)
 	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
 	mux.HandleFunc("PUT /api/v1/settings", h.saveSettings)
+	mux.HandleFunc("POST /api/v1/imports", h.importCrowdStrike)
+	mux.HandleFunc("GET /api/v1/imports", h.listImports)
+	mux.HandleFunc("GET /api/v1/imports/{id}", h.getImport)
+	mux.HandleFunc("POST /api/v1/imports/{id}/confirm", h.confirmImport)
+	mux.HandleFunc("POST /api/v1/merges/{id}/undo", h.undoMerge)
 
 	h.mux = mux
 	return h
@@ -187,6 +192,86 @@ func (h *handler) uploadReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, report)
+}
+
+func (h *handler) importCrowdStrike(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxMultipartBody)
+	if err := r.ParseMultipartForm(maxMultipartBody); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid multipart form")
+		return
+	}
+	file, hdr, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "missing file field")
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "could not read file")
+		return
+	}
+	filename := hdr.Filename
+	if v := strings.TrimSpace(r.FormValue("filename")); v != "" {
+		filename = v
+	}
+	summary, err := h.svc.ImportCrowdStrike(r.Context(), filename, data, sess.User.ID)
+	if err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, summary)
+}
+
+func (h *handler) listImports(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	imports, err := h.svc.ListImports(r.Context())
+	if err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, imports)
+}
+
+func (h *handler) getImport(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	detail, err := h.svc.GetImport(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+func (h *handler) confirmImport(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	summary, err := h.svc.ConfirmImport(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, summary)
+}
+
+func (h *handler) undoMerge(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	if err := h.svc.UndoMerge(r.Context(), r.PathValue("id")); err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *handler) listImages(w http.ResponseWriter, r *http.Request) {

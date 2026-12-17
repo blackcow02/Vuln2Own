@@ -4,11 +4,10 @@
 
 Vuln2Own turns findings from every security scanner into one list of real
 issues, each routed to the team that owns it. It reads Trivy JSON, Docker Scout
-SARIF and CrowdStrike CSV exports (CrowdStrike parser deferred), merges
-duplicates into one case per real issue, gathers owner evidence by code, and
-uses Fireworks Nexus Auto to judge owner, priority, reachability and fix in
-parallel — then gives each team one short digest covering only its own servers
-and container images.
+SARIF and CrowdStrike KEV CSV exports, merges duplicates into one case per real
+issue, gathers owner evidence by code, and uses Fireworks Nexus Auto to judge
+owner, priority, reachability and fix in parallel — then gives each team one
+short digest covering only its own servers and container images.
 
 > Because you can't Patch2Own what nobody owns.
 
@@ -17,8 +16,9 @@ Closed Models).
 
 ## What it does
 
-- **Inputs:** Trivy JSON, Docker Scout SARIF (scan in-app or upload), bundled
-  CISA KEV and EPSS feeds.
+- **Inputs:** Trivy JSON, Docker Scout SARIF (scan in-app or upload), CrowdStrike
+  KEV CSV exports (import history, exact + Nexus fuzzy merge, current-state
+  reconciliation, undo), bundled CISA KEV and EPSS feeds.
 - **Scans:** in-app Trivy / Docker Scout scans (when the CLIs are available),
   tag or digest pins, cached reports, report history with fixed/new/unchanged
   diffs, and a Trivy-vs-Scout agreement view.
@@ -72,6 +72,11 @@ Demo flow:
 1. Sign in as IT Security.
 2. **Scans & reports** → upload one of the Trivy fixtures in `data/scans/`
    (or scan an image if `trivy` is installed). Findings become cases.
+   Or import the synthetic CrowdStrike exports in order:
+   `data/synthetic/crowdstrike-2026-12-01.csv`, `-12-05.csv`, `-12-12.csv`
+   (and try `-12-12-partial.csv` to see the partial-export guard hold an
+   import). Open an import to read its merge decisions, undo one, or confirm a
+   held import.
 3. **Triage runs** → Start triage run and watch the wall fill over SSE.
 4. **Vulnerabilities** → open a case, read the evidence and reasoning, reassign
    or mark fixed.
@@ -146,10 +151,10 @@ cmd/vuln2own/        the app: config, wiring, routes, scheduler
 cmd/gensynth/        generates the synthetic world from data/synthetic/master.yaml
 internal/core/       domain types, Service interface, errors
 internal/app/        implements core.Service
-  ingest/            Trivy JSON and Scout SARIF parsers (CrowdStrike deferred)
+  ingest/            Trivy JSON, Scout SARIF and CrowdStrike KEV CSV parsers
   enrich/            bundled KEV/EPSS lookup
   evidence/          synthetic world loader + per-case evidence gathering
-  imports/           current-state reconciliation rule (CrowdStrike deferred)
+  imports/           CrowdStrike import flow and current-state rule
   merge/             exact + fuzzy merge
   infer/             Nexus Auto client (retries, strict JSON, call log)
   pipeline/          triage runs, 4 calls/case, digests, event hub
@@ -167,8 +172,8 @@ scripts/             fetch-feeds.sh, scan-images.sh
 
 ## Known limitations / future work
 
-- CrowdStrike CSV parsing and import history are deferred until a redacted
-  sample export is available.
+- The CrowdStrike import format is the **KEV CSV** export (per host + CVE). The
+  Remediations CSV (per host + product with counts, no CVE IDs) is not imported.
 - Repo scanning, CODEOWNERS and grep reachability are out of scope for the
   demo; resources are servers and container images.
 - No SSO or sign-up; demo accounts only.

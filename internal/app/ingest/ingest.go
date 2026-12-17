@@ -5,6 +5,7 @@
 package ingest
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -26,17 +27,28 @@ type Result struct {
 // Detect identifies the report format from its contents.
 func Detect(data []byte) (core.Source, error) {
 	var probe map[string]json.RawMessage
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return "", fmt.Errorf("report is not valid JSON: %w", err)
+	if err := json.Unmarshal(data, &probe); err == nil {
+		if _, ok := probe["runs"]; ok {
+			return core.SourceScout, nil
+		}
+		if _, ok := probe["ArtifactName"]; ok {
+			return core.SourceTrivy, nil
+		}
+		if _, ok := probe["SchemaVersion"]; ok {
+			return core.SourceTrivy, nil
+		}
+		return "", fmt.Errorf("unrecognised report format")
 	}
-	if _, ok := probe["runs"]; ok {
-		return core.SourceScout, nil
+
+	// Not JSON: check for a CrowdStrike CSV header.
+	trimmed := bytes.TrimPrefix(bytes.TrimSpace(data), []byte{0xEF, 0xBB, 0xBF})
+	firstLine := trimmed
+	if i := bytes.IndexByte(trimmed, '\n'); i >= 0 {
+		firstLine = trimmed[:i]
 	}
-	if _, ok := probe["ArtifactName"]; ok {
-		return core.SourceTrivy, nil
-	}
-	if _, ok := probe["SchemaVersion"]; ok {
-		return core.SourceTrivy, nil
+	line := strings.ToLower(string(firstLine))
+	if strings.Contains(line, "hostname") && strings.Contains(line, "vulnerability id") {
+		return core.SourceCrowdStrike, nil
 	}
 	return "", fmt.Errorf("unrecognised report format")
 }

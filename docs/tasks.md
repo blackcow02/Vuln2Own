@@ -8,9 +8,9 @@ Status: Open · In progress · Done · Cut
 - [x] `docs/design.md` skeleton (as-built)
 - [x] `docs/tasks.md` running list
 
-## Blocked
+## CrowdStrike imports
 
-- [ ] CrowdStrike CSV schema + redacted sample export (needed for parser and synthetic exports)
+- [x] KEV CSV parser, synthetic exports (3 dated + partial), import flow with exact/fuzzy merge, current-state rule, guard/confirm, undo, review queue, UI + API
 
 ## Phase 1 — Implementation
 

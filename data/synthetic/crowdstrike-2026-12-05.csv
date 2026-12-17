@@ -1,0 +1,11 @@
+﻿Hostname,Asset criticality,Vulnerability ID,ExPRT rating,CVSS severity,Exploit status,Remediation,Vulnerable product versions,Vulnerability confidence,Days open
+hr-app-02,Critical,CVE-2026-96951,Critical,High,Actively used (critical),Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085,Windows Server 2019 1809,Confirmed,25 days
+hr-app-02,Critical,CVE-2026-85880,Critical,High,Actively used (critical),Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085,Windows Server 2019 1809,Confirmed,4 days
+hr-app-03,Critical,CVE-2026-96951,Critical,High,Actively used (critical),Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085,Windows Server 2019 1809,Confirmed,10 days
+data-etl-03,High,CVE-2026-52910,Critical,High,Actively used (critical),Update linux-signed to 6.8.0-95.95 or newer,linux-signed 6.8.0-90.91,Confirmed,15 days
+data-etl-03,High,CVE-2022-0995,High,High,Available,Update linux kernel package,linux 6.8.0-90.91,Confirmed,4 days
+pay-db-02,Critical,CVE-2026-105519,Critical,High,Actively used (critical),Install Security Update KB5131002 for Windows Server 2016,Windows Server 2016 14393,Confirmed,7 days
+portal-web-01,High,CVE-2026-81963,High,Medium,Available,Update Microsoft Windows Server 2022 by installing Security Update KB5131090,Windows Server 2022,Confirmed,0 days
+plat-cache-02,High,CVE-2026-46300,Critical,High,Actively used (critical),Update linux-signed to 6.8.0-130.130 or newer,linux-signed 6.8.0-124.124,Confirmed,20 days
+db-stg-01,Unassigned,CVE-2026-68820,High,High,Available,Install Security Update KB5131085,Windows Server 2019 1809,Confirmed,4 days
+fin-batch-01,High,CVE-2026-53266,High,Medium,Available,Update linux kernel package,linux 6.8.0-137.137,Confirmed,0 days

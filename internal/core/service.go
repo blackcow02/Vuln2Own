@@ -28,4 +28,9 @@ type Service interface {
 	ModelRouting(ctx context.Context) (map[string]string, error)
 	UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error
 	ListHosts(ctx context.Context) ([]HostInfo, error)
+	ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64) (ImportSummary, error)
+	ConfirmImport(ctx context.Context, id string) (ImportSummary, error)
+	ListImports(ctx context.Context) ([]ImportSummary, error)
+	GetImport(ctx context.Context, id string) (ImportDetail, error)
+	UndoMerge(ctx context.Context, decisionID string) error
 }

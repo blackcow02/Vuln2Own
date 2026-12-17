@@ -322,3 +322,162 @@ tickets:
     target: plat-cache-02
     summary: redis upgrade plan
     status: open
+
+# CrowdStrike KEV-format export scenario (Falcon Spotlight "KEV" CSV layout:
+# Hostname, Asset criticality, Vulnerability ID, ExPRT rating, CVSS severity,
+# Exploit status, Remediation, Vulnerable product versions, Vulnerability
+# confidence, Days open). Exports are generated for each date; a row appears
+# when first_seen <= date <= last_seen and the date is not in absent_in.
+# Traps: absent_in creates a resolve-then-reopen gap; db-stg-01 disappears from
+# the 12-12 export; the demo.local and "Microsoft Windows Server" rows are
+# fuzzy-merge variants; only_hosts makes a partial export for the guard.
+crowdstrike:
+  exports:
+    - date: "2026-12-01"
+    - date: "2026-12-05"
+    - date: "2026-12-12"
+    - date: "2026-12-12"
+      suffix: "-partial"
+      only_hosts: ["hr-app-02"]
+  vulnerabilities:
+    - host: hr-app-02
+      cve: CVE-2026-96951
+      product: Windows Server 2019 1809
+      severity: High
+      remediation: "Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: Critical
+      first_seen: "2026-11-10"
+      last_seen: "2026-12-12"
+    - host: hr-app-02
+      cve: CVE-2026-85880
+      product: Windows Server 2019 1809
+      severity: High
+      remediation: "Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: Critical
+      first_seen: "2026-12-01"
+      last_seen: "2026-12-12"
+    - host: hr-app-03
+      cve: CVE-2026-96951
+      product: Windows Server 2019 1809
+      severity: High
+      remediation: "Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: Critical
+      first_seen: "2026-11-25"
+      last_seen: "2026-12-05"
+    - host: hr-app-03
+      cve: CVE-2026-145705
+      product: Windows Server 2022
+      severity: Critical
+      remediation: "Update Microsoft Windows Server 2022 by installing Security Update KB5131090"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-12-10"
+      last_seen: "2026-12-12"
+    - host: data-etl-03
+      cve: CVE-2026-52910
+      product: linux-signed 6.8.0-90.91
+      severity: High
+      remediation: "Update linux-signed to 6.8.0-95.95 or newer"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-11-20"
+      last_seen: "2026-12-12"
+    - host: data-etl-03
+      cve: CVE-2022-0995
+      product: linux 6.8.0-90.91
+      severity: High
+      remediation: "Update linux kernel package"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-12-01"
+      last_seen: "2026-12-05"
+    - host: pay-db-02
+      cve: CVE-2026-105519
+      product: Windows Server 2016 14393
+      severity: High
+      remediation: "Install Security Update KB5131002 for Windows Server 2016"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: Critical
+      first_seen: "2026-11-28"
+      last_seen: "2026-12-12"
+    - host: portal-web-01
+      cve: CVE-2026-81963
+      product: Windows Server 2022
+      severity: Medium
+      remediation: "Update Microsoft Windows Server 2022 by installing Security Update KB5131090"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-12-05"
+      last_seen: "2026-12-12"
+    - host: plat-cache-02
+      cve: CVE-2026-46300
+      product: linux-signed 6.8.0-124.124
+      severity: High
+      remediation: "Update linux-signed to 6.8.0-130.130 or newer"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-11-15"
+      last_seen: "2026-12-12"
+    - host: db-stg-01
+      cve: CVE-2026-68820
+      product: Windows Server 2019 1809
+      severity: High
+      remediation: "Install Security Update KB5131085"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: Unassigned
+      first_seen: "2026-12-01"
+      last_seen: "2026-12-05"
+    - host: hr-db-01
+      cve: CVE-2026-32202
+      product: Windows Server 2019 1809
+      severity: High
+      remediation: "Install Security Update KB5131085"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-12-01"
+      last_seen: "2026-12-12"
+      absent_in: ["2026-12-05"]
+    - host: fin-batch-01
+      cve: CVE-2026-53266
+      product: linux 6.8.0-137.137
+      severity: Medium
+      remediation: "Update linux kernel package"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-12-05"
+      last_seen: "2026-12-12"
+    - host: hr-app-02.demo.local
+      cve: CVE-2026-85880
+      product: Windows Server 2019 1809
+      severity: High
+      remediation: "Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085"
+      exploit_status: "Actively used (critical)"
+      confidence: Confirmed
+      asset_criticality: Critical
+      first_seen: "2026-12-12"
+      last_seen: "2026-12-12"
+    - host: portal-web-01
+      cve: CVE-2026-81963
+      product: Microsoft Windows Server 2022
+      severity: Medium
+      remediation: "Update Microsoft Windows Server 2022 by installing Security Update KB5131090"
+      exploit_status: "Available"
+      confidence: Confirmed
+      asset_criticality: High
+      first_seen: "2026-12-12"
+      last_seen: "2026-12-12"

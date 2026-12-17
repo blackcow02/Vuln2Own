@@ -96,6 +96,7 @@ func main() {
 		MaxConcurrency: inferCfg.MaxConcurrency,
 		Scan:           scanSvc,
 		ModelRouting:   inferClient.EffectiveModels(),
+		Feeds:          feeds,
 	})
 	if err != nil {
 		log.Fatalf("create app: %v", err)
