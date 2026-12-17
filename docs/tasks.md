@@ -16,8 +16,8 @@ Status: Open · In progress · Done · Cut
 
 - [x] 1. Foundation — core types + `Service`, config, SQLite schema + migrations, auth (seeded users, roles, quick-login, sessions, CSRF, timezone), server + `/healthz` (bbd43d0)
 - [x] 2. Synthetic world + parsers — `gensynth` (CMDB, directory, deploy log, tickets, image labels, KEV/EPSS feeds), `ingest` Trivy + SARIF; CrowdStrike exports/parser deferred to the end (pending sample)
-- [ ] 3. Imports + merge + infer — CrowdStrike import flow, current-state rule (absence = resolved, 20% partial-export guard), exact/fuzzy merge with undo/review queue, Nexus client + prompts/schemas
-- [ ] 3a. Test call with model `auto` from `infer` — confirm response reports the served model and rate limits handle ~1,000 calls under concurrency
+- [x] 3. Imports + merge + infer — current-state rule (absence = resolved, 20% partial-export guard), exact/fuzzy merge, Nexus client + prompts/schemas, store queries (ccfac63); CrowdStrike CSV import wiring deferred
+- [ ] 3a. Live Nexus Auto check — served model reporting confirmed (`deepseek-v4p1-flash-1214-ultrafast`, 906 ms); still to verify ~1,000-call concurrency/rate limits
 - [ ] 4. Triage pipeline + wall — evidence, 4 calls per case (owner, priority, reachability, fix), SSE events, needs review, team digests
 - [ ] 5. Scanning + scheduler — Trivy/Scout capability detection, cache + digest pin, report history, diffs, agreement view; flexible schedules + digest pre-check; Docker Scout credentials and schedules in Settings, persisted to SQLite
 - [ ] 6. UI pages — Overview, Vulnerabilities (table/cards, filters, drawer), Resources, Scans & reports, Triage runs, My team/digests, Settings (Scout creds, schedules, timezone), case actions
