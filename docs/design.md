@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slices 1–6 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, triage pipeline, scanning + scheduled scans, and the htmx UI + JSON API.** This
+> **Status: in progress — Slices 1–7 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, triage pipeline, scanning + scheduled scans, the htmx UI + JSON API, and ship docs/Docker/Fly config.** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in

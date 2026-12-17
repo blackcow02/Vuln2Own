@@ -1,0 +1,44 @@
+# Fly.io config for Vuln2Own.
+# One machine with one volume mounted at /data (SQLite, scanner caches,
+# uploads). Keep min_machines_running = 1 so the demo has no cold start and
+# scheduled scans fire. TLS is Fly-managed; no Cloudflare proxy.
+
+app = "vuln2own"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ADDR = ":8080"
+  DB_PATH = "/data/vuln2own.db"
+  TRIVY_CACHE_DIR = "/data/trivy-cache"
+  SYNTH_DIR = "/app/data/synthetic"
+  FEEDS_DIR = "/app/data/feeds"
+  # COOKIE_SECURE is enabled automatically when FLY_APP_NAME is set.
+  # MODEL_DEFAULT defaults to "auto" (Nexus Auto).
+
+[mounts]
+  source = "vuln2own_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  max_machines_running = 1
+
+[[http_service.checks]]
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "10s"
+  method = "GET"
+  path = "/healthz"
+
+[[vm]]
+  # Raise to 2gb if in-app Trivy scans run out of memory on large images.
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

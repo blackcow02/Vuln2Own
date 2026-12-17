@@ -20,7 +20,7 @@ Status: Open · In progress · Done · Cut
 - [ ] 3a. Live Nexus Auto check — served model reporting confirmed (`deepseek-v4p1-flash-1214-ultrafast`, 906 ms); still to verify ~1,000-call concurrency/rate limits
 - [x] 4. Triage pipeline + wall — evidence, 4 calls per case (owner, priority, reachability, fix), event hub, needs review, team digests (2dab66a); HTTP/SSE endpoints and wall UI in UI slice
 - [x] 5. Scanning + scheduler — Trivy/Scout capability detection, cache + digest pin, report history, diffs, agreement view; flexible schedules + digest pre-check; Docker Scout credentials and schedules in Settings, persisted to SQLite (83a1915); real scan fixtures and UI pages pending
-- [ ] 6. UI pages — Overview, Vulnerabilities (table/cards, filters, drawer), Resources, Scans & reports, Triage runs, My team/digests, Settings (Scout creds, schedules, timezone), case actions
+- [x] 6. UI pages — Overview, Vulnerabilities (table/cards, filters, drawer), Resources, Scans & reports, Triage runs, My team/digests, Settings (Scout creds, schedules, timezone), case actions, JSON API and SSE wall (a9d7163); Services page cut; real Trivy fixtures added
 - [ ] 7. Ship — Dockerfile + Fly config, README, demo script, Nexus dashboard screenshots
 
 ## Deployment

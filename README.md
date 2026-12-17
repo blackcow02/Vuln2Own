@@ -1,0 +1,178 @@
+# Vuln2Own
+
+**Every vulnerability gets an owner.**
+
+Vuln2Own turns findings from every security scanner into one list of real
+issues, each routed to the team that owns it. It reads Trivy JSON, Docker Scout
+SARIF and CrowdStrike CSV exports (CrowdStrike parser deferred), merges
+duplicates into one case per real issue, gathers owner evidence by code, and
+uses Fireworks Nexus Auto to judge owner, priority, reachability and fix in
+parallel — then gives each team one short digest covering only its own servers
+and container images.
+
+> Because you can't Patch2Own what nobody owns.
+
+Built for the **Fireworks Ultra-fast Buildathon** (Indie — Open Models, No
+Closed Models).
+
+## What it does
+
+- **Inputs:** Trivy JSON, Docker Scout SARIF (scan in-app or upload), bundled
+  CISA KEV and EPSS feeds.
+- **Scans:** in-app Trivy / Docker Scout scans (when the CLIs are available),
+  tag or digest pins, cached reports, report history with fixed/new/unchanged
+  diffs, and a Trivy-vs-Scout agreement view.
+- **Scheduled scans:** daily, weekly or monthly (UTC, shown in your timezone)
+  with a registry digest pre-check so unchanged images are not pulled again.
+- **Evidence:** CMDB owner, people directory status, deploy log, tickets, image
+  labels and naming patterns — gathered by code, never invented by the model.
+- **Judgments:** four parallel Nexus Auto calls per case (owner, priority,
+  reachability, fix) with strict JSON validation and a `needs_review` flag on
+  failures.
+- **Team digests:** one message per team, ready to copy.
+- **UI:** server-rendered htmx pages (Overview, My team, Vulnerabilities,
+  Resources, Scans & reports, Triage runs with a live SSE wall, Teams,
+  Settings) with role-scoped demo accounts.
+
+## Architecture
+
+One Go binary serves the htmx pages, HTML fragments, SSE endpoints and the
+`/api/v1` JSON API, and stores everything in SQLite. The web and API layers
+call `core.Service` only; `cmd/vuln2own` uses the in-process implementation and
+can switch to an HTTP client later via `API_URL`.
+
+See [`docs/design.md`](docs/design.md) for the as-built design and
+[`docs/adr/`](docs/adr/) for every decision.
+
+## Run locally
+
+Requirements: Go 1.27+. Optional: `trivy` and Docker Scout CLIs for in-app
+scans (uploads work without them).
+
+```bash
+export FIREWORKS_API_KEY=...          # Fireworks key used for model calls
+go run ./cmd/vuln2own                 # http://localhost:8080
+```
+
+Open `http://localhost:8080` and sign in with a demo account (quick buttons
+on the login page), password `demo-password`:
+
+| Account | Role |
+| --- | --- |
+| `security@demo.com` | IT Security — sees every team, scans, triage, settings |
+| `mchen@demo.com` | HR Systems engineer |
+| `riyer@demo.com` | Data engineer |
+| `jlin@demo.com` | Payments engineer |
+| `sokafor@demo.com` | Platform engineer |
+| `avargas@demo.com` | Customer Portal engineer |
+| `tnguyen@demo.com` | Finance Ops engineer |
+
+Demo flow:
+
+1. Sign in as IT Security.
+2. **Scans & reports** → upload one of the Trivy fixtures in `data/scans/`
+   (or scan an image if `trivy` is installed). Findings become cases.
+3. **Triage runs** → Start triage run and watch the wall fill over SSE.
+4. **Vulnerabilities** → open a case, read the evidence and reasoning, reassign
+   or mark fixed.
+5. Sign in as an engineer → **My team** shows only that team's cases and digest.
+
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FIREWORKS_API_KEY` | — | Fireworks key for Nexus Auto model calls |
+| `FIREWORKS_BASE_URL` | `https://api.fireworks.ai/inference/v1` | Inference endpoint |
+| `MAX_CONCURRENCY` | `32` | Model calls in flight |
+| `MODEL_DEFAULT` | `auto` | Model for tasks without an override |
+| `MODEL_<TASK>` | — | Optional open-weight pin for a task (`OWNER`, `PRIORITY`, `REACHABILITY`, `FIX`, `DIGEST`, `FUZZY_MERGE`) |
+| `ALLOWED_MODELS` | — | Comma-separated open-weight allowlist for pins |
+| `ADDR` | `:8080` | Listen address |
+| `DB_PATH` | `./vuln2own.db` | SQLite file |
+| `SYNTH_DIR` | `data/synthetic` | Synthetic CMDB/directory/deploy/ticket world |
+| `FEEDS_DIR` | `data/feeds` | Bundled KEV/EPSS feeds |
+| `TRIVY_CACHE_DIR` | — | Trivy cache directory (DB + analysis cache) |
+| `TRIVY_DB_VERSION` | — | Optional DB version component of the scan cache key |
+| `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |
+| `API_URL` | — | Reserved for the remote client |
+
+## How we used Fireworks Nexus
+
+- The whole project was built through the Nexus CLI (`nexus claude on --model
+  auto`), so build activity shows under the build key in Nexus Analytics.
+- Every runtime model call goes to Fireworks with model `auto` (Nexus Auto) and
+  is logged to `model_calls` (task, requested/served model, routing, tokens,
+  latency). The Triage runs and Overview pages show the routing split, e.g.
+  "N calls · 100% routed by Nexus Auto".
+- Open-weight only: no closed-provider keys are stored or sent, pins must be in
+  the `ALLOWED_MODELS` allowlist, and the default is `auto`.
+- A live check with `auto` returned `deepseek-v4p1-flash-1214-ultrafast`
+  (`nexus-auto`) in ~0.9 s.
+
+Nexus Analytics (Usage) and Savings screenshots go in
+[`docs/demo/screenshots/`](docs/demo/screenshots/).
+
+## Tests
+
+```bash
+go test ./...
+go vet ./...
+```
+
+A live Nexus Auto smoke test is opt-in:
+
+```bash
+INFER_LIVE_TEST=1 go test ./internal/app/infer -run TestLiveAutoCall -v
+```
+
+## Deploy on Fly.io
+
+```bash
+fly volumes create vuln2own_data -s 2 -r iad
+fly secrets set FIREWORKS_API_KEY=...
+fly deploy
+```
+
+One machine + one volume at `/data` (SQLite, Trivy cache, uploads); TLS is
+Fly-managed. The image carries the Go binary and a pinned Trivy binary; the
+Trivy DB warms into the volume on first boot. Set `ALLOWED_MODELS` only if you
+pin models. Keep `min_machines_running = 1` so scheduled scans run and the
+demo has no cold start.
+
+## Project layout
+
+```text
+cmd/vuln2own/        the app: config, wiring, routes, scheduler
+cmd/gensynth/        generates the synthetic world from data/synthetic/master.yaml
+internal/core/       domain types, Service interface, errors
+internal/app/        implements core.Service
+  ingest/            Trivy JSON and Scout SARIF parsers (CrowdStrike deferred)
+  enrich/            bundled KEV/EPSS lookup
+  evidence/          synthetic world loader + per-case evidence gathering
+  imports/           current-state reconciliation rule (CrowdStrike deferred)
+  merge/             exact + fuzzy merge
+  infer/             Nexus Auto client (retries, strict JSON, call log)
+  pipeline/          triage runs, 4 calls/case, digests, event hub
+  scan/              scanners, registry digest check, cache, diffs, scheduler
+  store/             SQLite, embedded migrations, queries
+internal/auth/       sessions, CSRF, bcrypt, seeded demo users
+internal/api/        /api/v1 JSON handlers
+internal/web/        htmx pages, fragments, SSE wall
+web/                 embedded templates, CSS, htmx, Lucide icons
+prompts/             model prompts + strict JSON schemas + validators
+data/                synthetic world, feeds, real Trivy scans
+docs/                research, ADRs, feature briefs, demo script
+scripts/             fetch-feeds.sh, scan-images.sh
+```
+
+## Known limitations / future work
+
+- CrowdStrike CSV parsing and import history are deferred until a redacted
+  sample export is available.
+- Repo scanning, CODEOWNERS and grep reachability are out of scope for the
+  demo; resources are servers and container images.
+- No SSO or sign-up; demo accounts only.
+- Docker Scout in-app scanning needs the Scout CLI and credentials in Settings;
+  uploads work without them.
+- Services page and live CrowdStrike/GitHub/registry connections are future
+  work.
