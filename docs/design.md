@@ -1,9 +1,9 @@
 # Vuln2Own — as-built design
 
-> **Status: early / pre-implementation.** This document describes what the
-> system actually is as it is built. Sections marked _not built yet_ are
-> placeholders. Decisions and their rationale live in the linked ADRs; the
-> source design lives in
+> **Status: in progress — Slice 1 (Foundation) built (2026-12-17).** This
+> document describes what the system actually is as it is built. Sections
+> marked _not built yet_ are placeholders. Decisions and their rationale live
+> in the linked ADRs; the source design lives in
 > [`docs/research/2026-12-17-research/`](research/2026-12-17-research/).
 
 ## 1. Purpose and scope
@@ -18,7 +18,23 @@ One Go binary serves htmx pages, HTML fragments and the JSON API; both layers
 call `core.Service` only. **Decisions:**
 [ADR 0005](adr/0005-one-go-binary-with-htmx-behind-core-service.md).
 
-_Not built yet._ Component diagram to be added when the foundation lands.
+**As built (Slice 1):**
+- `cmd/vuln2own` — config from env (`ADDR`, `DB_PATH`, `API_URL`,
+  `COOKIE_SECURE`, `DEMO_PASSWORD`), opens SQLite, seeds demo users, builds
+  the in-process `app.App`, mounts `GET /healthz` and the web handler, shuts
+  down gracefully.
+- `internal/core` — domain types, `Service` interface, shared errors.
+- `internal/app/store` — SQLite (`modernc.org/sqlite`) with embedded
+  migrations; users, sessions and settings queries.
+- `internal/auth` — bcrypt passwords, hashed session tokens, CSRF validation,
+  seeded demo accounts.
+- `internal/web` — `html/template` pages (`login.html`, `home.html`) embedded
+  via `web/embed.go`; imports only `core`, `auth` and the embedded assets
+  (enforced by a test).
+- `internal/app` — `App` implements `core.Service`; scan/import/triage methods
+  return `ErrUnavailable` until later slices.
+- `internal/api` and `internal/client` are not built yet; `API_URL` logs that
+  the remote client is pending and uses the in-process service.
 
 ## 3. Runtime and deployment
 
@@ -33,13 +49,17 @@ _Not built yet._
 ## 4. Storage and data model
 
 SQLite (`modernc.org/sqlite`) with embedded migrations; synthetic world
-loaded at startup. Tables include `users` (with `timezone`), `sessions`,
-`settings`, `scan_schedules`, plus the findings/cases/imports/model tables.
-**Decisions:**
+loaded at startup. **Decisions:**
 [ADR 0007](adr/0007-sqlite-for-storage.md),
 [ADR 0014](adr/0014-scheduled-image-scans.md).
 
-_Not built yet._ Table list to be finalised with the store package.
+**As built (Slice 1):** migration `0001_init.sql` creates `users` (with
+`timezone`), `sessions`, `settings`, `images`, `reports`, `report_diffs`,
+`findings`, `cases`, `evidence`, `verdicts`, `digests`, `imports`,
+`import_rows`, `merge_decisions`, `finding_events`, `model_calls` and
+`scan_schedules`. Queries exist for users, sessions and settings; the other
+tables are filled in by later slices. Synthetic-world loading is not built
+yet.
 
 ## 5. Inputs and parsing
 
@@ -95,7 +115,15 @@ Times display in the user's preferred timezone. **Decisions:**
 [ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
 [ADR 0015](adr/0015-no-replay-mode-sign-in-required.md).
 
-_Not built yet._
+**As built (Slice 1):** `GET /login` renders a plain dark sign-in page with
+quick sign-in buttons for the seeded accounts; `POST /login` sets an httpOnly
+`vuln2own_session` cookie (Secure when `COOKIE_SECURE=1` or on Fly);
+`POST /logout` requires the session CSRF token (`X-CSRF-Token` header or
+`csrf_token` form field); `GET /` requires sign-in and shows the user's team,
+role and local time in their timezone. Accounts seeded in every environment:
+`security@demo.com` (IT Security) plus engineers `mchen@`, `riyer@`, `jlin@`,
+`sokafor@`, `avargas@`, `tnguyen@demo.com`; password `demo-password`.
+htmx, Web Awesome and Lucide assets arrive with the UI slices.
 
 ## 10. API surface
 
@@ -111,6 +139,11 @@ persisted in SQLite, never returned by the API or logged. **Decisions:**
 [ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
 [ADR 0015](adr/0015-no-replay-mode-sign-in-required.md),
 [ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md).
+
+**As built (Slice 1):** all routes except `/login` and `/healthz` require a
+valid session; logout requires the session CSRF token; session tokens are
+stored hashed; expired sessions are deleted at startup. Rate limiting arrives
+with the scan/triage slices.
 
 ## 12. Open questions and future work
 

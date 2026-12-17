@@ -1,0 +1,133 @@
+package web
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/blackcow02/vuln2own/internal/app"
+	"github.com/blackcow02/vuln2own/internal/app/store"
+	"github.com/blackcow02/vuln2own/internal/auth"
+)
+
+func newTestHandler(t *testing.T) *Handler {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := auth.Seed(context.Background(), st, auth.DemoPassword); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	svc, err := app.New(st)
+	if err != nil {
+		t.Fatalf("app: %v", err)
+	}
+	h, err := NewHandler(svc, auth.New(st, false))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	return h
+}
+
+func TestLoginFlow(t *testing.T) {
+	h := newTestHandler(t)
+
+	// Unauthenticated root redirects to /login.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Fatalf("GET / = %d %q, want 303 /login", rec.Code, rec.Header().Get("Location"))
+	}
+
+	// Login page renders with quick sign-in buttons.
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/login", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sign in") || !strings.Contains(rec.Body.String(), "security@demo.com") {
+		t.Fatalf("GET /login = %d, body missing expected content", rec.Code)
+	}
+
+	// Wrong password stays on login page.
+	form := url.Values{"email": {"security@demo.com"}, "password": {"wrong"}}
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("bad login = %d, want 401", rec.Code)
+	}
+
+	// Correct password sets a session cookie and redirects home.
+	form = url.Values{"email": {"security@demo.com"}, "password": {auth.DemoPassword}}
+	req = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+		t.Fatalf("login = %d %q, want 303 /", rec.Code, rec.Header().Get("Location"))
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) == 0 || cookies[0].Name != auth.CookieName || !cookies[0].HttpOnly {
+		t.Fatalf("session cookie missing or not httpOnly: %+v", cookies)
+	}
+	sessionCookie := cookies[0]
+
+	// Home page shows the user.
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(sessionCookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "IT Security") {
+		t.Fatalf("GET / = %d, body missing user", rec.Code)
+	}
+
+	// Logout without CSRF is rejected.
+	req = httptest.NewRequest(http.MethodPost, "/logout", nil)
+	req.AddCookie(sessionCookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("logout without CSRF = %d, want 403", rec.Code)
+	}
+
+	// Logout with the session's CSRF token succeeds and clears the session.
+	csrf := extractCSRF(t, rec, h, sessionCookie)
+	req = httptest.NewRequest(http.MethodPost, "/logout", nil)
+	req.AddCookie(sessionCookie)
+	req.Header.Set(auth.CSRFHeader, csrf)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Fatalf("logout = %d %q, want 303 /login", rec.Code, rec.Header().Get("Location"))
+	}
+
+	// Old cookie no longer authenticates.
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(sessionCookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("GET / after logout = %d, want 303", rec.Code)
+	}
+}
+
+var csrfRE = regexp.MustCompile(`name="csrf_token" value="([^"]+)"`)
+
+func extractCSRF(t *testing.T, _ *httptest.ResponseRecorder, h *Handler, cookie *http.Cookie) string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	m := csrfRE.FindStringSubmatch(rec.Body.String())
+	if len(m) != 2 {
+		t.Fatalf("csrf token not found in home page")
+	}
+	return m[1]
+}

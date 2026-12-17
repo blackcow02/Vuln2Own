@@ -1,0 +1,188 @@
+// Package core holds the domain types, the Service interface and the shared
+// errors. It has no dependencies on other internal packages.
+package core
+
+import "time"
+
+// Severity is the normalised severity of a finding.
+type Severity string
+
+const (
+	SeverityCritical Severity = "critical"
+	SeverityHigh     Severity = "high"
+	SeverityMedium   Severity = "medium"
+	SeverityLow      Severity = "low"
+	SeverityUnknown  Severity = "unknown"
+)
+
+// Source identifies the scanner a finding came from.
+type Source string
+
+const (
+	SourceCrowdStrike Source = "crowdstrike"
+	SourceTrivy       Source = "trivy"
+	SourceScout       Source = "scout"
+)
+
+// ResourceType is the kind of asset a finding affects.
+type ResourceType string
+
+const (
+	ResourceServer    ResourceType = "server"
+	ResourceContainer ResourceType = "container"
+)
+
+// Role is a user's permission level.
+type Role string
+
+const (
+	RoleSecurity Role = "security"
+	RoleEngineer Role = "engineer"
+)
+
+// User is a signed-in account.
+type User struct {
+	ID       int64  `json:"id"`
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	Team     string `json:"team"`
+	Role     Role   `json:"role"`
+	Timezone string `json:"timezone"`
+}
+
+// Finding is the common shape every parser writes.
+type Finding struct {
+	ID               string       `json:"id"`
+	Source           Source       `json:"source"`
+	ResourceType     ResourceType `json:"resource_type"`
+	Asset            string       `json:"asset"`
+	Package          string       `json:"package"`
+	InstalledVersion string       `json:"installed_version"`
+	FixedVersion     string       `json:"fixed_version,omitempty"`
+	CVE              string       `json:"cve,omitempty"`
+	Severity         Severity     `json:"severity"`
+}
+
+// Evidence is one fact gathered by code for a case.
+type Evidence struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Detail string `json:"detail"`
+	Value  string `json:"value"`
+}
+
+// Verdict is the model's judgment for a case.
+type Verdict struct {
+	Owner        string `json:"owner,omitempty"`
+	Confidence   string `json:"confidence"` // high | conflicting | unknown | manual
+	Reasoning    string `json:"reasoning,omitempty"`
+	Priority     string `json:"priority,omitempty"`
+	Reachability string `json:"reachability,omitempty"`
+	FixOutline   string `json:"fix_outline,omitempty"`
+	StaleRecord  bool   `json:"stale_record,omitempty"`
+	Model        string `json:"model,omitempty"`
+	NeedsReview  bool   `json:"needs_review,omitempty"`
+}
+
+// EventItem is one entry in a case's history.
+type EventItem struct {
+	Kind string    `json:"kind"`
+	At   time.Time `json:"at"`
+	By   string    `json:"by,omitempty"`
+	Note string    `json:"note,omitempty"`
+}
+
+// Case is one real issue after findings are merged.
+type Case struct {
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Status     string   `json:"status"` // open | fixed_awaiting_scan | resolved
+	Severity   Severity `json:"severity"`
+	CVE        string   `json:"cve,omitempty"`
+	Resource   string   `json:"resource"`
+	Service    string   `json:"service,omitempty"`
+	Team       string   `json:"team,omitempty"`
+	Confidence string   `json:"confidence,omitempty"`
+	Priority   string   `json:"priority,omitempty"`
+	KEV        bool     `json:"kev"`
+	EPSS       float64  `json:"epss"`
+}
+
+// CaseDetail is a case with its verdict, evidence, findings and history.
+type CaseDetail struct {
+	Case
+	Verdict  Verdict     `json:"verdict"`
+	Evidence []Evidence  `json:"evidence"`
+	Findings []Finding   `json:"findings"`
+	History  []EventItem `json:"history"`
+}
+
+// CaseFilter narrows ListCases.
+type CaseFilter struct {
+	Status     string `json:"status,omitempty"` // current | resolved | all
+	Severity   string `json:"severity,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Resource   string `json:"resource,omitempty"`
+	Team       string `json:"team,omitempty"`
+	Confidence string `json:"confidence,omitempty"`
+	Query      string `json:"q,omitempty"`
+}
+
+// ScanRequest asks for an image scan.
+type ScanRequest struct {
+	Image    string   `json:"image"`
+	Digest   string   `json:"digest,omitempty"`
+	Scanners []string `json:"scanners"` // trivy, scout
+}
+
+// ScanJob tracks a scan in progress.
+type ScanJob struct {
+	ID     string `json:"id"`
+	Image  string `json:"image"`
+	Status string `json:"status"`
+}
+
+// ReportUpload is a scanner report posted by a user.
+type ReportUpload struct {
+	Filename string `json:"filename"`
+	Source   Source `json:"source,omitempty"` // detected from the file when empty
+	Data     []byte `json:"-"`
+}
+
+// Report is a stored scanner report.
+type Report struct {
+	ID       string    `json:"id"`
+	Source   Source    `json:"source"`
+	Image    string    `json:"image,omitempty"`
+	Digest   string    `json:"digest,omitempty"`
+	Filename string    `json:"filename"`
+	Arrival  string    `json:"arrival"` // scan | upload
+	At       time.Time `json:"at"`
+}
+
+// RunRequest starts a triage run.
+type RunRequest struct {
+	Full bool `json:"full,omitempty"` // re-judge cases that already have verdicts
+}
+
+// Run tracks a triage run.
+type Run struct {
+	ID        string    `json:"id"`
+	Status    string    `json:"status"`
+	StartedAt time.Time `json:"started_at"`
+}
+
+// Event is one live update from a triage run.
+type Event struct {
+	RunID string `json:"run_id"`
+	Kind  string `json:"kind"` // run-started | case-created | case-updated | run-done | error
+	Case  *Case  `json:"case,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+// Digest is the message prepared for one team.
+type Digest struct {
+	Team    string `json:"team"`
+	Message string `json:"message"`
+	Cases   []Case `json:"cases"`
+}

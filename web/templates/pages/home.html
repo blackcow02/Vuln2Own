@@ -1,0 +1,18 @@
+{{template "head" .}}
+<div class="topbar">
+  <span class="brand">Vuln2Own</span>
+  <div class="row">
+    <span>{{.User.Name}} · {{.User.Team}}{{if eq .User.Role "security"}} · IT Security{{end}}</span>
+    <form class="inline" method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <button type="submit" style="height:32px;padding:0 12px;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--border)">Sign out</button>
+    </form>
+  </div>
+</div>
+<div class="main">
+  <h1>Welcome, {{.User.Name}}</h1>
+  <p class="muted">Team: {{.User.Team}} · Role: {{.User.Role}} · Timezone: {{.User.Timezone}}</p>
+  <p>Local time: {{.LocalTime}}</p>
+  <p class="muted">Overview, Vulnerabilities, Resources, Scans &amp; reports and Triage runs arrive in the next slices.</p>
+</div>
+{{template "foot" .}}

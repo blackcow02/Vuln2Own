@@ -1,0 +1,82 @@
+// Command vuln2own is the single binary: it wires config, store, the Service
+// implementation and the HTTP routes, and switches between the in-process
+// Service and the remote HTTP client based on API_URL.
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/blackcow02/vuln2own/internal/app"
+	"github.com/blackcow02/vuln2own/internal/app/store"
+	"github.com/blackcow02/vuln2own/internal/auth"
+	"github.com/blackcow02/vuln2own/internal/core"
+	"github.com/blackcow02/vuln2own/internal/web"
+)
+
+func main() {
+	cfg := loadConfig()
+
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		log.Fatalf("open store: %v", err)
+	}
+	defer st.Close()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := auth.Seed(ctx, st, cfg.DemoPassword); err != nil {
+		log.Fatalf("seed demo users: %v", err)
+	}
+	if err := st.DeleteExpiredSessions(ctx, time.Now()); err != nil {
+		log.Printf("cleanup sessions: %v", err)
+	}
+
+	a := auth.New(st, cfg.SecureCookie)
+
+	if cfg.APIURL != "" {
+		log.Printf("API_URL is set but the remote client is not built yet; using the in-process service")
+	}
+	appSvc, err := app.New(st)
+	if err != nil {
+		log.Fatalf("create app: %v", err)
+	}
+	var svc core.Service = appSvc
+
+	webHandler, err := web.NewHandler(svc, a)
+	if err != nil {
+		log.Fatalf("create web handler: %v", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.Handle("/", webHandler)
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() {
+		log.Printf("vuln2own listening on %s (db: %s)", cfg.Addr, cfg.DBPath)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+}
