@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slice 1 (Foundation) and Slice 2 (synthetic world, feeds, image parsers) built (2026-12-17).** This
+> **Status: in progress — Slices 1–3 built (2026-12-17): foundation, synthetic world/feeds/parsers, and imports rule/merge/infer.** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in
@@ -69,6 +69,13 @@ log, tickets; traps: departed CMDB owner on `hr-app-02`, no owner on
 feeds live in `data/feeds/` (`kev.json`, `epss.csv.gz`) and are refreshed with
 `scripts/fetch-feeds.sh`.
 
+**As built (Slice 3):** migration `0002_case_findings.sql` adds the
+`case_findings` join table. Store queries now cover findings (insert, get,
+list by source, status/last-seen updates, link to case), imports and
+`import_rows`, `merge_decisions` (insert, list, undo with `ErrNotFound` /
+`ErrConflict`), cases (create, get, filtered list, status/owner updates) and
+`model_calls` (record, list, count).
+
 ## 5. Inputs and parsing
 
 CrowdStrike CSV, Trivy JSON and Docker Scout SARIF all parse into one common
@@ -96,6 +103,22 @@ partial-export guard); fuzzy merges are auditable and reversible. **Decisions:**
 [ADR 0009](adr/0009-crowdstrike-imports-with-fuzzy-dedupe-and-reversible-merges.md),
 [ADR 0010](adr/0010-latest-crowdstrike-export-is-the-current-state.md).
 
+**As built (Slice 3):**
+- `internal/app/imports` — pure `Reconcile` current-state rule: partial-export
+  guard first (held when more than 20% of previous hosts are missing, default
+  configurable), then still-open / new / resolved (absence resolves regardless
+  of host presence) / reopened classification. Not yet wired to CSV import
+  (CrowdStrike deferred).
+- `internal/app/merge` — `ExactKey` / `ExactMerge` by normalized asset +
+  package + CVE (empty CVE never exact-matches); `FuzzyMerge` batches
+  candidates to the `fuzzy_merge` model task and splits high-confidence
+  matches (applied) from medium/low (review queue). Not yet wired to the store
+  or Service.
+- `prompts/` — embedded markdown prompts for `fuzzy_merge`, `owner`,
+  `priority`, `reachability`, `fix`, `digest`, strict JSON output structs,
+  `Render`, and validators (`ValidateReliedOn` grounding, enum checks,
+  fixed-version grounding, fuzzy id/confidence checks).
+
 _Not built yet._
 
 ## 7. Scanning and caching
@@ -119,7 +142,20 @@ Development reuses the existing dev key; the app moves to its own
 `vuln2own-runtime` key before submission. **Decisions:**
 [ADR 0006](adr/0006-every-model-call-through-nexus-auto.md).
 
-_Not built yet._
+**As built (Slice 3):** `internal/app/infer` reads `FIREWORKS_API_KEY`,
+`FIREWORKS_BASE_URL`, `MAX_CONCURRENCY` (default 32), `MODEL_DEFAULT`,
+`MODEL_<TASK>` and `ALLOWED_MODELS`; refuses pins not in the open-weight
+allowlist; semaphore bounds calls in flight; transport retries up to 3
+attempts with backoff on 429/5xx (honouring `Retry-After`); strict JSON decode
+(`DisallowUnknownFields`, code fences stripped) with one retry that attaches
+the validation error; logs a `CallRecord` per HTTP attempt via a `Logger`
+hook (wired to `model_calls` in a later slice).
+
+Live check (`INFER_LIVE_TEST=1`): one `auto` call succeeded — requested
+`auto`, served `deepseek-v4p1-flash-1214-ultrafast`, routing `nexus-auto`,
+54/29 tokens, 906 ms. Note: in this dev container the `FIREWORKS_API_KEY`
+value is rejected with HTTP 401 by api.fireworks.ai, while `FW_API_KEY` works;
+for local runs set `FIREWORKS_API_KEY=$FW_API_KEY`.
 
 ## 9. Web UI and auth
 
