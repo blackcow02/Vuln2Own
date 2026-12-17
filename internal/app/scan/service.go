@@ -1,0 +1,767 @@
+package scan
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+
+	"github.com/blackcow02/vuln2own/internal/app/ingest"
+	"github.com/blackcow02/vuln2own/internal/app/store"
+	"github.com/blackcow02/vuln2own/internal/core"
+)
+
+const (
+	// CacheFreshness is how long a tag-only scan report is reused (ADR 0008).
+	CacheFreshness = 24 * time.Hour
+	// MaxUploadBytes caps uploaded report files.
+	MaxUploadBytes = 32 << 20
+	// ScanTimeout bounds one scan job.
+	ScanTimeout = 15 * time.Minute
+)
+
+// Options configures the scan service.
+type Options struct {
+	Runner        Runner
+	Registry      DigestResolver
+	Capabilities  Capabilities
+	ScoutCreds    func(ctx context.Context) (ScoutCreds, error)
+	DBVersion     func(ctx context.Context) string
+	Now           func() time.Time
+	TrivyCacheDir string
+}
+
+// Service runs scans, stores reports, computes diffs/agreement and manages
+// scheduled scans.
+type Service struct {
+	store     *store.Store
+	runner    Runner
+	registry  DigestResolver
+	caps      Capabilities
+	creds     func(ctx context.Context) (ScoutCreds, error)
+	dbVersion func(ctx context.Context) string
+	now       func() time.Time
+
+	sf   singleflight.Group
+	mu   sync.Mutex
+	jobs map[string]core.ScanJob
+}
+
+// NewService builds the scan service. Unset options default to detecting the
+// local binaries, the registry client and settings-backed Scout credentials.
+func NewService(st *store.Store, opts Options) *Service {
+	caps := opts.Capabilities
+	if !caps.Trivy && !caps.Scout {
+		caps = DetectCapabilities()
+	}
+	runner := opts.Runner
+	if runner == nil {
+		runner = &ExecRunner{
+			TrivyPath:      caps.TrivyPath,
+			ScoutPath:      caps.ScoutPath,
+			ScoutViaDocker: caps.ScoutViaDocker,
+			TrivyCacheDir:  opts.TrivyCacheDir,
+		}
+	}
+	registry := opts.Registry
+	if registry == nil {
+		registry = NewRegistryClient()
+	}
+	creds := opts.ScoutCreds
+	if creds == nil {
+		creds = func(ctx context.Context) (ScoutCreds, error) {
+			user, _, err := st.GetSetting(ctx, "scout.username")
+			if err != nil {
+				return ScoutCreds{}, err
+			}
+			pass, _, err := st.GetSetting(ctx, "scout.password")
+			if err != nil {
+				return ScoutCreds{}, err
+			}
+			return ScoutCreds{Username: user, Password: pass}, nil
+		}
+	}
+	dbVersion := opts.DBVersion
+	if dbVersion == nil {
+		dbVersion = func(context.Context) string { return os.Getenv("TRIVY_DB_VERSION") }
+	}
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &Service{
+		store:     st,
+		runner:    runner,
+		registry:  registry,
+		caps:      caps,
+		creds:     creds,
+		dbVersion: dbVersion,
+		now:       now,
+		jobs:      make(map[string]core.ScanJob),
+	}
+}
+
+// Capabilities returns the detected scanner capabilities.
+func (s *Service) Capabilities() Capabilities { return s.caps }
+
+// StartScan validates the request, records a job and runs it in the background.
+func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.ScanJob, error) {
+	raw := strings.TrimSpace(req.Image)
+	if req.Digest != "" && !strings.Contains(raw, "@") {
+		raw = raw + "@" + strings.TrimSpace(req.Digest)
+	}
+	ref, err := ParseRef(raw)
+	if err != nil {
+		return core.ScanJob{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+	}
+	scanners, err := s.resolveScanners(ctx, req.Scanners)
+	if err != nil {
+		return core.ScanJob{}, err
+	}
+
+	id, err := newID("scan")
+	if err != nil {
+		return core.ScanJob{}, err
+	}
+	job := core.ScanJob{ID: id, Image: canonicalRef(ref), Status: "queued"}
+	s.mu.Lock()
+	s.jobs[id] = job
+	s.mu.Unlock()
+
+	go func() {
+		runCtx, cancel := context.WithTimeout(context.Background(), ScanTimeout)
+		defer cancel()
+		outcome, err := s.ScanImage(runCtx, ref.Raw, ScanOptions{Scanners: scanners})
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		j := s.jobs[id]
+		switch {
+		case err != nil:
+			j.Status = "failed"
+		case outcome.Status == "unchanged":
+			j.Status = "unchanged"
+		default:
+			j.Status = "done"
+		}
+		s.jobs[id] = j
+	}()
+	return job, nil
+}
+
+// GetScan returns the status of a scan job started by StartScan.
+func (s *Service) GetScan(_ context.Context, id string) (core.ScanJob, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	job, ok := s.jobs[id]
+	if !ok {
+		return core.ScanJob{}, core.ErrNotFound
+	}
+	return job, nil
+}
+
+// ScanOptions controls ScanImage.
+type ScanOptions struct {
+	Scanners    []string // empty = trivy + scout when available
+	Force       bool     // ignore the cache
+	CheckDigest bool     // scheduled scan: resolve the tag and skip when unchanged
+}
+
+// ScanOutcome is the result of ScanImage.
+type ScanOutcome struct {
+	Image   core.Image
+	Status  string // scanned | cached | unchanged
+	Reports []core.Report
+	Skipped []string
+}
+
+func (s *Service) resolveScanners(ctx context.Context, requested []string) ([]string, error) {
+	if len(requested) > 0 {
+		var out []string
+		for _, sc := range requested {
+			sc = strings.ToLower(strings.TrimSpace(sc))
+			if sc != "trivy" && sc != "scout" {
+				return nil, fmt.Errorf("%w: unknown scanner %q", core.ErrInvalid, sc)
+			}
+			out = append(out, sc)
+		}
+		return out, nil
+	}
+	out := []string{"trivy"}
+	if s.scoutReady(ctx) {
+		out = append(out, "scout")
+	}
+	return out, nil
+}
+
+func (s *Service) scoutReady(ctx context.Context) bool {
+	if !s.caps.Scout {
+		return false
+	}
+	creds, err := s.creds(ctx)
+	return err == nil && creds.Username != "" && creds.Password != ""
+}
+
+func (s *Service) scannerAvailable(ctx context.Context, scanner string) (bool, string) {
+	switch scanner {
+	case "trivy":
+		if !s.caps.Trivy {
+			return false, "trivy not found on PATH"
+		}
+		return true, ""
+	case "scout":
+		if !s.caps.Scout {
+			return false, "docker scout not found"
+		}
+		if !s.scoutReady(ctx) {
+			return false, "docker scout credentials not configured in Settings"
+		}
+		return true, ""
+	default:
+		return false, "unknown scanner"
+	}
+}
+
+// ScanImage scans one image with the requested scanners, reusing cached
+// reports when fresh and computing diffs against the previous report.
+func (s *Service) ScanImage(ctx context.Context, rawRef string, opts ScanOptions) (ScanOutcome, error) {
+	ref, err := ParseRef(rawRef)
+	if err != nil {
+		return ScanOutcome{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+	}
+	scanners, err := s.resolveScanners(ctx, opts.Scanners)
+	if err != nil {
+		return ScanOutcome{}, err
+	}
+
+	// Serialise concurrent scans for the same image (single-flight per image).
+	v, err, _ := s.sf.Do(canonicalRef(ref), func() (any, error) {
+		return s.scanLocked(ctx, ref, scanners, opts)
+	})
+	if err != nil {
+		return ScanOutcome{}, err
+	}
+	return v.(ScanOutcome), nil
+}
+
+func (s *Service) scanLocked(ctx context.Context, ref Ref, scanners []string, opts ScanOptions) (ScanOutcome, error) {
+	now := s.now()
+	imgRec, err := s.store.UpsertImage(ctx, store.ImageRecord{
+		Reference:    canonicalRef(ref),
+		Tag:          ref.Tag,
+		PinnedDigest: ref.Digest,
+	})
+	if err != nil {
+		return ScanOutcome{}, err
+	}
+	dbVersion := s.dbVersion(ctx)
+
+	// Digest pre-check (scheduled scans): resolve the tag and skip pulling when
+	// the digest and DB version are unchanged since the last report.
+	resolvedDigest := ref.Digest
+	if opts.CheckDigest && !ref.Pinned {
+		d, err := s.registry.ResolveDigest(ctx, ref)
+		if err != nil {
+			return ScanOutcome{}, fmt.Errorf("resolve digest: %w", err)
+		}
+		resolvedDigest = d
+	}
+
+	outcome := ScanOutcome{Image: imageRecordToCore(imgRec)}
+	available := 0
+	var scanErrs []error
+
+	for _, scanner := range scanners {
+		ok, reason := s.scannerAvailable(ctx, scanner)
+		if !ok {
+			outcome.Skipped = append(outcome.Skipped, scanner+": "+reason)
+			continue
+		}
+		available++
+
+		latest, latestErr := s.store.LatestReport(ctx, imgRec.Reference, scanner)
+		hasLatest := latestErr == nil
+		if latestErr != nil && !errors.Is(latestErr, core.ErrNotFound) {
+			return outcome, latestErr
+		}
+
+		if !opts.Force && hasLatest {
+			if s.cacheHit(ref, latest, dbVersion, resolvedDigest, now) {
+				outcome.Reports = append(outcome.Reports, reportRecordToCore(latest))
+				outcome.Skipped = append(outcome.Skipped, scanner+": cached")
+				continue
+			}
+		}
+
+		creds, err := s.creds(ctx)
+		if err != nil {
+			return outcome, err
+		}
+		raw, err := s.runner.Run(ctx, scanner, ref, creds)
+		if err != nil {
+			scanErrs = append(scanErrs, fmt.Errorf("%s: %w", scanner, err))
+			continue
+		}
+		parsed, err := parseReport(scanner, raw)
+		if err != nil {
+			scanErrs = append(scanErrs, fmt.Errorf("%s: %w", scanner, err))
+			continue
+		}
+
+		digest := parsed.Digest
+		if digest == "" {
+			digest = resolvedDigest
+		}
+		reportID, err := newID("rep")
+		if err != nil {
+			return outcome, err
+		}
+		sum := sha256.Sum256(raw)
+		rec := store.ReportRecord{
+			ID:        reportID,
+			ImageID:   imgRec.ID,
+			ImageRef:  imgRec.Reference,
+			Scanner:   scanner,
+			Arrival:   "scan",
+			Digest:    digest,
+			DBVersion: dbVersion,
+			SHA256:    hex.EncodeToString(sum[:]),
+			Raw:       raw,
+			CreatedAt: now,
+		}
+		if err := s.storeReport(ctx, rec, parsed.Findings, latest, hasLatest, now); err != nil {
+			return outcome, err
+		}
+		outcome.Reports = append(outcome.Reports, reportRecordToCore(rec))
+		outcome.Status = "scanned"
+
+		if digest != "" {
+			if err := s.store.SetImageScannedDigest(ctx, imgRec.ID, digest); err != nil {
+				return outcome, err
+			}
+			imgRec.LastScannedDigest = digest
+			outcome.Image.LastScannedDigest = digest
+		}
+	}
+
+	if available == 0 {
+		return outcome, fmt.Errorf("%w: no requested scanner is available (%s)", core.ErrUnavailable, strings.Join(outcome.Skipped, "; "))
+	}
+	if len(scanErrs) > 0 && len(outcome.Reports) == 0 {
+		return outcome, errors.Join(scanErrs...)
+	}
+	if outcome.Status == "" {
+		if opts.CheckDigest {
+			outcome.Status = "unchanged"
+		} else {
+			outcome.Status = "cached"
+		}
+	}
+	return outcome, nil
+}
+
+func (s *Service) cacheHit(ref Ref, latest store.ReportRecord, dbVersion, resolvedDigest string, now time.Time) bool {
+	if latest.DBVersion != dbVersion {
+		return false
+	}
+	if resolvedDigest != "" {
+		// Pinned builds and digest-checked runs are fresh only while the digest
+		// and DB version are unchanged.
+		return latest.Digest != "" && latest.Digest == resolvedDigest
+	}
+	// Tag-only scans are fresh for CacheFreshness.
+	return now.Sub(latest.CreatedAt) < CacheFreshness
+}
+
+func (s *Service) storeReport(ctx context.Context, rec store.ReportRecord, findings []core.Finding, previous store.ReportRecord, hasPrevious bool, now time.Time) error {
+	if err := s.store.CreateReport(ctx, rec); err != nil {
+		return err
+	}
+
+	var prevFindings []core.Finding
+	prevID := ""
+	if hasPrevious && len(previous.Raw) > 0 {
+		if parsed, err := parseReport(previous.Scanner, previous.Raw); err == nil {
+			prevFindings = parsed.Findings
+			prevID = previous.ID
+		}
+	}
+	fixed, added, unchanged := diffFindings(prevFindings, findings)
+	if err := s.store.SaveReportDiff(ctx, rec.ID, prevID, fixed, added, unchanged); err != nil {
+		return err
+	}
+
+	for _, f := range findings {
+		if err := s.store.UpsertFinding(ctx, store.FindingRecord{
+			Finding:     f,
+			ReportID:    rec.ID,
+			Status:      "open",
+			FirstSeenAt: now,
+			LastSeenAt:  now,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// UploadReport parses an uploaded Trivy JSON or Scout SARIF file, stores the
+// report and findings, and computes the diff against the previous report.
+func (s *Service) UploadReport(ctx context.Context, r core.ReportUpload) (core.Report, error) {
+	if len(r.Data) == 0 {
+		return core.Report{}, fmt.Errorf("%w: empty upload", core.ErrInvalid)
+	}
+	if len(r.Data) > MaxUploadBytes {
+		return core.Report{}, fmt.Errorf("%w: upload exceeds %d bytes", core.ErrInvalid, MaxUploadBytes)
+	}
+	source := r.Source
+	if source == "" {
+		detected, err := ingest.Detect(r.Data)
+		if err != nil {
+			return core.Report{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+		}
+		source = detected
+	}
+	if source == core.SourceCrowdStrike {
+		return core.Report{}, fmt.Errorf("%w: CrowdStrike CSV import is not enabled yet", core.ErrUnavailable)
+	}
+	scanner := string(source)
+	parsed, err := parseReport(scanner, r.Data)
+	if err != nil {
+		return core.Report{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+	}
+
+	now := s.now()
+	imgRec := store.ImageRecord{}
+	hasImage := false
+	if parsed.ImageRef != "" {
+		if ref, err := ParseRef(parsed.ImageRef); err == nil {
+			imgRec, err = s.store.UpsertImage(ctx, store.ImageRecord{
+				Reference:    canonicalRef(ref),
+				Tag:          ref.Tag,
+				PinnedDigest: ref.Digest,
+			})
+			if err != nil {
+				return core.Report{}, err
+			}
+			hasImage = true
+		}
+	}
+
+	reportID, err := newID("rep")
+	if err != nil {
+		return core.Report{}, err
+	}
+	sum := sha256.Sum256(r.Data)
+	rec := store.ReportRecord{
+		ID:        reportID,
+		Scanner:   scanner,
+		Arrival:   "upload",
+		Digest:    parsed.Digest,
+		DBVersion: s.dbVersion(ctx),
+		Filename:  r.Filename,
+		SHA256:    hex.EncodeToString(sum[:]),
+		Raw:       r.Data,
+		CreatedAt: now,
+	}
+	var previous store.ReportRecord
+	hasPrevious := false
+	if hasImage {
+		rec.ImageID = imgRec.ID
+		rec.ImageRef = imgRec.Reference
+		previous, err = s.store.LatestReport(ctx, imgRec.Reference, scanner)
+		if err == nil {
+			hasPrevious = true
+		} else if !errors.Is(err, core.ErrNotFound) {
+			return core.Report{}, err
+		}
+	}
+
+	if err := s.storeReport(ctx, rec, parsed.Findings, previous, hasPrevious, now); err != nil {
+		return core.Report{}, err
+	}
+	if hasImage && parsed.Digest != "" {
+		if err := s.store.SetImageScannedDigest(ctx, imgRec.ID, parsed.Digest); err != nil {
+			return core.Report{}, err
+		}
+	}
+	return reportRecordToCore(rec), nil
+}
+
+// ListImages returns tracked images.
+func (s *Service) ListImages(ctx context.Context) ([]core.Image, error) {
+	recs, err := s.store.ListImages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.Image, 0, len(recs))
+	for _, r := range recs {
+		out = append(out, imageRecordToCore(r))
+	}
+	return out, nil
+}
+
+// GetImageReports returns an image's report history, diffs and scanner
+// agreement view.
+func (s *Service) GetImageReports(ctx context.Context, ref string) (core.ImageReports, error) {
+	canonical := ref
+	if parsed, err := ParseRef(ref); err == nil {
+		canonical = canonicalRef(parsed)
+	}
+	img, err := s.store.GetImage(ctx, canonical)
+	if err != nil {
+		if errors.Is(err, core.ErrNotFound) && canonical != ref {
+			img, err = s.store.GetImage(ctx, ref)
+		}
+		if err != nil {
+			return core.ImageReports{}, err
+		}
+	}
+	recs, err := s.store.ListReportsForImage(ctx, img.Reference)
+	if err != nil {
+		return core.ImageReports{}, err
+	}
+	out := core.ImageReports{
+		Image:   img.Reference,
+		Reports: make([]core.Report, 0, len(recs)),
+		Diffs:   make(map[string]core.ReportDiff),
+	}
+	var latestTrivy, latestScout *store.ReportRecord
+	for i := range recs {
+		r := recs[i]
+		out.Reports = append(out.Reports, reportRecordToCore(r))
+		if diff, err := s.store.GetReportDiff(ctx, r.ID); err == nil {
+			out.Diffs[r.ID] = diff
+		} else if !errors.Is(err, core.ErrNotFound) {
+			return core.ImageReports{}, err
+		}
+		if latestTrivy == nil && r.Scanner == "trivy" {
+			rr := r
+			latestTrivy = &rr
+		}
+		if latestScout == nil && r.Scanner == "scout" {
+			rr := r
+			latestScout = &rr
+		}
+	}
+	if latestTrivy != nil && latestScout != nil {
+		tFindings := findingsFromRaw(latestTrivy.Scanner, latestTrivy.Raw)
+		sFindings := findingsFromRaw(latestScout.Scanner, latestScout.Raw)
+		out.Agreement = computeAgreement(tFindings, sFindings)
+	}
+	return out, nil
+}
+
+// ListSchedules returns all scan schedules.
+func (s *Service) ListSchedules(ctx context.Context) ([]core.ScanSchedule, error) {
+	recs, err := s.store.ListSchedules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.ScanSchedule, 0, len(recs))
+	for _, r := range recs {
+		out = append(out, scheduleRecordToCore(r))
+	}
+	return out, nil
+}
+
+// SaveSchedule creates or updates a scan schedule. For a new schedule, Image
+// or ImageID identifies the image; NextRunAt is computed from the current time.
+func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (core.ScanSchedule, error) {
+	now := s.now()
+	next, err := NextRun(now, sched.Cadence, sched.Days, sched.TimeOfDay)
+	if err != nil {
+		return core.ScanSchedule{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+	}
+	if sched.ID == 0 {
+		imageID := sched.ImageID
+		if imageID == 0 {
+			if strings.TrimSpace(sched.Image) == "" {
+				return core.ScanSchedule{}, fmt.Errorf("%w: image is required", core.ErrInvalid)
+			}
+			ref, err := ParseRef(sched.Image)
+			if err != nil {
+				return core.ScanSchedule{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+			}
+			img, err := s.store.UpsertImage(ctx, store.ImageRecord{
+				Reference:    canonicalRef(ref),
+				Tag:          ref.Tag,
+				PinnedDigest: ref.Digest,
+			})
+			if err != nil {
+				return core.ScanSchedule{}, err
+			}
+			imageID = img.ID
+		}
+		rec, err := s.store.CreateSchedule(ctx, store.ScheduleRecord{
+			ImageID:   imageID,
+			Cadence:   sched.Cadence,
+			Days:      sched.Days,
+			TimeOfDay: sched.TimeOfDay,
+			Enabled:   sched.Enabled,
+			NextRunAt: &next,
+			CreatedAt: now,
+			UpdatedAt: now,
+		})
+		if err != nil {
+			return core.ScanSchedule{}, err
+		}
+		return scheduleRecordToCore(rec), nil
+	}
+	existing, err := s.store.GetSchedule(ctx, sched.ID)
+	if err != nil {
+		return core.ScanSchedule{}, err
+	}
+	existing.Cadence = sched.Cadence
+	existing.Days = sched.Days
+	existing.TimeOfDay = sched.TimeOfDay
+	existing.Enabled = sched.Enabled
+	existing.NextRunAt = &next
+	existing.UpdatedAt = now
+	if err := s.store.UpdateSchedule(ctx, existing); err != nil {
+		return core.ScanSchedule{}, err
+	}
+	existing.Image = sched.Image
+	return scheduleRecordToCore(existing), nil
+}
+
+// DeleteSchedule removes a schedule.
+func (s *Service) DeleteSchedule(ctx context.Context, id int64) error {
+	return s.store.DeleteSchedule(ctx, id)
+}
+
+func parseReport(scanner string, raw []byte) (ingest.Result, error) {
+	switch scanner {
+	case "trivy":
+		return ingest.ParseTrivy(raw)
+	case "scout":
+		return ingest.ParseSARIF(raw)
+	default:
+		return ingest.Result{}, fmt.Errorf("unknown scanner %q", scanner)
+	}
+}
+
+func findingsFromRaw(scanner string, raw []byte) []core.Finding {
+	parsed, err := parseReport(scanner, raw)
+	if err != nil {
+		return nil
+	}
+	return parsed.Findings
+}
+
+func diffFindings(prev, cur []core.Finding) (fixed, added, unchanged []core.Finding) {
+	prevByID := make(map[string]core.Finding, len(prev))
+	for _, f := range prev {
+		prevByID[f.ID] = f
+	}
+	curByID := make(map[string]bool, len(cur))
+	for _, f := range cur {
+		curByID[f.ID] = true
+		if _, ok := prevByID[f.ID]; ok {
+			unchanged = append(unchanged, f)
+		} else {
+			added = append(added, f)
+		}
+	}
+	for _, f := range prev {
+		if !curByID[f.ID] {
+			fixed = append(fixed, f)
+		}
+	}
+	return fixed, added, unchanged
+}
+
+func computeAgreement(trivy, scout []core.Finding) core.Agreement {
+	key := func(f core.Finding) string {
+		if f.CVE == "" {
+			return f.ID
+		}
+		return strings.ToUpper(f.CVE) + "|" + strings.ToLower(strings.TrimSpace(f.Package))
+	}
+	trivyKeys := make(map[string]bool, len(trivy))
+	for _, f := range trivy {
+		trivyKeys[key(f)] = true
+	}
+	scoutKeys := make(map[string]bool, len(scout))
+	for _, f := range scout {
+		scoutKeys[key(f)] = true
+	}
+	var a core.Agreement
+	for _, f := range trivy {
+		if scoutKeys[key(f)] {
+			a.Both = append(a.Both, f)
+		} else {
+			a.TrivyOnly = append(a.TrivyOnly, f)
+		}
+	}
+	for _, f := range scout {
+		if !trivyKeys[key(f)] {
+			a.ScoutOnly = append(a.ScoutOnly, f)
+		}
+	}
+	return a
+}
+
+func canonicalRef(r Ref) string {
+	s := r.Name
+	if r.Tag != "" {
+		s += ":" + r.Tag
+	}
+	if r.Digest != "" {
+		s += "@" + r.Digest
+	}
+	return s
+}
+
+func imageRecordToCore(r store.ImageRecord) core.Image {
+	return core.Image{
+		ID:                r.ID,
+		Reference:         r.Reference,
+		Tag:               r.Tag,
+		PinnedDigest:      r.PinnedDigest,
+		LastScannedDigest: r.LastScannedDigest,
+		Service:           r.Service,
+	}
+}
+
+func reportRecordToCore(r store.ReportRecord) core.Report {
+	return core.Report{
+		ID:       r.ID,
+		Source:   core.Source(r.Scanner),
+		Image:    r.ImageRef,
+		Digest:   r.Digest,
+		Filename: r.Filename,
+		Arrival:  r.Arrival,
+		At:       r.CreatedAt,
+	}
+}
+
+func scheduleRecordToCore(r store.ScheduleRecord) core.ScanSchedule {
+	return core.ScanSchedule{
+		ID:        r.ID,
+		ImageID:   r.ImageID,
+		Image:     r.Image,
+		Cadence:   r.Cadence,
+		Days:      r.Days,
+		TimeOfDay: r.TimeOfDay,
+		Enabled:   r.Enabled,
+		LastRunAt: r.LastRunAt,
+		NextRunAt: r.NextRunAt,
+		LastError: r.LastError,
+	}
+}
+
+func newID(prefix string) (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("generate id: %w", err)
+	}
+	return prefix + "-" + hex.EncodeToString(b), nil
+}

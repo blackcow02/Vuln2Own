@@ -8,22 +8,24 @@ import (
 )
 
 type config struct {
-	Addr         string
-	DBPath       string
-	APIURL       string
-	SecureCookie bool
-	DemoPassword string
-	SynthDir     string
+	Addr          string
+	DBPath        string
+	APIURL        string
+	SecureCookie  bool
+	DemoPassword  string
+	SynthDir      string
+	TrivyCacheDir string
 }
 
 func loadConfig() config {
 	return config{
-		Addr:         envOr("ADDR", ":8080"),
-		DBPath:       envOr("DB_PATH", "./vuln2own.db"),
-		APIURL:       strings.TrimSpace(os.Getenv("API_URL")),
-		SecureCookie: envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
-		DemoPassword: envOr("DEMO_PASSWORD", auth.DemoPassword),
-		SynthDir:     envOr("SYNTH_DIR", "data/synthetic"),
+		Addr:          envOr("ADDR", ":8080"),
+		DBPath:        envOr("DB_PATH", "./vuln2own.db"),
+		APIURL:        strings.TrimSpace(os.Getenv("API_URL")),
+		SecureCookie:  envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
+		DemoPassword:  envOr("DEMO_PASSWORD", auth.DemoPassword),
+		SynthDir:      envOr("SYNTH_DIR", "data/synthetic"),
+		TrivyCacheDir: strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
 	}
 }
 

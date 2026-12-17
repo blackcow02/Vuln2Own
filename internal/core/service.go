@@ -7,7 +7,15 @@ import "context"
 // internal/client.
 type Service interface {
 	StartScan(ctx context.Context, req ScanRequest) (ScanJob, error)
+	GetScan(ctx context.Context, id string) (ScanJob, error)
 	UploadReport(ctx context.Context, r ReportUpload) (Report, error)
+	ListImages(ctx context.Context) ([]Image, error)
+	GetImageReports(ctx context.Context, ref string) (ImageReports, error)
+	ListSchedules(ctx context.Context) ([]ScanSchedule, error)
+	SaveSchedule(ctx context.Context, s ScanSchedule) (ScanSchedule, error)
+	DeleteSchedule(ctx context.Context, id int64) error
+	GetSettings(ctx context.Context) (Settings, error)
+	SaveSettings(ctx context.Context, s Settings) error
 	StartRun(ctx context.Context, req RunRequest) (Run, error)
 	Subscribe(ctx context.Context, runID string) (<-chan Event, error)
 	ListCases(ctx context.Context, f CaseFilter) ([]Case, error)

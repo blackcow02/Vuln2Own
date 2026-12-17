@@ -1,0 +1,68 @@
+package core
+
+import "time"
+
+// Image is a tracked container image.
+type Image struct {
+	ID                int64  `json:"id"`
+	Reference         string `json:"reference"`
+	Tag               string `json:"tag"`
+	PinnedDigest      string `json:"pinned_digest,omitempty"`
+	LastScannedDigest string `json:"last_scanned_digest,omitempty"`
+	Service           string `json:"service,omitempty"`
+}
+
+// ReportDiff is the difference between consecutive reports from the same
+// scanner for an image.
+type ReportDiff struct {
+	ReportID         string    `json:"report_id"`
+	PreviousReportID string    `json:"previous_report_id,omitempty"`
+	Fixed            []Finding `json:"fixed"`
+	New              []Finding `json:"new"`
+	Unchanged        []Finding `json:"unchanged"`
+}
+
+// Agreement compares the latest Trivy and Scout reports for an image.
+type Agreement struct {
+	Both      []Finding `json:"both"`
+	TrivyOnly []Finding `json:"trivy_only"`
+	ScoutOnly []Finding `json:"scout_only"`
+}
+
+// ImageReports is an image's report history with diffs and the agreement view.
+type ImageReports struct {
+	Image     string                `json:"image"`
+	Reports   []Report              `json:"reports"`
+	Diffs     map[string]ReportDiff `json:"diffs"`
+	Agreement Agreement             `json:"agreement"`
+}
+
+// ScanSchedule is a scheduled scan for one tracked image.
+type ScanSchedule struct {
+	ID        int64      `json:"id"`
+	ImageID   int64      `json:"image_id"`
+	Image     string     `json:"image"`
+	Cadence   string     `json:"cadence"`     // daily | weekly | monthly
+	Days      []int      `json:"days"`        // weekly: 0=Sun..6=Sat; monthly: 1-31 or -1=last day
+	TimeOfDay string     `json:"time_of_day"` // HH:MM UTC
+	Enabled   bool       `json:"enabled"`
+	LastRunAt *time.Time `json:"last_run_at,omitempty"`
+	NextRunAt *time.Time `json:"next_run_at,omitempty"`
+	LastError string     `json:"last_error,omitempty"`
+}
+
+// ScheduleDefaults is the default schedule stored in Settings.
+type ScheduleDefaults struct {
+	Cadence   string `json:"cadence"`
+	Days      []int  `json:"days"`
+	TimeOfDay string `json:"time_of_day"`
+}
+
+// Settings holds app settings editable in the Settings page. ScoutPassword is
+// write-only: it is accepted on save and never returned on read.
+type Settings struct {
+	ScoutUsername    string           `json:"scout_username,omitempty"`
+	ScoutPassword    string           `json:"scout_password,omitempty"`
+	HasScoutPassword bool             `json:"has_scout_password"`
+	Schedule         ScheduleDefaults `json:"schedule"`
+}

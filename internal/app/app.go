@@ -8,6 +8,7 @@ import (
 
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
 	"github.com/blackcow02/vuln2own/internal/app/pipeline"
+	"github.com/blackcow02/vuln2own/internal/app/scan"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/core"
 )
@@ -17,17 +18,18 @@ type Options struct {
 	Model          pipeline.Model
 	World          *evidence.World
 	MaxConcurrency int
+	Scan           *scan.Service
 }
 
-// App is the in-process implementation of core.Service. Scanning and report
-// upload are filled in by later slices.
+// App is the in-process implementation of core.Service.
 type App struct {
 	store    *store.Store
 	pipeline *pipeline.Pipeline
+	scan     *scan.Service
 }
 
 // New creates the in-process Service backed by st. Pass Options to enable
-// triage runs (Model, World, MaxConcurrency).
+// triage runs (Model, World, MaxConcurrency) and scanning (Scan).
 func New(st *store.Store, opts ...Options) (*App, error) {
 	a := &App{store: st}
 	var o Options
@@ -37,20 +39,75 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	if o.Model != nil {
 		a.pipeline = pipeline.New(st, o.Model, o.World, o.MaxConcurrency)
 	}
+	a.scan = o.Scan
 	return a, nil
 }
 
 // Store exposes the store for packages in this module (scheduler, seeding).
 func (a *App) Store() *store.Store { return a.store }
 
-// StartScan is implemented in the scanning slice.
+// StartScan starts an image scan in the background.
 func (a *App) StartScan(ctx context.Context, req core.ScanRequest) (core.ScanJob, error) {
-	return core.ScanJob{}, core.ErrUnavailable
+	if a.scan == nil {
+		return core.ScanJob{}, core.ErrUnavailable
+	}
+	return a.scan.StartScan(ctx, req)
 }
 
-// UploadReport is implemented in the imports slice.
+// GetScan returns the status of a scan job.
+func (a *App) GetScan(ctx context.Context, id string) (core.ScanJob, error) {
+	if a.scan == nil {
+		return core.ScanJob{}, core.ErrUnavailable
+	}
+	return a.scan.GetScan(ctx, id)
+}
+
+// UploadReport parses and stores an uploaded Trivy JSON or Scout SARIF file.
 func (a *App) UploadReport(ctx context.Context, r core.ReportUpload) (core.Report, error) {
-	return core.Report{}, core.ErrUnavailable
+	if a.scan == nil {
+		return core.Report{}, core.ErrUnavailable
+	}
+	return a.scan.UploadReport(ctx, r)
+}
+
+// ListImages returns tracked images.
+func (a *App) ListImages(ctx context.Context) ([]core.Image, error) {
+	if a.scan == nil {
+		return nil, core.ErrUnavailable
+	}
+	return a.scan.ListImages(ctx)
+}
+
+// GetImageReports returns report history, diffs and scanner agreement.
+func (a *App) GetImageReports(ctx context.Context, ref string) (core.ImageReports, error) {
+	if a.scan == nil {
+		return core.ImageReports{}, core.ErrUnavailable
+	}
+	return a.scan.GetImageReports(ctx, ref)
+}
+
+// ListSchedules returns all scan schedules.
+func (a *App) ListSchedules(ctx context.Context) ([]core.ScanSchedule, error) {
+	if a.scan == nil {
+		return nil, core.ErrUnavailable
+	}
+	return a.scan.ListSchedules(ctx)
+}
+
+// SaveSchedule creates or updates a scan schedule.
+func (a *App) SaveSchedule(ctx context.Context, s core.ScanSchedule) (core.ScanSchedule, error) {
+	if a.scan == nil {
+		return core.ScanSchedule{}, core.ErrUnavailable
+	}
+	return a.scan.SaveSchedule(ctx, s)
+}
+
+// DeleteSchedule removes a scan schedule.
+func (a *App) DeleteSchedule(ctx context.Context, id int64) error {
+	if a.scan == nil {
+		return core.ErrUnavailable
+	}
+	return a.scan.DeleteSchedule(ctx, id)
 }
 
 // StartRun starts a triage run.

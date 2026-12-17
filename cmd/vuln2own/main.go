@@ -16,6 +16,7 @@ import (
 	"github.com/blackcow02/vuln2own/internal/app"
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
 	"github.com/blackcow02/vuln2own/internal/app/infer"
+	"github.com/blackcow02/vuln2own/internal/app/scan"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/auth"
 	"github.com/blackcow02/vuln2own/internal/core"
@@ -72,6 +73,12 @@ func main() {
 	}
 	log.Printf("model routing: %v", inferClient.EffectiveModels())
 
+	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir})
+	caps := scanSvc.Capabilities()
+	log.Printf("scanners: trivy=%v scout=%v", caps.Trivy, caps.Scout)
+	scheduler := scan.NewScheduler(scanSvc, st, 30*time.Second)
+	go scheduler.Run(ctx)
+
 	if cfg.APIURL != "" {
 		log.Printf("API_URL is set but the remote client is not built yet; using the in-process service")
 	}
@@ -79,6 +86,7 @@ func main() {
 		Model:          inferClient,
 		World:          world,
 		MaxConcurrency: inferCfg.MaxConcurrency,
+		Scan:           scanSvc,
 	})
 	if err != nil {
 		log.Fatalf("create app: %v", err)

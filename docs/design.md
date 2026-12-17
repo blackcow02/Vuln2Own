@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slices 1–4 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, and the triage pipeline.** This
+> **Status: in progress — Slices 1–5 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, triage pipeline, and scanning + scheduled scans.** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in
@@ -33,11 +33,14 @@ call `core.Service` only. **Decisions:**
   (enforced by a test).
 - `internal/app` — `App` implements `core.Service`; triage methods (`StartRun`,
   `Subscribe`, `ListCases`, `GetCase`, `ReassignOwner`, `MarkFixed`,
-  `TeamDigest`) are wired to the pipeline and store; scan and report upload
-  still return `ErrUnavailable`.
-- `cmd/vuln2own` now also loads the synthetic world (`SYNTH_DIR`, default
+  `TeamDigest`), scan/report methods (`StartScan`, `GetScan`, `UploadReport`,
+  `ListImages`, `GetImageReports`, `ListSchedules`, `SaveSchedule`,
+  `DeleteSchedule`) and settings (`GetSettings`, `SaveSettings`) are wired.
+- `cmd/vuln2own` loads the synthetic world (`SYNTH_DIR`, default
   `data/synthetic`), builds the Nexus `infer` client with a `model_calls`
-  logger, and logs the effective model per task at startup.
+  logger, logs the effective model per task, builds the scan service (logs
+  `trivy`/`scout` capability) and starts the scan scheduler goroutine (30s
+  tick, missed runs skipped at startup).
 - `internal/api` and `internal/client` are not built yet; `API_URL` logs that
   the remote client is pending and uses the in-process service.
 
@@ -86,6 +89,11 @@ started/finished, case/call counts, tokens, duration, error). Store queries
 cover evidence (replace/list per case), verdicts (upsert/get, case priority
 update), digests (save/latest per team), `finding_events` (add, list per case
 with actor name) and runs (create/get/list/finish).
+
+**As built (Slice 5):** store queries for images (upsert/get/list/set scanned
+digest), reports (create/get/latest per image+scanner/list for image),
+`report_diffs` (save/get), `scan_schedules` (create/update/record run/delete/
+list/get/due) and finding upsert for re-scans.
 
 ## 5. Inputs and parsing
 
@@ -164,7 +172,32 @@ are unchanged. **Decisions:**
 [ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md),
 [ADR 0014](adr/0014-scheduled-image-scans.md).
 
-_Not built yet._
+**As built (Slice 5):**
+- `internal/app/scan/ref.go` — strict `ParseRef` validation (name, tag,
+  `@sha256:` digest, Docker Hub registry defaults, no shell metacharacters).
+- `internal/app/scan/registry.go` — `RegistryClient.ResolveDigest`: manifest
+  HEAD with anonymous Docker Hub bearer token (configurable auth URL/base for
+  tests) and generic-registry anonymous HEAD; pinned refs short-circuit.
+- `internal/app/scan/capabilities.go` — detects `trivy`, standalone `scout` or
+  `docker scout`; `ExecRunner` runs scanners with argument lists only, timeouts,
+  output caps, `TRIVY_CACHE_DIR` and `DOCKER_SCOUT_HUB_*` env; never a shell.
+- `internal/app/scan/service.go` — `ScanImage` (single-flight per image,
+  per-scanner cache: digest+DB version for pinned/digest-checked, 24h
+  freshness for tags; `CheckDigest` pre-check for scheduled scans), `StartScan`
+  background jobs + `GetScan`, `UploadReport` (Trivy JSON / Scout SARIF, size
+  cap, diff vs previous report, findings upsert), `GetImageReports` (history,
+  diffs, Trivy/Scout agreement), `ListImages`, schedule CRUD.
+- `internal/app/scan/schedule.go` — `NextRun` for daily / weekly (weekdays
+  0=Sun..6=Sat) / monthly (1–31 and -1 last day) in UTC, strict-after.
+- `internal/app/scan/scheduler.go` — 30s tick, `SkipMissed` advances past-due
+  schedules without running, `RunDue` scans due schedules with digest pre-check
+  and records last run/next run/error.
+- `internal/app/settings.go` — Settings stored in SQLite (`scout.username`,
+  `scout.password`, default schedule cadence/days/time); Scout password is
+  write-only and never returned.
+- Not yet built: real scanner output in `data/scans/`, scanner DB warm-up,
+  and the Settings/Scans UI pages. `TRIVY_DB_VERSION` is an env override
+  (default empty) used in the cache key.
 
 ## 8. Model calls via Nexus
 
