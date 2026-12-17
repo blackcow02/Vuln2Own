@@ -5,6 +5,9 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sort"
+	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
 	"github.com/blackcow02/vuln2own/internal/app/pipeline"
@@ -19,13 +22,16 @@ type Options struct {
 	World          *evidence.World
 	MaxConcurrency int
 	Scan           *scan.Service
+	ModelRouting   map[string]string
 }
 
 // App is the in-process implementation of core.Service.
 type App struct {
-	store    *store.Store
-	pipeline *pipeline.Pipeline
-	scan     *scan.Service
+	store        *store.Store
+	pipeline     *pipeline.Pipeline
+	scan         *scan.Service
+	world        *evidence.World
+	modelRouting map[string]string
 }
 
 // New creates the in-process Service backed by st. Pass Options to enable
@@ -40,6 +46,8 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 		a.pipeline = pipeline.New(st, o.Model, o.World, o.MaxConcurrency)
 	}
 	a.scan = o.Scan
+	a.world = o.World
+	a.modelRouting = o.ModelRouting
 	return a, nil
 }
 
@@ -131,7 +139,11 @@ func (a *App) ListCases(ctx context.Context, f core.CaseFilter) ([]core.Case, er
 	if f.Status == "" {
 		f.Status = "current"
 	}
-	return a.store.ListCaseRows(ctx, f)
+	cases, err := a.store.ListCaseRows(ctx, f)
+	if cases == nil {
+		cases = []core.Case{}
+	}
+	return cases, err
 }
 
 // GetCase returns a case with its verdict, evidence, findings and history.
@@ -241,4 +253,88 @@ func (a *App) TeamDigest(ctx context.Context, team string) (core.Digest, error) 
 		return core.Digest{}, err
 	}
 	return core.Digest{Team: team, Message: message, Cases: cases}, nil
+}
+
+// ListRuns returns past triage runs, newest first.
+func (a *App) ListRuns(ctx context.Context) ([]core.RunSummary, error) {
+	recs, err := a.store.ListRuns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.RunSummary, 0, len(recs))
+	for _, r := range recs {
+		out = append(out, core.RunSummary{
+			ID:               r.ID,
+			Status:           r.Status,
+			Full:             r.Full,
+			StartedAt:        r.StartedAt,
+			FinishedAt:       r.FinishedAt,
+			CasesCount:       r.CasesCount,
+			CallsCount:       r.CallsCount,
+			PromptTokens:     r.PromptTokens,
+			CompletionTokens: r.CompletionTokens,
+			DurationMs:       r.DurationMs,
+			Error:            r.Error,
+		})
+	}
+	return out, nil
+}
+
+// ModelCallStats summarises model_calls for the Nexus routing split.
+func (a *App) ModelCallStats(ctx context.Context) (core.ModelCallStats, error) {
+	calls, err := a.store.ListModelCalls(ctx)
+	if err != nil {
+		return core.ModelCallStats{}, err
+	}
+	var stats core.ModelCallStats
+	for _, c := range calls {
+		stats.Total++
+		switch c.Routing {
+		case "nexus-auto":
+			stats.NexusAuto++
+		case "pinned":
+			stats.Pinned++
+		}
+		stats.PromptTokens += c.PromptTokens
+		stats.CompletionTokens += c.CompletionTokens
+	}
+	return stats, nil
+}
+
+// ModelRouting returns the effective model per task (read-only).
+func (a *App) ModelRouting(ctx context.Context) (map[string]string, error) {
+	out := make(map[string]string, len(a.modelRouting))
+	for k, v := range a.modelRouting {
+		out[k] = v
+	}
+	return out, nil
+}
+
+// UpdateUserTimezone sets a user's preferred display timezone.
+func (a *App) UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error {
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return fmt.Errorf("%w: unknown timezone %q", core.ErrInvalid, timezone)
+	}
+	return a.store.UpdateUserTimezone(ctx, userID, timezone)
+}
+
+// ListHosts returns the synthetic CMDB servers.
+func (a *App) ListHosts(ctx context.Context) ([]core.HostInfo, error) {
+	if a.world == nil {
+		return nil, nil
+	}
+	out := make([]core.HostInfo, 0, len(a.world.Hosts))
+	for _, h := range a.world.Hosts {
+		out = append(out, core.HostInfo{
+			Hostname:    h.Hostname,
+			IP:          h.IP,
+			Team:        h.Team,
+			Service:     h.Service,
+			Environment: h.Environment,
+			OwnerName:   h.OwnerName,
+			OwnerEmail:  h.OwnerEmail,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Hostname < out[j].Hostname })
+	return out, nil
 }

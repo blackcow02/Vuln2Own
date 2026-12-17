@@ -1,0 +1,90 @@
+{{define "resource_container.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>{{icon "container"}} {{.Image.Reference}}</h1>
+          <p class="muted">Tag {{.Image.Tag}}{{if .Image.PinnedDigest}} · pinned {{shortDigest .Image.PinnedDigest}}{{end}} · last scanned {{if .Image.LastScannedDigest}}{{shortDigest .Image.LastScannedDigest}}{{else}}never{{end}}</p>
+        </div>
+        <a class="btn" href="/resources?tab=containers">Back to containers</a>
+      </div>
+
+      <div class="panel">
+        <h2>Report history</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>When</th><th>Scanner</th><th>Arrival</th><th>Digest</th><th>Fixed</th><th>New</th><th>Unchanged</th></tr></thead>
+            <tbody>
+            {{range .Reports.Reports}}
+              {{$diff := index $.Reports.Diffs .ID}}
+              <tr>
+                <td>{{fmtTime .At $.Timezone}}</td>
+                <td>{{.Source}}</td>
+                <td>{{.Arrival}}</td>
+                <td class="mono">{{if .Digest}}{{shortDigest .Digest}}{{else}}—{{end}}</td>
+                <td>{{len $diff.Fixed}}</td>
+                <td>{{len $diff.New}}</td>
+                <td>{{len $diff.Unchanged}}</td>
+              </tr>
+            {{else}}
+              <tr><td colspan="7" class="empty">No reports for this image yet.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Scanner agreement (latest Trivy vs Scout)</h2>
+        <div class="tiles">
+          <div class="tile"><div class="label">Found by both</div><div class="value">{{len .Reports.Agreement.Both}}</div></div>
+          <div class="tile"><div class="label">Trivy only</div><div class="value">{{len .Reports.Agreement.TrivyOnly}}</div></div>
+          <div class="tile"><div class="label">Scout only</div><div class="value">{{len .Reports.Agreement.ScoutOnly}}</div></div>
+        </div>
+        {{if or .Reports.Agreement.TrivyOnly .Reports.Agreement.ScoutOnly}}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Agreement</th><th>CVE</th><th>Package</th><th>Installed</th><th>Severity</th></tr></thead>
+            <tbody>
+            {{range .Reports.Agreement.Both}}
+              <tr><td><span class="badge resolved">both</span></td><td>{{.CVE}}</td><td>{{.Package}}</td><td class="mono">{{.InstalledVersion}}</td><td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td></tr>
+            {{end}}
+            {{range .Reports.Agreement.TrivyOnly}}
+              <tr><td><span class="badge">trivy only</span></td><td>{{.CVE}}</td><td>{{.Package}}</td><td class="mono">{{.InstalledVersion}}</td><td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td></tr>
+            {{end}}
+            {{range .Reports.Agreement.ScoutOnly}}
+              <tr><td><span class="badge">scout only</span></td><td>{{.CVE}}</td><td>{{.Package}}</td><td class="mono">{{.InstalledVersion}}</td><td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{end}}
+      </div>
+
+      <div class="panel">
+        <h2>Scan schedule</h2>
+        {{range .Schedules}}
+        <p class="secondary">{{.Cadence}} · {{daysLabel .Cadence .Days}} at {{.TimeOfDay}} UTC · {{if .Enabled}}enabled{{else}}disabled{{end}} · next run {{fmtTimePtr .NextRunAt $.Timezone}}{{if .LastError}} · <span class="error">{{.LastError}}</span>{{end}}</p>
+        {{else}}
+        <p class="muted">No schedule for this image. <a href="/scans">Add one on Scans &amp; reports</a>.</p>
+        {{end}}
+      </div>
+
+      <h2>Current cases ({{len .Cases}})</h2>
+      {{if .Cases}}
+      <div class="grid-cards">
+        {{range .Cases}}{{template "case_card" .}}{{end}}
+      </div>
+      {{else}}
+      <div class="panel empty">No current cases for this image.</div>
+      {{end}}
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+{{end}}

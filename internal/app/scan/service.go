@@ -14,7 +14,9 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/blackcow02/vuln2own/internal/app/enrich"
 	"github.com/blackcow02/vuln2own/internal/app/ingest"
+	"github.com/blackcow02/vuln2own/internal/app/merge"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/core"
 )
@@ -37,6 +39,7 @@ type Options struct {
 	DBVersion     func(ctx context.Context) string
 	Now           func() time.Time
 	TrivyCacheDir string
+	Feeds         *enrich.Feeds
 }
 
 // Service runs scans, stores reports, computes diffs/agreement and manages
@@ -49,6 +52,7 @@ type Service struct {
 	creds     func(ctx context.Context) (ScoutCreds, error)
 	dbVersion func(ctx context.Context) string
 	now       func() time.Time
+	feeds     *enrich.Feeds
 
 	sf   singleflight.Group
 	mu   sync.Mutex
@@ -105,6 +109,7 @@ func NewService(st *store.Store, opts Options) *Service {
 		creds:     creds,
 		dbVersion: dbVersion,
 		now:       now,
+		feeds:     opts.Feeds,
 		jobs:      make(map[string]core.ScanJob),
 	}
 }
@@ -408,8 +413,74 @@ func (s *Service) storeReport(ctx context.Context, rec store.ReportRecord, findi
 		}); err != nil {
 			return err
 		}
+		if err := s.ensureCase(ctx, f, now); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// ensureCase creates (or reuses) one case per exact issue and links the
+// finding to it. Cross-tool duplicates share the exact key, so they land on
+// the same case; severity is raised to the highest seen and KEV/EPSS come
+// from the bundled feeds.
+func (s *Service) ensureCase(ctx context.Context, f core.Finding, now time.Time) error {
+	caseID := "case-" + f.ID
+	if key := merge.ExactKey(f); key != "" {
+		sum := sha256.Sum256([]byte(key))
+		caseID = "case-" + hex.EncodeToString(sum[:6])
+	}
+	existing, err := s.store.GetCaseRow(ctx, caseID)
+	if err != nil {
+		if !errors.Is(err, core.ErrNotFound) {
+			return err
+		}
+		kev, epss := false, 0.0
+		if s.feeds != nil {
+			kev, epss = s.feeds.Lookup(f.CVE)
+		}
+		c := core.Case{
+			ID:       caseID,
+			Title:    f.Package + " on " + f.Asset,
+			Status:   "open",
+			Severity: f.Severity,
+			CVE:      f.CVE,
+			Resource: f.Asset,
+			KEV:      kev,
+			EPSS:     epss,
+		}
+		if err := s.store.CreateCase(ctx, c); err != nil {
+			return err
+		}
+		if err := s.store.AddFindingEvent(ctx, store.FindingEvent{
+			FindingID: f.ID,
+			CaseID:    caseID,
+			Kind:      "new",
+			At:        now,
+		}); err != nil {
+			return err
+		}
+	} else if severityRank(f.Severity) > severityRank(existing.Severity) {
+		if err := s.store.UpdateCaseSeverity(ctx, caseID, f.Severity); err != nil {
+			return err
+		}
+	}
+	return s.store.LinkFindingToCase(ctx, caseID, f.ID)
+}
+
+func severityRank(s core.Severity) int {
+	switch s {
+	case core.SeverityCritical:
+		return 4
+	case core.SeverityHigh:
+		return 3
+	case core.SeverityMedium:
+		return 2
+	case core.SeverityLow:
+		return 1
+	default:
+		return 0
+	}
 }
 
 // UploadReport parses an uploaded Trivy JSON or Scout SARIF file, stores the

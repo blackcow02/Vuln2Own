@@ -14,6 +14,7 @@ type config struct {
 	SecureCookie  bool
 	DemoPassword  string
 	SynthDir      string
+	FeedsDir      string
 	TrivyCacheDir string
 }
 
@@ -25,6 +26,7 @@ func loadConfig() config {
 		SecureCookie:  envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
 		DemoPassword:  envOr("DEMO_PASSWORD", auth.DemoPassword),
 		SynthDir:      envOr("SYNTH_DIR", "data/synthetic"),
+		FeedsDir:      envOr("FEEDS_DIR", "data/feeds"),
 		TrivyCacheDir: strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
 	}
 }

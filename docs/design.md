@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slices 1–5 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, triage pipeline, and scanning + scheduled scans.** This
+> **Status: in progress — Slices 1–6 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, triage pipeline, scanning + scheduled scans, and the htmx UI + JSON API.** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in
@@ -41,8 +41,10 @@ call `core.Service` only. **Decisions:**
   logger, logs the effective model per task, builds the scan service (logs
   `trivy`/`scout` capability) and starts the scan scheduler goroutine (30s
   tick, missed runs skipped at startup).
-- `internal/api` and `internal/client` are not built yet; `API_URL` logs that
-  the remote client is pending and uses the in-process service.
+- `internal/api` serves `/api/v1` JSON (mounted at `/api/` in `main`); the web
+  layer serves pages/fragments/SSE and static assets at `/static/`.
+- `internal/client` is not built yet; `API_URL` logs that the remote client is
+  pending and uses the in-process service.
 
 ## 3. Runtime and deployment
 
@@ -195,9 +197,14 @@ are unchanged. **Decisions:**
 - `internal/app/settings.go` — Settings stored in SQLite (`scout.username`,
   `scout.password`, default schedule cadence/days/time); Scout password is
   write-only and never returned.
-- Not yet built: real scanner output in `data/scans/`, scanner DB warm-up,
-  and the Settings/Scans UI pages. `TRIVY_DB_VERSION` is an env override
-  (default empty) used in the cache key.
+- `scripts/scan-images.sh` and real Trivy 0.77 output for `node:14`,
+  `python:3.9-slim`, `nginx:1.18` and `alpine:3.9` are in `data/scans/`
+  (Docker Scout is not installed in this environment, so Scout is upload-only
+  for now). Reports stored from scans/uploads also create/reuse one case per
+  exact issue (severity raised to the highest seen, KEV/EPSS from the bundled
+  feeds) and link the finding to it.
+- Not yet built: scanner DB warm-up status in the UI. `TRIVY_DB_VERSION` is
+  an env override (default empty) used in the cache key.
 
 ## 8. Model calls via Nexus
 
@@ -239,11 +246,38 @@ quick sign-in buttons for the seeded accounts; `POST /login` sets an httpOnly
 role and local time in their timezone. Accounts seeded in every environment:
 `security@demo.com` (IT Security) plus engineers `mchen@`, `riyer@`, `jlin@`,
 `sokafor@`, `avargas@`, `tnguyen@demo.com`; password `demo-password`.
-htmx, Web Awesome and Lucide assets arrive with the UI slices.
+
+**As built (Slice 6):** htmx 2, the htmx SSE extension, 32 Lucide SVGs and a
+custom dark CSS theme are vendored under `web/static/` and embedded (ADR 0016
+supersedes the Web Awesome part of ADR 0011). Pages: Overview (`/`),
+My team (`/my-team`), Vulnerabilities (`/vulnerabilities`, table/cards toggle,
+URL-state filters, case drawer `/cases/{id}` with reassign and mark-fixed
+actions), Resources (`/resources`, servers/containers tabs, resource pages),
+Scans & reports (`/scans`, scan form with polling job status, report upload,
+schedules CRUD, tracked images), Triage runs (`/triage`, run button, live wall
+over SSE `/events/{run}`, past runs, Nexus routing stats), Teams (`/teams`,
+digests with copy), Settings (`/settings`, Scout creds, default schedule,
+timezone, read-only model routing). Engineers are scoped to their own team;
+Security-only pages redirect engineers to `/my-team`.
 
 ## 10. API surface
 
-_Not built yet._ Route table to be added with `internal/api`.
+**As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`
+(session-cookie auth, CSRF on mutations, role scoping, JSON errors mapped from
+`core` errors):
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/v1/scans`, `GET /api/v1/scans/{id}` | start / poll an image scan |
+| `POST /api/v1/reports` | multipart upload (`file`, optional `source`) |
+| `GET /api/v1/images` | tracked images |
+| `GET /api/v1/images/reports?ref=…` (also `/api/v1/images/<ref>/reports`) | history, diffs, agreement |
+| `POST /api/v1/runs`, `GET /api/v1/runs/{id}/events` | start a triage run / SSE JSON events |
+| `GET /api/v1/cases`, `GET /api/v1/cases/{id}` | list (filtered) / detail |
+| `POST /api/v1/cases/{id}/owner`, `POST /api/v1/cases/{id}/fixed` | case actions |
+| `GET /api/v1/teams/{team}/digest` | team digest |
+| `GET/POST /api/v1/schedules`, `DELETE /api/v1/schedules/{id}` | schedules |
+| `GET/PUT /api/v1/settings` | settings (Scout password never returned) |
 
 ## 11. Safety and limits
 
@@ -265,12 +299,13 @@ with the scan/triage slices.
 
 - **Blocked:** CrowdStrike CSV schema and a redacted sample export are needed
   before the CrowdStrike parser and synthetic exports can be finalised.
-- Confirm Nexus Auto rate limits allow ~1,000 calls per run.
-- Which public container images to use for real scanner output? (Repos are
-  tabled; focus is container images.)
-- Does the free Docker Hub account allow enough Scout scans?
+- Confirm Nexus Auto rate limits allow ~1,000 calls per run (one live call
+  verified; a full live triage run over real cases is still to be timed).
+- Docker Scout CLI is not installed in this dev container; Scout is upload-only
+  until the standalone binary and credentials are available.
 - Fly.io machine size and free-plan terms; rate limits and cookie/TLS settings
   to review for Fly deployment.
+- Services page cut per cut order.
 - Future work: report-back loop, Zoom bot, MCP server, private registries,
   live connectors, SSO, GitHub App / CI upload tokens.
 

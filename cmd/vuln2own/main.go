@@ -13,7 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/blackcow02/vuln2own/internal/api"
 	"github.com/blackcow02/vuln2own/internal/app"
+	"github.com/blackcow02/vuln2own/internal/app/enrich"
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
 	"github.com/blackcow02/vuln2own/internal/app/infer"
 	"github.com/blackcow02/vuln2own/internal/app/scan"
@@ -73,7 +75,13 @@ func main() {
 	}
 	log.Printf("model routing: %v", inferClient.EffectiveModels())
 
-	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir})
+	feeds, err := enrich.Load(cfg.FeedsDir)
+	if err != nil {
+		log.Printf("feeds not loaded (%v); KEV/EPSS will be empty", err)
+		feeds = nil
+	}
+
+	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds})
 	caps := scanSvc.Capabilities()
 	log.Printf("scanners: trivy=%v scout=%v", caps.Trivy, caps.Scout)
 	scheduler := scan.NewScheduler(scanSvc, st, 30*time.Second)
@@ -87,6 +95,7 @@ func main() {
 		World:          world,
 		MaxConcurrency: inferCfg.MaxConcurrency,
 		Scan:           scanSvc,
+		ModelRouting:   inferClient.EffectiveModels(),
 	})
 	if err != nil {
 		log.Fatalf("create app: %v", err)
@@ -103,6 +112,7 @@ func main() {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
+	mux.Handle("/api/", api.NewHandler(svc, a))
 	mux.Handle("/", webHandler)
 
 	srv := &http.Server{

@@ -23,4 +23,9 @@ type Service interface {
 	ReassignOwner(ctx context.Context, id, owner, note string) (CaseDetail, error)
 	MarkFixed(ctx context.Context, id string, fixed bool) (CaseDetail, error)
 	TeamDigest(ctx context.Context, team string) (Digest, error)
+	ListRuns(ctx context.Context) ([]RunSummary, error)
+	ModelCallStats(ctx context.Context) (ModelCallStats, error)
+	ModelRouting(ctx context.Context) (map[string]string, error)
+	UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error
+	ListHosts(ctx context.Context) ([]HostInfo, error)
 }

@@ -1,6 +1,6 @@
 # 0011. Web Awesome components and Lucide icons
 
-- Status: Accepted
+- Status: Superseded by 0016 (Web Awesome components not used; htmx + custom CSS + Lucide icons kept)
 - Date: 2026-12-17
 - Source: docs/research/2026-12-17-research/
 

@@ -4,59 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Vuln2Own</title>
-<style>
-  :root {
-    color-scheme: dark;
-    --page: #0d0d0d;
-    --surface-1: #1a1a19;
-    --surface-2: #222220;
-    --text-primary: #f0efec;
-    --text-secondary: #c3c2b7;
-    --text-muted: #898781;
-    --border: rgba(255,255,255,0.10);
-    --accent: #3987e5;
-    --critical: #d03b3b;
-    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; background: var(--page); color: var(--text-primary);
-    font-family: var(--font); font-size: 14px; line-height: 1.45;
-  }
-  a { color: var(--accent); }
-  .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-  .card {
-    width: 100%; max-width: 420px; background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 16px;
-  }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); }
-  input {
-    height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border);
-    background: var(--surface-2); color: var(--text-primary); font: inherit;
-  }
-  button {
-    height: 44px; border: none; border-radius: 8px; background: var(--accent); color: #0b0d11;
-    font: inherit; font-weight: 700; cursor: pointer;
-  }
-  button.quick {
-    min-height: 44px; height: auto; text-align: left; padding: 8px 12px; font-weight: 400;
-    background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
-  }
-  .muted { color: var(--text-muted); font-size: 12px; }
-  .error { color: var(--critical); font-size: 13px; }
-  .topbar {
-    height: 56px; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 20px; background: var(--surface-1); border-bottom: 1px solid var(--border);
-  }
-  .brand { font-weight: 650; }
-  .main { padding: 24px; max-width: 960px; margin: 0 auto; }
-  .row { display: flex; gap: 12px; align-items: center; }
-  form.inline { display: inline; }
-</style>
+<link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/vendor/htmx.min.js"></script>
+<script src="/static/vendor/sse.js"></script>
 </head>
 <body>{{end}}
 
-{{define "foot"}}
-</body>
+{{define "foot"}}</body>
 </html>{{end}}
+
+{{define "sidebar"}}
+<aside class="sidebar">
+  <a class="brand" href="/">{{icon "shield-alert"}} Vuln2Own</a>
+  {{if eq .User.Role "security"}}
+  <a class="nav-link {{if eq .Active "overview"}}active{{end}}" href="/">{{icon "layout-grid"}} Overview</a>
+  {{else}}
+  <a class="nav-link {{if eq .Active "myteam"}}active{{end}}" href="/my-team">{{icon "users"}} My team</a>
+  {{end}}
+  <a class="nav-link {{if eq .Active "vulnerabilities"}}active{{end}}" href="/vulnerabilities">{{icon "bug"}} Vulnerabilities</a>
+  <a class="nav-link {{if eq .Active "resources"}}active{{end}}" href="/resources">{{icon "server"}} Resources</a>
+  {{if eq .User.Role "security"}}
+  <a class="nav-link {{if eq .Active "scans"}}active{{end}}" href="/scans">{{icon "scan-line"}} Scans &amp; reports</a>
+  <a class="nav-link {{if eq .Active "triage"}}active{{end}}" href="/triage">{{icon "activity"}} Triage runs</a>
+  <a class="nav-link {{if eq .Active "teams"}}active{{end}}" href="/teams">{{icon "users"}} Teams</a>
+  <a class="nav-link {{if eq .Active "settings"}}active{{end}}" href="/settings">{{icon "settings"}} Settings</a>
+  {{end}}
+</aside>
+{{end}}
+
+{{define "topbar"}}
+<header class="topbar">
+  <div class="row"><span class="muted">{{.LocalTime}}</span></div>
+  <div class="row">
+    <span>{{.User.Name}} · {{.User.Team}}{{if eq .User.Role "security"}} · IT Security{{end}}</span>
+    <form class="inline" method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <button type="submit" style="height:30px">{{icon "log-out"}} Sign out</button>
+    </form>
+  </div>
+</header>
+{{end}}

@@ -118,6 +118,23 @@ func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Cas
 }
 
 // UpdateCaseStatus sets a case's status.
+// UpdateCaseSeverity sets a case's severity.
+func (s *Store) UpdateCaseSeverity(ctx context.Context, id string, severity core.Severity) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE cases SET severity = ?, updated_at = ? WHERE id = ?`,
+		string(severity), formatTime(time.Now()), id)
+	if err != nil {
+		return fmt.Errorf("update case severity: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) UpdateCaseStatus(ctx context.Context, id, status string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE cases SET status = ?, updated_at = ? WHERE id = ?`,
 		status, formatTime(time.Now()), id)

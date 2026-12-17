@@ -1,0 +1,66 @@
+{{define "resources.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Resources</h1>
+          <p class="muted">Servers and container images in scope.</p>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <a class="tab {{if eq .Tab "servers"}}active{{end}}" href="/resources?tab=servers">{{icon "server"}} Servers ({{.HostCount}})</a>
+        <a class="tab {{if eq .Tab "containers"}}active{{end}}" href="/resources?tab=containers">{{icon "container"}} Containers ({{.ImageCount}})</a>
+      </div>
+
+      {{if eq .Tab "containers"}}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Image</th><th>Tag</th><th>Last scanned digest</th><th>Service</th><th></th></tr></thead>
+          <tbody>
+          {{range .Images}}
+            <tr class="clickable" hx-get="/resources/container/{{.Reference}}" hx-target="#drawer" hx-swap="innerHTML">
+              <td><strong>{{.Reference}}</strong></td>
+              <td>{{.Tag}}</td>
+              <td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td>
+              <td>{{if .Service}}{{.Service}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td><a href="/resources/container/{{.Reference}}">Open</a></td>
+            </tr>
+          {{else}}
+            <tr><td colspan="5" class="empty">No tracked images yet. Scan or upload a report on Scans &amp; reports.</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Host</th><th>IP</th><th>Team</th><th>Service</th><th>Environment</th><th>CMDB owner</th><th></th></tr></thead>
+          <tbody>
+          {{range .Hosts}}
+            <tr class="clickable" hx-get="/resources/server/{{.Hostname}}" hx-target="#drawer" hx-swap="innerHTML">
+              <td><strong>{{.Hostname}}</strong></td>
+              <td class="mono">{{.IP}}</td>
+              <td>{{if .Team}}{{.Team}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td>{{.Service}}</td>
+              <td>{{.Environment}}</td>
+              <td>{{if .OwnerName}}{{.OwnerName}} <span class="muted">{{.OwnerEmail}}</span>{{else}}<span class="badge review">no owner</span>{{end}}</td>
+              <td><a href="/resources/server/{{.Hostname}}">Open</a></td>
+            </tr>
+          {{else}}
+            <tr><td colspan="7" class="empty">No servers loaded.</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{end}}
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+{{end}}

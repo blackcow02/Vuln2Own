@@ -1,0 +1,15 @@
+{{define "scan_job"}}
+<div class="panel" {{if not .Done}}hx-get="/scans/jobs/{{.Job.ID}}" hx-trigger="every 1s" hx-swap="outerHTML"{{end}}>
+  <div class="row spread">
+    <span>{{icon "scan-line"}} Scan {{.Job.ID}} · <strong>{{.Job.Image}}</strong></span>
+    <span class="badge {{if eq .Job.Status "failed"}}critical{{else if eq .Job.Status "done"}}resolved{{else}}awaiting{{end}}">{{.Job.Status}}</span>
+  </div>
+  {{if .Done}}
+  <p class="muted" style="margin:8px 0 0">
+    {{if eq .Job.Status "failed"}}Scan failed — check the server log and scanner capabilities.
+    {{else if eq .Job.Status "unchanged"}}Image unchanged since the last scan; no new report.
+    {{else}}Scan finished. <a href="/resources/container/{{.Job.Image}}">View report history and agreement</a>.{{end}}
+  </p>
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,42 @@
+{{define "teams.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Teams</h1>
+          <p class="muted">Each team's digest, ready to copy.</p>
+        </div>
+      </div>
+      {{range .Teams}}
+      <div class="panel">
+        <div class="row spread">
+          <h2>{{.Team}}</h2>
+          <div class="row">
+            <span class="muted">{{len .Cases}} case(s)</span>
+            <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('digest-{{.Slug}}').innerText)">{{icon "copy"}} Copy</button>
+          </div>
+        </div>
+        {{if .Message}}
+        <p id="digest-{{.Slug}}" class="secondary" style="white-space:pre-line">{{.Message}}</p>
+        {{else}}
+        <p class="muted">No digest yet. Run triage to generate digests.</p>
+        {{end}}
+        {{if .Cases}}
+        <div class="row wrap" style="margin-top:8px">
+          {{range .Cases}}<a class="badge" href="/vulnerabilities?team={{.Team}}">{{if .CVE}}{{.CVE}}{{else}}{{.Resource}}{{end}}</a>{{end}}
+        </div>
+        {{end}}
+      </div>
+      {{else}}
+      <div class="panel empty">No teams loaded.</div>
+      {{end}}
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+{{end}}

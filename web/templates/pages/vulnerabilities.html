@@ -1,0 +1,71 @@
+{{define "vulnerabilities.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Vulnerabilities</h1>
+          <p class="muted">Every current issue, merged across sources.</p>
+        </div>
+        <div class="pill-tabs">
+          <a class="{{if ne .View "cards"}}active{{end}}" href="/vulnerabilities?{{.Query}}&view=table">{{icon "table"}} Table</a>
+          <a class="{{if eq .View "cards"}}active{{end}}" href="/vulnerabilities?{{.Query}}&view=cards">{{icon "layout-grid"}} Cards</a>
+        </div>
+      </div>
+
+      <form class="filters" hx-get="/vulnerabilities" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true" hx-trigger="change, submit">
+        <input type="hidden" name="view" value="{{.View}}">
+        <label>Status
+          <select name="status">
+            <option value="current" {{if eq .Filter.Status "current"}}selected{{end}}>Current</option>
+            <option value="resolved" {{if eq .Filter.Status "resolved"}}selected{{end}}>Resolved</option>
+            <option value="all" {{if eq .Filter.Status "all"}}selected{{end}}>All</option>
+          </select>
+        </label>
+        <label>Severity
+          <select name="severity">
+            <option value="">Any</option>
+            {{range .Severities}}<option value="{{.}}" {{if eq . $.Filter.Severity}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+        <label>Source
+          <select name="source">
+            <option value="">Any</option>
+            <option value="crowdstrike" {{if eq .Filter.Source "crowdstrike"}}selected{{end}}>CrowdStrike</option>
+            <option value="trivy" {{if eq .Filter.Source "trivy"}}selected{{end}}>Trivy</option>
+            <option value="scout" {{if eq .Filter.Source "scout"}}selected{{end}}>Docker Scout</option>
+          </select>
+        </label>
+        <label>Team
+          <select name="team">
+            <option value="">Any</option>
+            {{range .Teams}}<option value="{{.}}" {{if eq . $.Filter.Team}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+        <label>Confidence
+          <select name="confidence">
+            <option value="">Any</option>
+            <option value="high" {{if eq .Filter.Confidence "high"}}selected{{end}}>high</option>
+            <option value="conflicting" {{if eq .Filter.Confidence "conflicting"}}selected{{end}}>conflicting</option>
+            <option value="unknown" {{if eq .Filter.Confidence "unknown"}}selected{{end}}>unknown</option>
+            <option value="manual" {{if eq .Filter.Confidence "manual"}}selected{{end}}>manual</option>
+          </select>
+        </label>
+        <label>Search
+          <input type="search" name="q" value="{{.Filter.Query}}" placeholder="CVE, host, image, package">
+        </label>
+        <button type="submit">{{icon "filter"}} Apply</button>
+      </form>
+
+      <div id="vuln-results">
+        {{template "vuln_results" .}}
+      </div>
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+{{end}}

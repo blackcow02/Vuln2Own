@@ -1,0 +1,17 @@
+{{define "case_card"}}
+<div class="case-card" hx-get="/cases/{{.ID}}" hx-target="#drawer" hx-swap="innerHTML">
+  <div class="row spread">
+    <span class="badge {{sevClass .Severity}}">{{.Severity}}</span>
+    <span class="muted mono">{{.ID}}</span>
+  </div>
+  <div><strong>{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</strong></div>
+  <div class="secondary">{{icon "server"}} {{.Resource}}{{if .Service}} · {{.Service}}{{end}}</div>
+  <div class="row wrap">
+    {{if .KEV}}<span class="badge kev">{{icon "shield-alert"}} KEV</span>{{end}}
+    {{if .EPSS}}<span class="badge">EPSS {{printf "%.2f" .EPSS}}</span>{{end}}
+    {{if .Priority}}<span class="badge">priority {{.Priority}}</span>{{end}}
+    {{if .Team}}<span class="badge">{{icon "users"}} {{.Team}}{{if .Confidence}} · {{.Confidence}}{{end}}</span>{{else}}<span class="badge review">no owner found</span>{{end}}
+    {{if eq .Status "fixed_awaiting_scan"}}<span class="badge awaiting">fixed · awaiting scan</span>{{end}}
+  </div>
+</div>
+{{end}}

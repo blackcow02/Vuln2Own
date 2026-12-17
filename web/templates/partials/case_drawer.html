@@ -1,0 +1,109 @@
+{{define "case_drawer"}}
+<div class="drawer-backdrop" onclick="document.getElementById('drawer').innerHTML=''"></div>
+<div class="drawer">
+  <div class="row spread">
+    <div class="row">
+      <span class="badge {{sevClass .Detail.Severity}}">{{.Detail.Severity}}</span>
+      {{if .Detail.KEV}}<span class="badge kev">{{icon "shield-alert"}} KEV</span>{{end}}
+      {{if .Detail.Verdict.NeedsReview}}<span class="badge review">needs review</span>{{end}}
+      {{if .Detail.Verdict.StaleRecord}}<span class="badge review">stale record</span>{{end}}
+    </div>
+    <button class="close" onclick="document.getElementById('drawer').innerHTML=''" aria-label="Close">{{icon "x"}} Close</button>
+  </div>
+  <h1 style="margin-top:12px">{{if .Detail.CVE}}{{.Detail.CVE}}{{else}}{{.Detail.Title}}{{end}}</h1>
+  <p class="secondary">{{.Detail.Resource}}{{if .Detail.Service}} · {{.Detail.Service}}{{end}} · {{statusLabel .Detail.Status}}</p>
+
+  <dl class="kv">
+    <dt>Owner</dt><dd>{{if .Detail.Team}}{{.Detail.Team}}{{else}}<span class="muted">unknown</span>{{end}}{{if .Detail.Confidence}} <span class="badge {{if eq .Detail.Confidence "manual"}}manual{{end}}">{{.Detail.Confidence}}</span>{{end}}</dd>
+    <dt>Priority</dt><dd>{{if .Detail.Priority}}{{.Detail.Priority}}{{else}}<span class="muted">—</span>{{end}}</dd>
+    <dt>Reachability</dt><dd>{{if .Detail.Verdict.Reachability}}{{.Detail.Verdict.Reachability}}{{else}}<span class="muted">—</span>{{end}}</dd>
+    <dt>EPSS</dt><dd>{{if .Detail.EPSS}}{{printf "%.3f" .Detail.EPSS}}{{else}}<span class="muted">—</span>{{end}}</dd>
+  </dl>
+
+  {{if .Detail.Verdict.Reasoning}}
+  <div class="section">
+    <h3>Owner reasoning</h3>
+    <p class="secondary">{{.Detail.Verdict.Reasoning}}</p>
+  </div>
+  {{end}}
+
+  {{if .Detail.Verdict.FixOutline}}
+  <div class="section">
+    <h3>Fix outline</h3>
+    <p class="secondary" style="white-space:pre-line">{{.Detail.Verdict.FixOutline}}</p>
+  </div>
+  {{end}}
+
+  <div class="section">
+    <h3>Evidence gathered by code</h3>
+    {{range .Detail.Evidence}}
+    <div class="evidence-item">
+      <div class="row spread"><span class="kind">{{.Kind}} · {{.ID}}</span><span class="mono muted">{{.Value}}</span></div>
+      <div>{{.Detail}}</div>
+    </div>
+    {{else}}
+    <p class="muted">No evidence gathered for this case.</p>
+    {{end}}
+  </div>
+
+  <div class="section">
+    <h3>Findings ({{len .Detail.Findings}})</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Source</th><th>Package</th><th>Installed → fixed</th><th>Severity</th></tr></thead>
+        <tbody>
+        {{range .Detail.Findings}}
+          <tr>
+            <td>{{.Source}}</td>
+            <td>{{.Package}}</td>
+            <td class="mono">{{.InstalledVersion}}{{if .FixedVersion}} → {{.FixedVersion}}{{end}}</td>
+            <td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {{if .CanAct}}
+  <div class="section">
+    <h3>Actions</h3>
+    <div class="row wrap">
+      <form class="inline" hx-post="/cases/{{.Detail.ID}}/fixed" hx-target="#drawer" hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        {{if eq .Detail.Status "fixed_awaiting_scan"}}
+        <input type="hidden" name="fixed" value="false">
+        <button type="submit">{{icon "refresh-cw"}} Undo mark fixed</button>
+        {{else}}
+        <input type="hidden" name="fixed" value="true">
+        <button type="submit" class="primary">{{icon "check"}} Mark fixed</button>
+        {{end}}
+      </form>
+    </div>
+    {{if .IsSecurity}}
+    <form class="form-grid" style="margin-top:12px" hx-post="/cases/{{.Detail.ID}}/owner" hx-target="#drawer" hx-swap="innerHTML">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label>Reassign owner
+        <select name="owner">
+          {{range .Teams}}<option value="{{.}}" {{if eq . $.Detail.Team}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </label>
+      <label class="grow">Note
+        <input type="text" name="note" placeholder="why the owner changed" style="width:100%">
+      </label>
+      <button type="submit">Reassign</button>
+    </form>
+    {{end}}
+  </div>
+  {{end}}
+
+  <div class="section">
+    <h3>History</h3>
+    {{range .Detail.History}}
+    <div class="muted">{{fmtTime .At $.Timezone}} · {{.Kind}}{{if .By}} · {{.By}}{{end}}{{if .Note}} — {{.Note}}{{end}}</div>
+    {{else}}
+    <p class="muted">No history yet.</p>
+    {{end}}
+  </div>
+</div>
+{{end}}

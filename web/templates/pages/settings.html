@@ -1,0 +1,85 @@
+{{define "settings.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Settings</h1>
+          <p class="muted">Data sources, schedules and preferences.</p>
+        </div>
+      </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
+
+      {{if eq .User.Role "security"}}
+      <div class="panel">
+        <h2>Docker Scout credentials</h2>
+        <p class="muted">Used for in-app Scout scans. Stored in SQLite and never shown again.</p>
+        <form class="form-grid" method="post" action="/settings/scout">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label>Docker Hub username
+            <input type="text" name="scout_username" value="{{.Settings.ScoutUsername}}">
+          </label>
+          <label>Personal access token
+            <input type="password" name="scout_password" placeholder="{{if .Settings.HasScoutPassword}}•••••••• (stored){{else}}not set{{end}}">
+          </label>
+          <button type="submit">Save credentials</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Default scan schedule</h2>
+        <form class="form-grid" method="post" action="/settings/schedule">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label>Cadence
+            <select name="cadence">
+              <option value="daily" {{if eq .Settings.Schedule.Cadence "daily"}}selected{{end}}>Daily</option>
+              <option value="weekly" {{if eq .Settings.Schedule.Cadence "weekly"}}selected{{end}}>Weekly</option>
+              <option value="monthly" {{if eq .Settings.Schedule.Cadence "monthly"}}selected{{end}}>Monthly</option>
+            </select>
+          </label>
+          <label>Days
+            <input type="text" name="days" value="{{joinInts .Settings.Schedule.Days}}" placeholder="weekly 0=Sun..6=Sat; monthly 1-31 or -1 last">
+          </label>
+          <label>Time (UTC)
+            <input type="text" name="time_of_day" value="{{.Settings.Schedule.TimeOfDay}}" style="width:90px">
+          </label>
+          <button type="submit">Save schedule</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Your timezone</h2>
+        <p class="muted">Times are stored in UTC and shown in your timezone.</p>
+        <form class="form-grid" method="post" action="/settings/timezone">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label>Timezone
+            <select name="timezone">
+              {{range .Timezones}}<option value="{{.}}" {{if eq . $.User.Timezone}}selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </label>
+          <button type="submit">Save timezone</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Model overrides (read-only)</h2>
+        <table>
+          <thead><tr><th>Task</th><th>Effective model</th></tr></thead>
+          <tbody>
+          {{range $task, $model := .Routing}}
+            <tr><td>{{$task}}</td><td class="mono">{{$model}}</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+        <p class="muted">Set MODEL_&lt;TASK&gt;, MODEL_DEFAULT and ALLOWED_MODELS in the environment; pins must be open-weight model IDs.</p>
+      </div>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}

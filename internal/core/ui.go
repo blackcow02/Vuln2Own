@@ -1,0 +1,38 @@
+package core
+
+import "time"
+
+// RunSummary is a past triage run shown on the Triage runs page.
+type RunSummary struct {
+	ID               string     `json:"id"`
+	Status           string     `json:"status"`
+	Full             bool       `json:"full"`
+	StartedAt        time.Time  `json:"started_at"`
+	FinishedAt       *time.Time `json:"finished_at,omitempty"`
+	CasesCount       int        `json:"cases_count"`
+	CallsCount       int        `json:"calls_count"`
+	PromptTokens     int        `json:"prompt_tokens"`
+	CompletionTokens int        `json:"completion_tokens"`
+	DurationMs       int64      `json:"duration_ms"`
+	Error            string     `json:"error,omitempty"`
+}
+
+// ModelCallStats summarises model_calls for the Nexus routing split.
+type ModelCallStats struct {
+	Total            int `json:"total"`
+	NexusAuto        int `json:"nexus_auto"`
+	Pinned           int `json:"pinned"`
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+}
+
+// HostInfo is a server from the CMDB world.
+type HostInfo struct {
+	Hostname    string `json:"hostname"`
+	IP          string `json:"ip"`
+	Team        string `json:"team"`
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	OwnerName   string `json:"owner_name"`
+	OwnerEmail  string `json:"owner_email"`
+}

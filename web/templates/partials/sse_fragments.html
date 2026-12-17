@@ -1,0 +1,5 @@
+{{define "sse_case"}}{{template "case_card" .}}{{end}}
+
+{{define "sse_status"}}<div class="panel" style="grid-column:1/-1">{{.Message}}</div>{{end}}
+
+{{define "sse_error"}}<div class="panel error" style="grid-column:1/-1">{{icon "alert-triangle"}} {{.Message}}</div>{{end}}

@@ -3,11 +3,17 @@
 package web
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,49 +22,347 @@ import (
 	webassets "github.com/blackcow02/vuln2own/web"
 )
 
-// Handler serves the HTML pages.
+// Handler serves the HTML pages and fragments.
 type Handler struct {
-	svc   core.Service
-	auth  *auth.Authenticator
-	pages map[string]*template.Template
+	svc    core.Service
+	auth   *auth.Authenticator
+	tmpl   *template.Template
+	static http.Handler
 }
 
 // NewHandler parses the embedded templates and returns the web handler.
 func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
-	h := &Handler{svc: svc, auth: a, pages: make(map[string]*template.Template)}
+	h := &Handler{svc: svc, auth: a}
 
-	entries, err := fs.ReadDir(webassets.Assets, "templates/pages")
+	funcs := template.FuncMap{
+		"icon":        iconFunc,
+		"fmtTime":     fmtTime,
+		"fmtTimePtr":  fmtTimePtr,
+		"sevClass":    sevClass,
+		"statusLabel": statusLabel,
+		"daysLabel":   daysLabel,
+		"joinInts":    joinInts,
+		"pct":         pct,
+		"shortDigest": shortDigest,
+	}
+	t, err := template.New("root").Funcs(funcs).ParseFS(webassets.Assets,
+		"templates/layout.html",
+		"templates/partials/*.html",
+		"templates/pages/*.html",
+	)
 	if err != nil {
-		return nil, fmt.Errorf("read pages: %w", err)
+		return nil, fmt.Errorf("parse templates: %w", err)
 	}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".html") {
-			continue
-		}
-		t, err := template.New(e.Name()).ParseFS(webassets.Assets,
-			"templates/layout.html", "templates/pages/"+e.Name())
-		if err != nil {
-			return nil, fmt.Errorf("parse %s: %w", e.Name(), err)
-		}
-		h.pages[e.Name()] = t
+	h.tmpl = t
+
+	staticFS, err := fs.Sub(webassets.Assets, "static")
+	if err != nil {
+		return nil, fmt.Errorf("static fs: %w", err)
 	}
+	h.static = http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))
 	return h, nil
 }
 
+func iconFunc(name string) template.HTML {
+	data, err := webassets.Assets.ReadFile("static/icons/lucide/" + name + ".svg")
+	if err != nil {
+		return ""
+	}
+	return template.HTML(data)
+}
+
+func fmtTime(t time.Time, tz string) string {
+	if t.IsZero() {
+		return "—"
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
+		loc = time.UTC
+	}
+	return t.In(loc).Format("Jan 2 15:04 MST")
+}
+
+func fmtTimePtr(t *time.Time, tz string) string {
+	if t == nil {
+		return "—"
+	}
+	return fmtTime(*t, tz)
+}
+
+func sevClass(s any) string {
+	v := strings.ToLower(fmt.Sprint(s))
+	switch v {
+	case "critical", "high", "medium", "low":
+		return v
+	default:
+		return "unknown"
+	}
+}
+
+func statusLabel(s string) string {
+	switch s {
+	case "fixed_awaiting_scan":
+		return "Fixed · awaiting next scan"
+	case "resolved":
+		return "Resolved"
+	case "open", "":
+		return "Open"
+	default:
+		return s
+	}
+}
+
+var weekdayNames = []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+
+func daysLabel(cadence string, days []int) string {
+	if len(days) == 0 {
+		return "—"
+	}
+	parts := make([]string, 0, len(days))
+	for _, d := range days {
+		switch cadence {
+		case "weekly":
+			if d >= 0 && d <= 6 {
+				parts = append(parts, weekdayNames[d])
+			} else {
+				parts = append(parts, strconv.Itoa(d))
+			}
+		case "monthly":
+			if d == -1 {
+				parts = append(parts, "last")
+			} else {
+				parts = append(parts, strconv.Itoa(d))
+			}
+		default:
+			parts = append(parts, strconv.Itoa(d))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func joinInts(days []int) string {
+	parts := make([]string, 0, len(days))
+	for _, d := range days {
+		parts = append(parts, strconv.Itoa(d))
+	}
+	return strings.Join(parts, ",")
+}
+
+func pct(a, b int) int {
+	if b == 0 {
+		return 0
+	}
+	return a * 100 / b
+}
+
+func shortDigest(s string) string {
+	if len(s) > 19 {
+		return s[:19] + "…"
+	}
+	return s
+}
+
+// ---------- shared data ----------
+
+type baseData struct {
+	Title     string
+	Active    string
+	User      core.User
+	CSRFToken string
+	LocalTime string
+	Timezone  string
+}
+
+func (h *Handler) base(sess auth.Session, title, active string) baseData {
+	loc, err := time.LoadLocation(sess.User.Timezone)
+	if err != nil || sess.User.Timezone == "" {
+		loc = time.UTC
+	}
+	return baseData{
+		Title:     title,
+		Active:    active,
+		User:      sess.User,
+		CSRFToken: sess.CSRFToken,
+		LocalTime: time.Now().In(loc).Format("Mon Jan 2, 2006 15:04 MST"),
+		Timezone:  loc.String(),
+	}
+}
+
+func (h *Handler) render(w http.ResponseWriter, status int, name string, data any) {
+	var buf bytes.Buffer
+	if err := h.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		http.Error(w, "template error: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write(buf.Bytes())
+}
+
+func (h *Handler) renderString(name string, data any) string {
+	var buf bytes.Buffer
+	if err := h.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		return ""
+	}
+	return buf.String()
+}
+
+func (h *Handler) requireUser(w http.ResponseWriter, r *http.Request) (auth.Session, bool) {
+	sess, err := h.auth.SessionFromRequest(r)
+	if err != nil {
+		if r.Header.Get("HX-Request") == "true" {
+			http.Error(w, "session expired", http.StatusUnauthorized)
+		} else {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+		}
+		return auth.Session{}, false
+	}
+	return sess, true
+}
+
+func (h *Handler) requireSecurity(w http.ResponseWriter, r *http.Request) (auth.Session, bool) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return auth.Session{}, false
+	}
+	if sess.User.Role != core.RoleSecurity {
+		if r.Header.Get("HX-Request") == "true" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+		} else {
+			http.Redirect(w, r, "/my-team", http.StatusSeeOther)
+		}
+		return auth.Session{}, false
+	}
+	return sess, true
+}
+
+func (h *Handler) requireCSRF(w http.ResponseWriter, r *http.Request, sess auth.Session) bool {
+	if !auth.ValidCSRF(r, sess) {
+		http.Error(w, "invalid csrf token", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+func (h *Handler) teams(ctx context.Context, sess auth.Session) []string {
+	set := map[string]bool{}
+	for _, u := range auth.SeedUsers {
+		if u.Team != "" && u.Team != "IT Security" {
+			set[u.Team] = true
+		}
+	}
+	if cases, err := h.svc.ListCases(ctx, core.CaseFilter{Status: "all"}); err == nil {
+		for _, c := range cases {
+			if c.Team != "" {
+				set[c.Team] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for t := range set {
+		out = append(out, t)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ---------- routing ----------
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path
+	method := r.Method
+
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/login":
+	case strings.HasPrefix(path, "/static/") && method == http.MethodGet:
+		h.static.ServeHTTP(w, r)
+		return
+	case path == "/login" && method == http.MethodGet:
 		h.loginPage(w, r)
-	case r.Method == http.MethodPost && r.URL.Path == "/login":
+		return
+	case path == "/login" && method == http.MethodPost:
 		h.loginSubmit(w, r)
-	case r.Method == http.MethodPost && r.URL.Path == "/logout":
+		return
+	case path == "/logout" && method == http.MethodPost:
 		h.logout(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/":
-		h.home(w, r)
+		return
+	case path == "/" && method == http.MethodGet:
+		h.overview(w, r)
+		return
+	case path == "/my-team" && method == http.MethodGet:
+		h.myTeam(w, r)
+		return
+	case path == "/vulnerabilities" && method == http.MethodGet:
+		h.vulnerabilities(w, r)
+		return
+	case strings.HasPrefix(path, "/cases/") && method == http.MethodGet:
+		h.caseFragment(w, r, strings.TrimPrefix(path, "/cases/"))
+		return
+	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/owner") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/owner")
+		h.caseReassign(w, r, id)
+		return
+	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/fixed") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/fixed")
+		h.caseMarkFixed(w, r, id)
+		return
+	case path == "/resources" && method == http.MethodGet:
+		h.resources(w, r)
+		return
+	case strings.HasPrefix(path, "/resources/server/") && method == http.MethodGet:
+		h.resourceServer(w, r, strings.TrimPrefix(path, "/resources/server/"))
+		return
+	case strings.HasPrefix(path, "/resources/container/") && method == http.MethodGet:
+		h.resourceContainer(w, r, strings.TrimPrefix(path, "/resources/container/"))
+		return
+	case path == "/scans" && method == http.MethodGet:
+		h.scansPage(w, r)
+		return
+	case path == "/scans" && method == http.MethodPost:
+		h.scanSubmit(w, r)
+		return
+	case strings.HasPrefix(path, "/scans/jobs/") && method == http.MethodGet:
+		h.scanJobFragment(w, r, strings.TrimPrefix(path, "/scans/jobs/"))
+		return
+	case path == "/reports" && method == http.MethodPost:
+		h.reportUpload(w, r)
+		return
+	case path == "/scans/schedules" && method == http.MethodPost:
+		h.scheduleSubmit(w, r)
+		return
+	case strings.HasPrefix(path, "/scans/schedules/") && strings.HasSuffix(path, "/delete") && method == http.MethodPost:
+		idStr := strings.TrimSuffix(strings.TrimPrefix(path, "/scans/schedules/"), "/delete")
+		h.scheduleDelete(w, r, idStr)
+		return
+	case path == "/triage" && method == http.MethodGet:
+		h.triagePage(w, r)
+		return
+	case path == "/triage/run" && method == http.MethodPost:
+		h.triageRun(w, r)
+		return
+	case strings.HasPrefix(path, "/events/") && method == http.MethodGet:
+		h.events(w, r, strings.TrimPrefix(path, "/events/"))
+		return
+	case path == "/teams" && method == http.MethodGet:
+		h.teamsPage(w, r)
+		return
+	case path == "/settings" && method == http.MethodGet:
+		h.settingsPage(w, r)
+		return
+	case path == "/settings/scout" && method == http.MethodPost:
+		h.settingsScout(w, r)
+		return
+	case path == "/settings/schedule" && method == http.MethodPost:
+		h.settingsSchedule(w, r)
+		return
+	case path == "/settings/timezone" && method == http.MethodPost:
+		h.settingsTimezone(w, r)
+		return
 	default:
 		http.NotFound(w, r)
 	}
 }
+
+// ---------- auth pages ----------
 
 type loginData struct {
 	Title        string
@@ -67,17 +371,6 @@ type loginData struct {
 	Password     string
 	DemoPassword string
 	Error        string
-}
-
-func (h *Handler) render(w http.ResponseWriter, status int, page string, data any) {
-	t, ok := h.pages[page]
-	if !ok {
-		http.Error(w, "template not found", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	_ = t.ExecuteTemplate(w, page, data)
 }
 
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
@@ -142,29 +435,833 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-type homeData struct {
-	Title     string
-	User      core.User
-	CSRFToken string
-	LocalTime string
-	Timezone  string
+// ---------- overview ----------
+
+type teamCount struct {
+	Team  string
+	Count int
 }
 
-func (h *Handler) home(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.auth.SessionFromRequest(r)
-	if err != nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+type overviewData struct {
+	baseData
+	SeverityCounts map[string]int
+	Total          int
+	KEV            int
+	NoOwner        int
+	NeedsReview    int
+	Stats          core.ModelCallStats
+	TeamCounts     []teamCount
+	Images         int
+}
+
+func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
 		return
 	}
-	loc, err := time.LoadLocation(sess.User.Timezone)
-	if err != nil {
-		loc = time.UTC
+	if sess.User.Role != core.RoleSecurity {
+		http.Redirect(w, r, "/my-team", http.StatusSeeOther)
+		return
 	}
-	h.render(w, http.StatusOK, "home.html", homeData{
-		Title:     "Home",
-		User:      sess.User,
-		CSRFToken: sess.CSRFToken,
-		LocalTime: time.Now().In(loc).Format("Mon Jan 2, 2006 15:04 MST"),
-		Timezone:  loc.String(),
+	ctx := r.Context()
+	cases, err := h.svc.ListCases(ctx, core.CaseFilter{Status: "current"})
+	if err != nil {
+		cases = nil
+	}
+	data := overviewData{
+		baseData:       h.base(sess, "Overview", "overview"),
+		SeverityCounts: map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0},
+		Total:          len(cases),
+	}
+	byTeam := map[string]int{}
+	for _, c := range cases {
+		data.SeverityCounts[string(c.Severity)]++
+		if c.KEV {
+			data.KEV++
+		}
+		if c.Team == "" {
+			data.NoOwner++
+		}
+		team := c.Team
+		if team == "" {
+			team = "Unassigned"
+		}
+		byTeam[team]++
+		if detail, err := h.svc.GetCase(ctx, c.ID); err == nil && detail.Verdict.NeedsReview {
+			data.NeedsReview++
+		}
+	}
+	for team, n := range byTeam {
+		data.TeamCounts = append(data.TeamCounts, teamCount{Team: team, Count: n})
+	}
+	sort.Slice(data.TeamCounts, func(i, j int) bool {
+		if data.TeamCounts[i].Count != data.TeamCounts[j].Count {
+			return data.TeamCounts[i].Count > data.TeamCounts[j].Count
+		}
+		return data.TeamCounts[i].Team < data.TeamCounts[j].Team
 	})
+	if stats, err := h.svc.ModelCallStats(ctx); err == nil {
+		data.Stats = stats
+	}
+	if imgs, err := h.svc.ListImages(ctx); err == nil {
+		data.Images = len(imgs)
+	}
+	h.render(w, http.StatusOK, "overview.html", data)
+}
+
+// ---------- my team ----------
+
+type myTeamData struct {
+	baseData
+	Team   string
+	Digest string
+	Cases  []core.Case
+}
+
+func (h *Handler) myTeam(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if sess.User.Role == core.RoleSecurity {
+		http.Redirect(w, r, "/teams", http.StatusSeeOther)
+		return
+	}
+	ctx := r.Context()
+	team := sess.User.Team
+	data := myTeamData{baseData: h.base(sess, "My team", "myteam"), Team: team}
+	if d, err := h.svc.TeamDigest(ctx, team); err == nil {
+		data.Digest = d.Message
+	}
+	if cases, err := h.svc.ListCases(ctx, core.CaseFilter{Status: "current", Team: team}); err == nil {
+		data.Cases = cases
+	}
+	h.render(w, http.StatusOK, "myteam.html", data)
+}
+
+// ---------- vulnerabilities ----------
+
+type vulnData struct {
+	baseData
+	Cases      []core.Case
+	Filter     core.CaseFilter
+	View       string
+	Teams      []string
+	Severities []string
+	Query      string
+}
+
+func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	filter := core.CaseFilter{
+		Status:     q.Get("status"),
+		Severity:   q.Get("severity"),
+		Source:     q.Get("source"),
+		Resource:   q.Get("resource"),
+		Team:       q.Get("team"),
+		Confidence: q.Get("confidence"),
+		Query:      q.Get("q"),
+	}
+	if filter.Status == "" {
+		filter.Status = "current"
+	}
+	if sess.User.Role != core.RoleSecurity {
+		filter.Team = sess.User.Team
+	}
+	view := q.Get("view")
+	if view != "cards" {
+		view = "table"
+	}
+	cases, err := h.svc.ListCases(r.Context(), filter)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	vals := url.Values{}
+	for k, v := range map[string]string{
+		"status": filter.Status, "severity": filter.Severity, "source": filter.Source,
+		"resource": filter.Resource, "team": filter.Team, "confidence": filter.Confidence, "q": filter.Query,
+	} {
+		if v != "" {
+			vals.Set(k, v)
+		}
+	}
+	h.render(w, http.StatusOK, "vulnerabilities.html", vulnData{
+		baseData:   h.base(sess, "Vulnerabilities", "vulnerabilities"),
+		Cases:      cases,
+		Filter:     filter,
+		View:       view,
+		Teams:      h.teams(r.Context(), sess),
+		Severities: []string{"critical", "high", "medium", "low"},
+		Query:      vals.Encode(),
+	})
+}
+
+type caseDrawerData struct {
+	baseData
+	Detail     core.CaseDetail
+	Teams      []string
+	CanAct     bool
+	IsSecurity bool
+}
+
+func (h *Handler) drawerData(ctx context.Context, sess auth.Session, detail core.CaseDetail) caseDrawerData {
+	isSecurity := sess.User.Role == core.RoleSecurity
+	return caseDrawerData{
+		baseData:   h.base(sess, "Case "+detail.ID, ""),
+		Detail:     detail,
+		Teams:      h.teams(ctx, sess),
+		CanAct:     isSecurity || detail.Team == sess.User.Team,
+		IsSecurity: isSecurity,
+	}
+}
+
+func (h *Handler) caseFragment(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	detail, err := h.svc.GetCase(r.Context(), id)
+	if err != nil {
+		h.render(w, http.StatusNotFound, "sse_error", map[string]string{"Message": "Case not found."})
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && detail.Team != sess.User.Team {
+		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "This case belongs to another team."})
+		return
+	}
+	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
+}
+
+func (h *Handler) caseReassign(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	owner := strings.TrimSpace(r.FormValue("owner"))
+	note := strings.TrimSpace(r.FormValue("note"))
+	if owner == "" {
+		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": "Owner is required."})
+		return
+	}
+	detail, err := h.svc.ReassignOwner(r.Context(), id, owner, note)
+	if err != nil {
+		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
+		return
+	}
+	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
+}
+
+func (h *Handler) caseMarkFixed(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	existing, err := h.svc.GetCase(r.Context(), id)
+	if err != nil {
+		h.render(w, http.StatusNotFound, "sse_error", map[string]string{"Message": "Case not found."})
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && existing.Team != sess.User.Team {
+		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "This case belongs to another team."})
+		return
+	}
+	fixed := r.FormValue("fixed") == "true"
+	detail, err := h.svc.MarkFixed(r.Context(), id, fixed)
+	if err != nil {
+		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
+		return
+	}
+	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
+}
+
+// ---------- resources ----------
+
+type resourcesData struct {
+	baseData
+	Tab        string
+	Hosts      []core.HostInfo
+	Images     []core.Image
+	HostCount  int
+	ImageCount int
+}
+
+func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	tab := r.URL.Query().Get("tab")
+	if tab != "containers" {
+		tab = "servers"
+	}
+	hosts, _ := h.svc.ListHosts(r.Context())
+	if sess.User.Role != core.RoleSecurity {
+		var scoped []core.HostInfo
+		for _, host := range hosts {
+			if host.Team == sess.User.Team {
+				scoped = append(scoped, host)
+			}
+		}
+		hosts = scoped
+	}
+	images, _ := h.svc.ListImages(r.Context())
+	h.render(w, http.StatusOK, "resources.html", resourcesData{
+		baseData:   h.base(sess, "Resources", "resources"),
+		Tab:        tab,
+		Hosts:      hosts,
+		Images:     images,
+		HostCount:  len(hosts),
+		ImageCount: len(images),
+	})
+}
+
+type resourceServerData struct {
+	baseData
+	Host  core.HostInfo
+	Cases []core.Case
+}
+
+func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	name, _ := url.PathUnescape(rawName)
+	hosts, _ := h.svc.ListHosts(r.Context())
+	var host *core.HostInfo
+	for i := range hosts {
+		if hosts[i].Hostname == name {
+			host = &hosts[i]
+			break
+		}
+	}
+	if host == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && host.Team != sess.User.Team {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	filter := core.CaseFilter{Status: "current", Resource: host.Hostname}
+	if sess.User.Role != core.RoleSecurity {
+		filter.Team = sess.User.Team
+	}
+	cases, _ := h.svc.ListCases(r.Context(), filter)
+	h.render(w, http.StatusOK, "resource_server.html", resourceServerData{
+		baseData: h.base(sess, host.Hostname, "resources"),
+		Host:     *host,
+		Cases:    cases,
+	})
+}
+
+type resourceContainerData struct {
+	baseData
+	Image     core.Image
+	Reports   core.ImageReports
+	Cases     []core.Case
+	Schedules []core.ScanSchedule
+}
+
+func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawRef string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	ref, _ := url.PathUnescape(rawRef)
+	reports, err := h.svc.GetImageReports(r.Context(), ref)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	data := resourceContainerData{
+		baseData: h.base(sess, ref, "resources"),
+		Image:    core.Image{Reference: ref},
+		Reports:  reports,
+	}
+	if imgs, err := h.svc.ListImages(r.Context()); err == nil {
+		for _, img := range imgs {
+			if img.Reference == ref || img.Reference == reports.Image {
+				data.Image = img
+				break
+			}
+		}
+	}
+	filter := core.CaseFilter{Status: "current", Resource: data.Image.Reference}
+	if sess.User.Role != core.RoleSecurity {
+		filter.Team = sess.User.Team
+	}
+	if cases, err := h.svc.ListCases(r.Context(), filter); err == nil {
+		data.Cases = cases
+	}
+	if schedules, err := h.svc.ListSchedules(r.Context()); err == nil {
+		for _, sc := range schedules {
+			if sc.Image == data.Image.Reference || (data.Image.ID != 0 && sc.ImageID == data.Image.ID) {
+				data.Schedules = append(data.Schedules, sc)
+			}
+		}
+	}
+	h.render(w, http.StatusOK, "resource_container.html", data)
+}
+
+// ---------- scans & reports ----------
+
+type scanJobData struct {
+	Job  core.ScanJob
+	Done bool
+}
+
+type scansData struct {
+	baseData
+	Job       *scanJobData
+	Schedules []core.ScanSchedule
+	Images    []core.Image
+	Message   string
+	Error     string
+}
+
+func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID string) scansData {
+	data := scansData{baseData: h.base(sess, "Scans & reports", "scans")}
+	if jobID != "" {
+		if job, err := h.svc.GetScan(ctx, jobID); err == nil {
+			done := job.Status == "done" || job.Status == "failed" || job.Status == "unchanged"
+			data.Job = &scanJobData{Job: job, Done: done}
+		}
+	}
+	if schedules, err := h.svc.ListSchedules(ctx); err == nil {
+		data.Schedules = schedules
+	}
+	if images, err := h.svc.ListImages(ctx); err == nil {
+		data.Images = images
+	}
+	return data
+}
+
+func (h *Handler) scansPage(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	data := h.scansDataFor(r.Context(), sess, q.Get("job"))
+	data.Message = q.Get("msg")
+	data.Error = q.Get("error")
+	h.render(w, http.StatusOK, "scans.html", data)
+}
+
+func (h *Handler) scanSubmit(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	image := strings.TrimSpace(r.FormValue("image"))
+	digest := strings.TrimSpace(r.FormValue("digest"))
+	var scanners []string
+	for _, sc := range strings.Split(r.FormValue("scanners"), ",") {
+		if sc = strings.TrimSpace(sc); sc != "" {
+			scanners = append(scanners, sc)
+		}
+	}
+	job, err := h.svc.StartScan(r.Context(), core.ScanRequest{Image: image, Digest: digest, Scanners: scanners})
+	if err != nil {
+		data := h.scansDataFor(r.Context(), sess, "")
+		data.Error = err.Error()
+		h.render(w, http.StatusBadRequest, "scans.html", data)
+		return
+	}
+	http.Redirect(w, r, "/scans?job="+url.QueryEscape(job.ID), http.StatusSeeOther)
+}
+
+func (h *Handler) scanJobFragment(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	job, err := h.svc.GetScan(r.Context(), id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	done := job.Status == "done" || job.Status == "failed" || job.Status == "unchanged"
+	_ = sess
+	h.render(w, http.StatusOK, "scan_job", scanJobData{Job: job, Done: done})
+}
+
+func (h *Handler) reportUpload(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		data := h.scansDataFor(r.Context(), sess, "")
+		data.Error = "could not read upload: " + err.Error()
+		h.render(w, http.StatusBadRequest, "scans.html", data)
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		data := h.scansDataFor(r.Context(), sess, "")
+		data.Error = "file field is required"
+		h.render(w, http.StatusBadRequest, "scans.html", data)
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 33<<20))
+	if err != nil {
+		data := h.scansDataFor(r.Context(), sess, "")
+		data.Error = "could not read file: " + err.Error()
+		h.render(w, http.StatusBadRequest, "scans.html", data)
+		return
+	}
+	if _, err := h.svc.UploadReport(r.Context(), core.ReportUpload{Filename: header.Filename, Data: data}); err != nil {
+		page := h.scansDataFor(r.Context(), sess, "")
+		page.Error = err.Error()
+		h.render(w, http.StatusBadRequest, "scans.html", page)
+		return
+	}
+	http.Redirect(w, r, "/scans?msg="+url.QueryEscape("Report uploaded: "+header.Filename), http.StatusSeeOther)
+}
+
+func (h *Handler) scheduleSubmit(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	days, err := parseDays(r.FormValue("days"))
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	sched := core.ScanSchedule{
+		Image:     strings.TrimSpace(r.FormValue("image")),
+		Cadence:   strings.TrimSpace(r.FormValue("cadence")),
+		Days:      days,
+		TimeOfDay: strings.TrimSpace(r.FormValue("time_of_day")),
+		Enabled:   true,
+	}
+	if _, err := h.svc.SaveSchedule(r.Context(), sched); err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/scans?msg="+url.QueryEscape("Schedule saved for "+sched.Image), http.StatusSeeOther)
+}
+
+func (h *Handler) scheduleDelete(w http.ResponseWriter, r *http.Request, idStr string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape("bad schedule id"), http.StatusSeeOther)
+		return
+	}
+	if err := h.svc.DeleteSchedule(r.Context(), id); err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/scans?msg=Schedule+deleted", http.StatusSeeOther)
+}
+
+func parseDays(s string) ([]int, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, nil
+	}
+	var out []int
+	for _, part := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			return nil, fmt.Errorf("invalid day %q", part)
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// ---------- triage runs & SSE ----------
+
+type triageData struct {
+	baseData
+	RunID string
+	Runs  []core.RunSummary
+	Stats core.ModelCallStats
+	Error string
+}
+
+func (h *Handler) triagePage(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	data := triageData{
+		baseData: h.base(sess, "Triage runs", "triage"),
+		RunID:    r.URL.Query().Get("run"),
+		Error:    r.URL.Query().Get("error"),
+	}
+	if runs, err := h.svc.ListRuns(r.Context()); err == nil {
+		data.Runs = runs
+	}
+	if stats, err := h.svc.ModelCallStats(r.Context()); err == nil {
+		data.Stats = stats
+	}
+	h.render(w, http.StatusOK, "triage.html", data)
+}
+
+func (h *Handler) triageRun(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	run, err := h.svc.StartRun(r.Context(), core.RunRequest{Full: r.FormValue("full") == "true"})
+	if err != nil {
+		http.Redirect(w, r, "/triage?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/triage?run="+url.QueryEscape(run.ID), http.StatusSeeOther)
+}
+
+func (h *Handler) events(w http.ResponseWriter, r *http.Request, runID string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if sess.User.Role != core.RoleSecurity {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	ch, err := h.svc.Subscribe(r.Context(), runID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	for {
+		select {
+		case ev, ok := <-ch:
+			if !ok {
+				return
+			}
+			fragment := h.sseFragment(ev)
+			writeSSE(w, fragment)
+			flusher.Flush()
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+func (h *Handler) sseFragment(ev core.Event) string {
+	switch ev.Kind {
+	case "case-created", "case-updated":
+		if ev.Case != nil {
+			return h.renderString("sse_case", ev.Case)
+		}
+	case "run-started":
+		return h.renderString("sse_status", map[string]string{"Message": "Triage run started…"})
+	case "run-done":
+		return h.renderString("sse_status", map[string]string{"Message": "Triage run complete."})
+	case "error":
+		return h.renderString("sse_error", map[string]string{"Message": ev.Error})
+	}
+	return h.renderString("sse_status", map[string]string{"Message": ev.Kind})
+}
+
+func writeSSE(w io.Writer, data string) {
+	for _, line := range strings.Split(data, "\n") {
+		_, _ = io.WriteString(w, "data: "+line+"\n")
+	}
+	_, _ = io.WriteString(w, "\n")
+}
+
+// ---------- teams ----------
+
+type teamDigestView struct {
+	Team    string
+	Slug    string
+	Message string
+	Cases   []core.Case
+}
+
+type teamsData struct {
+	baseData
+	Teams []teamDigestView
+}
+
+func (h *Handler) teamsPage(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	data := teamsData{baseData: h.base(sess, "Teams", "teams")}
+	for _, team := range h.teams(r.Context(), sess) {
+		v := teamDigestView{Team: team, Slug: slugify(team)}
+		if d, err := h.svc.TeamDigest(r.Context(), team); err == nil {
+			v.Message = d.Message
+		}
+		if cases, err := h.svc.ListCases(r.Context(), core.CaseFilter{Status: "current", Team: team}); err == nil {
+			v.Cases = cases
+		}
+		data.Teams = append(data.Teams, v)
+	}
+	h.render(w, http.StatusOK, "teams.html", data)
+}
+
+func slugify(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+// ---------- settings ----------
+
+var commonTimezones = []string{
+	"UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+	"Europe/London", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney",
+}
+
+type settingsData struct {
+	baseData
+	Settings  core.Settings
+	Routing   map[string]string
+	Timezones []string
+	Message   string
+	Error     string
+}
+
+func (h *Handler) settingsPage(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	settings, err := h.svc.GetSettings(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	routing, _ := h.svc.ModelRouting(r.Context())
+	tzs := append([]string{}, commonTimezones...)
+	found := false
+	for _, tz := range tzs {
+		if tz == sess.User.Timezone {
+			found = true
+		}
+	}
+	if !found && sess.User.Timezone != "" {
+		tzs = append(tzs, sess.User.Timezone)
+	}
+	q := r.URL.Query()
+	h.render(w, http.StatusOK, "settings.html", settingsData{
+		baseData:  h.base(sess, "Settings", "settings"),
+		Settings:  settings,
+		Routing:   routing,
+		Timezones: tzs,
+		Message:   q.Get("msg"),
+		Error:     q.Get("error"),
+	})
+}
+
+func (h *Handler) settingsScout(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	err := h.svc.SaveSettings(r.Context(), core.Settings{
+		ScoutUsername: strings.TrimSpace(r.FormValue("scout_username")),
+		ScoutPassword: r.FormValue("scout_password"),
+	})
+	if err != nil {
+		http.Redirect(w, r, "/settings?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Scout credentials saved"), http.StatusSeeOther)
+}
+
+func (h *Handler) settingsSchedule(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	days, err := parseDays(r.FormValue("days"))
+	if err != nil {
+		http.Redirect(w, r, "/settings?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	err = h.svc.SaveSettings(r.Context(), core.Settings{
+		Schedule: core.ScheduleDefaults{
+			Cadence:   strings.TrimSpace(r.FormValue("cadence")),
+			Days:      days,
+			TimeOfDay: strings.TrimSpace(r.FormValue("time_of_day")),
+		},
+	})
+	if err != nil {
+		http.Redirect(w, r, "/settings?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Default schedule saved"), http.StatusSeeOther)
+}
+
+func (h *Handler) settingsTimezone(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	tz := strings.TrimSpace(r.FormValue("timezone"))
+	if err := h.svc.UpdateUserTimezone(r.Context(), sess.User.ID, tz); err != nil {
+		http.Redirect(w, r, "/settings?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Timezone saved"), http.StatusSeeOther)
 }

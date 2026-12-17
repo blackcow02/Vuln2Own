@@ -1,0 +1,62 @@
+{{define "triage.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Triage runs</h1>
+          <p class="muted">Judge cases in parallel through Nexus Auto and fill the wall.</p>
+        </div>
+        <form method="post" action="/triage/run">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="primary">{{icon "play"}} Start triage run</button>
+        </form>
+      </div>
+
+      <div class="tiles">
+        <div class="tile"><div class="label">{{icon "activity"}} Model calls</div><div class="value">{{.Stats.Total}}</div><div class="sub">{{if .Stats.Total}}{{pct .Stats.NexusAuto .Stats.Total}}% routed by Nexus Auto{{else}}no calls yet{{end}}</div></div>
+        <div class="tile"><div class="label">Nexus Auto</div><div class="value">{{.Stats.NexusAuto}}</div><div class="sub">routed by Nexus</div></div>
+        <div class="tile"><div class="label">Pinned</div><div class="value">{{.Stats.Pinned}}</div><div class="sub">explicit model pins</div></div>
+        <div class="tile"><div class="label">Tokens</div><div class="value">{{.Stats.PromptTokens}}</div><div class="sub">prompt · {{.Stats.CompletionTokens}} completion</div></div>
+      </div>
+
+      {{if .RunID}}
+      <div class="panel">
+        <h2>Live wall · run <span class="mono">{{.RunID}}</span></h2>
+        <div class="wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" hx-swap="beforeend"></div>
+      </div>
+      {{end}}
+
+      <div class="panel">
+        <h2>Past runs</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Run</th><th>Status</th><th>Mode</th><th>Started</th><th>Cases</th><th>Calls</th><th>Duration</th><th></th></tr></thead>
+            <tbody>
+            {{range .Runs}}
+              <tr>
+                <td class="mono">{{.ID}}</td>
+                <td><span class="badge {{if eq .Status "done"}}resolved{{else if eq .Status "failed"}}critical{{else}}awaiting{{end}}">{{.Status}}</span>{{if .Error}}<div class="error">{{.Error}}</div>{{end}}</td>
+                <td>{{if .Full}}full{{else}}incremental{{end}}</td>
+                <td>{{fmtTime .StartedAt $.Timezone}}</td>
+                <td>{{.CasesCount}}</td>
+                <td>{{.CallsCount}}</td>
+                <td>{{.DurationMs}} ms</td>
+                <td><a href="/triage?run={{.ID}}">Watch wall</a></td>
+              </tr>
+            {{else}}
+              <tr><td colspan="8" class="empty">No triage runs yet.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+{{end}}

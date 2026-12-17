@@ -1,0 +1,53 @@
+{{define "overview.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p class="muted">Current issues across servers and container images, merged and routed.</p>
+        </div>
+        <a class="btn primary" href="/triage">{{icon "play"}} Triage runs</a>
+      </div>
+
+      <div class="tiles">
+        <div class="tile"><div class="label">{{icon "shield-alert"}} Critical</div><div class="value">{{index .SeverityCounts "critical"}}</div><div class="sub">current cases</div></div>
+        <div class="tile"><div class="label">High</div><div class="value">{{index .SeverityCounts "high"}}</div><div class="sub">current cases</div></div>
+        <div class="tile"><div class="label">Medium</div><div class="value">{{index .SeverityCounts "medium"}}</div><div class="sub">current cases</div></div>
+        <div class="tile"><div class="label">Low</div><div class="value">{{index .SeverityCounts "low"}}</div><div class="sub">current cases</div></div>
+        <div class="tile"><div class="label">{{icon "shield-alert"}} KEV</div><div class="value">{{.KEV}}</div><div class="sub">actively exploited</div></div>
+        <div class="tile"><div class="label">{{icon "users"}} No owner found</div><div class="value">{{.NoOwner}}</div><div class="sub">needs triage or reassign</div></div>
+        <div class="tile"><div class="label">{{icon "activity"}} Nexus routing</div><div class="value">{{.Stats.Total}}</div><div class="sub">{{if .Stats.Total}}{{pct .Stats.NexusAuto .Stats.Total}}% routed by Nexus Auto{{else}}no model calls yet{{end}}</div></div>
+        <div class="tile"><div class="label">{{icon "alert-triangle"}} Needs review</div><div class="value">{{.NeedsReview}}</div><div class="sub">cases with a failed judgment</div></div>
+      </div>
+
+      <div class="panel">
+        <h2>Open items by team</h2>
+        {{if .TeamCounts}}
+        <table>
+          <thead><tr><th>Team</th><th>Open cases</th></tr></thead>
+          <tbody>
+          {{range .TeamCounts}}
+            <tr><td>{{.Team}}</td><td>{{.Count}}</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+        {{else}}
+        <p class="muted">No cases yet. Upload a report or run a scan, then start a triage run.</p>
+        {{end}}
+      </div>
+
+      <div class="panel">
+        <h2>Sources and last scans</h2>
+        <p class="secondary">{{.Images}} tracked image(s) · {{.Total}} current case(s) · {{.Stats.Total}} model call(s) ({{.Stats.PromptTokens}} prompt / {{.Stats.CompletionTokens}} completion tokens)</p>
+        <a class="btn" href="/scans">{{icon "scan-line"}} Scans &amp; reports</a>
+        <a class="btn" href="/vulnerabilities">{{icon "bug"}} Vulnerabilities</a>
+      </div>
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}

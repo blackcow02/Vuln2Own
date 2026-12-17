@@ -191,9 +191,12 @@ func (a *Authenticator) ClearCookie(w http.ResponseWriter) {
 func ValidCSRF(r *http.Request, sess Session) bool {
 	got := r.Header.Get(CSRFHeader)
 	if got == "" {
-		if err := r.ParseForm(); err == nil {
-			got = r.PostFormValue(CSRFFormField)
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+			_ = r.ParseMultipartForm(32 << 20)
+		} else {
+			_ = r.ParseForm()
 		}
+		got = r.PostFormValue(CSRFFormField)
 	}
 	if got == "" {
 		return false

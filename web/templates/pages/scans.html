@@ -1,0 +1,125 @@
+{{define "scans.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Scans &amp; reports</h1>
+          <p class="muted">Scan container images with Trivy and Docker Scout, or upload reports.</p>
+        </div>
+      </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
+
+      <div class="panel">
+        <h2>Scan an image</h2>
+        <form class="form-grid" method="post" action="/scans">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label class="grow">Image reference
+            <input type="text" name="image" placeholder="node:14 or node:14@sha256:…" required style="width:100%">
+          </label>
+          <label>Digest (optional)
+            <input type="text" name="digest" placeholder="sha256:…">
+          </label>
+          <label>Scanners
+            <select name="scanners">
+              <option value="trivy">Trivy</option>
+              <option value="scout">Docker Scout</option>
+              <option value="trivy,scout">Both</option>
+            </select>
+          </label>
+          <button type="submit" class="primary">{{icon "scan-line"}} Start scan</button>
+        </form>
+        {{if .Job}}
+        <div class="section">
+          {{template "scan_job" .Job}}
+        </div>
+        {{end}}
+      </div>
+
+      <div class="panel">
+        <h2>Upload a report</h2>
+        <form class="form-grid" method="post" action="/reports" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label class="grow">Trivy JSON or Docker Scout SARIF
+            <input type="file" name="file" accept=".json,.sarif" required>
+          </label>
+          <button type="submit">{{icon "upload"}} Upload report</button>
+        </form>
+        <p class="muted" style="margin-top:8px">CrowdStrike CSV imports are deferred until a redacted sample is available.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Scan schedules</h2>
+        <form class="form-grid" method="post" action="/scans/schedules">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label class="grow">Image
+            <input type="text" name="image" placeholder="node:14" required style="width:100%">
+          </label>
+          <label>Cadence
+            <select name="cadence">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </label>
+          <label>Days (weekly 0=Sun..6=Sat; monthly 1-31 or -1 last)
+            <input type="text" name="days" placeholder="e.g. 1,4 or 1,15,-1" style="width:190px">
+          </label>
+          <label>Time (UTC)
+            <input type="text" name="time_of_day" value="02:00" placeholder="HH:MM" style="width:90px">
+          </label>
+          <button type="submit">{{icon "calendar"}} Add schedule</button>
+        </form>
+        <div class="table-wrap" style="margin-top:12px">
+          <table>
+            <thead><tr><th>Image</th><th>Cadence</th><th>Days</th><th>Time UTC</th><th>Enabled</th><th>Last run</th><th>Next run</th><th>Error</th><th></th></tr></thead>
+            <tbody>
+            {{range .Schedules}}
+              <tr>
+                <td><strong>{{.Image}}</strong></td>
+                <td>{{.Cadence}}</td>
+                <td>{{daysLabel .Cadence .Days}}</td>
+                <td>{{.TimeOfDay}}</td>
+                <td>{{if .Enabled}}yes{{else}}no{{end}}</td>
+                <td>{{fmtTimePtr .LastRunAt $.Timezone}}</td>
+                <td>{{fmtTimePtr .NextRunAt $.Timezone}}</td>
+                <td>{{if .LastError}}<span class="error">{{.LastError}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+                <td>
+                  <form class="inline" method="post" action="/scans/schedules/{{.ID}}/delete">
+                    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                    <button type="submit" class="danger" style="height:28px">{{icon "trash-2"}} Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {{else}}
+              <tr><td colspan="9" class="empty">No schedules yet.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Tracked images</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Image</th><th>Tag</th><th>Last scanned digest</th><th>Service</th></tr></thead>
+            <tbody>
+            {{range .Images}}
+              <tr><td><a href="/resources/container/{{.Reference}}">{{.Reference}}</a></td><td>{{.Tag}}</td><td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td><td>{{.Service}}</td></tr>
+            {{else}}
+              <tr><td colspan="4" class="empty">No tracked images yet.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}
