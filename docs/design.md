@@ -104,3 +104,63 @@ reference validation and argument-list-only scanner exec; upload caps.
 - Fly.io machine size and free-plan terms.
 - Future work: report-back loop, Zoom bot, MCP server, private registries,
   live connectors, SSO, GitHub App / CI upload tokens.
+
+## 13. Hackathon submission (Fireworks Ultra-fast Buildathon)
+
+### What to submit
+
+A new project and a video that shows it working, submitted from the dashboard
+by **Sunday, December 20 at 8:59 PM PST** (Monday, December 21 at 04:59 UTC).
+
+- One project description of up to **180 characters**: intended user, problem
+  and approach.
+- A **public GitHub repository**.
+- A **demo video narrated by a human speaker** (native language allowed;
+  AI-generated voiceovers are prohibited and make the entry ineligible),
+  covering four segments:
+  1. **The problem** — who you're building for and the task they struggle
+     with today.
+  2. **Your walkthrough** — what you built, how you designed it, and how you
+     used Fireworks Nexus with your coding agent and model option.
+  3. **A working demo** — run the project on screen with a real input and
+     show what it does and the result.
+  4. **Your favorite Nexus feature** — say "My favorite feature about
+     Fireworks Nexus is…" and finish with an example from the build.
+- **Two redacted Nexus screenshots** uploaded per builder from their own
+  registered account: first **Analytics → Usage**, then **Savings**. Explain
+  how you used Nexus and select "I'm ready to submit". Once everyone confirms,
+  one builder submits the project.
+- Track and model come from registration. Our model category is
+  **open-weight only** (`nexus auto --providers fireworks`), so list that
+  option on the entry.
+
+### Eligibility gate and judging
+
+Prize eligibility depends on **verified Nexus use**; token count, spend and
+estimated savings score nothing. Signing up or activating a subscription does
+not count by itself — include a short note on how Nexus activity contributed.
+
+Published criteria so far (official weights are still pending; the kickoff
+slides are described as showing how judges score, but their contents have not
+been verified — a participant's notes citing them give the Indie weights
+below):
+
+| Track | Criteria |
+| --- | --- |
+| Indie | How well the project uses Nexus (required); originality; ambition; whether the build works end to end. Unconfirmed slide weights: user value 40%, technical execution 30%, originality/ambition 30%. |
+| Startup | How well the project uses Nexus (required); technical execution; whether customers could use it tomorrow. |
+
+### Prizes
+
+Awarded separately for the open-weight-only and open + closed categories:
+Startup $16,000 / $7,000 / $4,000 for first to third; Indie $11,000 / $4,000 /
+$3,000.
+
+### What this means for the project
+
+- **Open-weight only:** every runtime call stays on `auto` (Nexus Auto) with
+  no closed-provider keys, matching ADR 0006.
+- **Screenshots:** capture the Analytics → Usage and Savings views now and
+  throughout build week; they go in `docs/demo/screenshots/`.
+- **Public repo:** keep the Zscaler certificates and any `.env` out of the
+  repository before publishing.
