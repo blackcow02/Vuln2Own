@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slice 1 (Foundation) built (2026-12-17).** This
+> **Status: in progress — Slice 1 (Foundation) and Slice 2 (synthetic world, feeds, image parsers) built (2026-12-17).** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in
@@ -58,8 +58,16 @@ loaded at startup. **Decisions:**
 `findings`, `cases`, `evidence`, `verdicts`, `digests`, `imports`,
 `import_rows`, `merge_decisions`, `finding_events`, `model_calls` and
 `scan_schedules`. Queries exist for users, sessions and settings; the other
-tables are filled in by later slices. Synthetic-world loading is not built
-yet.
+tables are filled in by later slices.
+
+**As built (Slice 2):** `data/synthetic/master.yaml` is the single source for
+the synthetic world (teams, directory, CMDB hosts, images with labels, deploy
+log, tickets; traps: departed CMDB owner on `hr-app-02`, no owner on
+`db-stg-01`). `cmd/gensynth` validates it and writes `cmdb.csv`,
+`directory.csv`, `deploys.csv`, `tickets.csv` and `image-labels.json` into
+`data/synthetic/`. Loading this world into SQLite is not built yet. Bundled
+feeds live in `data/feeds/` (`kev.json`, `epss.csv.gz`) and are refreshed with
+`scripts/fetch-feeds.sh`.
 
 ## 5. Inputs and parsing
 
@@ -68,7 +76,14 @@ finding shape. Resources in scope are servers and container images; repo
 scanning and CODEOWNERS/grep evidence are tabled. **Decisions:**
 [ADR 0004](adr/0004-inputs-crowdstrike-csv-trivy-json-docker-scout-sarif.md).
 
-_Not built yet._
+**As built (Slice 2):** `internal/app/ingest` has `ParseTrivy` (Trivy JSON:
+artifact, digest from repo digests, per-vulnerability findings) and
+`ParseSARIF` (Docker Scout SARIF: rule id, properties for package/versions/
+severity, level fallback), both producing stable finding ids and the common
+finding shape, plus `Detect` to tell the formats apart. `internal/app/enrich`
+loads `kev.json` and `epss.csv.gz` and exposes `Lookup(cve) → (kev, epss)`.
+The CrowdStrike CSV parser is deferred until a redacted sample lands (see
+§12).
 
 ## 6. Processing pipeline
 

@@ -1,0 +1,14 @@
+name,email,team,title,status
+M. Chen,mchen@demo.com,HR Systems,Senior Engineer,active
+D. Novak,dnovak@demo.com,HR Systems,Platform Engineer,departed
+P. Shah,pshah@demo.com,HR Systems,Engineer,active
+R. Iyer,riyer@demo.com,Data,Staff Engineer,active
+L. Ortiz,lortiz@demo.com,Data,Engineer,active
+J. Lin,jlin@demo.com,Payments,Senior Engineer,active
+K. Adeyemi,kadeyemi@demo.com,Payments,Engineer,active
+S. Okafor,sokafor@demo.com,Platform,Platform Lead,active
+B. Fischer,bfischer@demo.com,Platform,SRE,active
+A. Vargas,avargas@demo.com,Customer Portal,Senior Engineer,active
+N. Haddad,nhaddad@demo.com,Customer Portal,Engineer,active
+T. Nguyen,tnguyen@demo.com,Finance Ops,Engineer,active
+E. Brooks,ebrooks@demo.com,Finance Ops,Analyst,disabled

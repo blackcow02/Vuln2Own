@@ -1,0 +1,74 @@
+[
+  {
+    "ref": "node:14",
+    "service": "hr-portal",
+    "team": "HR Systems",
+    "labels": {
+      "environment": "prod",
+      "exposure": "public",
+      "service": "hr-portal",
+      "team": "HR Systems",
+      "tier": "web"
+    }
+  },
+  {
+    "ref": "python:3.9-slim",
+    "service": "data-etl",
+    "team": "Data",
+    "labels": {
+      "environment": "prod",
+      "exposure": "internal",
+      "service": "data-etl",
+      "team": "Data",
+      "tier": "batch"
+    }
+  },
+  {
+    "ref": "nginx:1.18",
+    "service": "portal-web",
+    "team": "Customer Portal",
+    "labels": {
+      "environment": "prod",
+      "exposure": "public",
+      "service": "portal-web",
+      "team": "Customer Portal",
+      "tier": "web"
+    }
+  },
+  {
+    "ref": "alpine:3.9",
+    "service": "ci-runners",
+    "team": "Platform",
+    "labels": {
+      "environment": "prod",
+      "exposure": "internal",
+      "service": "ci-runners",
+      "team": "Platform",
+      "tier": "tooling"
+    }
+  },
+  {
+    "ref": "redis:6.0",
+    "service": "cache",
+    "team": "Platform",
+    "labels": {
+      "environment": "prod",
+      "exposure": "internal",
+      "service": "cache",
+      "team": "Platform",
+      "tier": "cache"
+    }
+  },
+  {
+    "ref": "postgres:12",
+    "service": "pay-db",
+    "team": "Payments",
+    "labels": {
+      "environment": "prod",
+      "exposure": "internal",
+      "service": "pay-db",
+      "team": "Payments",
+      "tier": "db"
+    }
+  }
+]

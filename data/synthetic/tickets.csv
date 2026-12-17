@@ -1,0 +1,6 @@
+id,opened_at,team,target,summary,status
+HR-1042,2026-11-20,HR Systems,hr-app-02,upgrade node base image,open
+DATA-311,2026-11-25,Data,data-etl-03,python base image CVE review,open
+PAY-208,2026-12-01,Payments,pay-db-02,postgres minor upgrade,in_progress
+PORTAL-88,2026-12-03,Customer Portal,portal-web-01,nginx security patch,open
+PLAT-512,2026-12-05,Platform,plat-cache-02,redis upgrade plan,open

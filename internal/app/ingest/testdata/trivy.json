@@ -1,0 +1,37 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "node:14",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": { "Family": "debian", "Name": "10.13" },
+    "ImageID": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "RepoTags": ["node:14"],
+    "RepoDigests": ["node@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+  },
+  "Results": [
+    {
+      "Target": "node:14 (debian 10.13)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2021-44228",
+          "PkgID": "libssl1@1.1.1d-10",
+          "PkgName": "libssl1.1",
+          "InstalledVersion": "1.1.1d-10",
+          "FixedVersion": "1.1.1d-11",
+          "Severity": "CRITICAL",
+          "Title": "log4j"
+        },
+        {
+          "VulnerabilityID": "CVE-2020-1234",
+          "PkgID": "curl@7.64.0-4",
+          "PkgName": "curl",
+          "InstalledVersion": "7.64.0-4",
+          "Severity": "HIGH",
+          "Title": "curl issue"
+        }
+      ]
+    }
+  ]
+}

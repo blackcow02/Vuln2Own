@@ -1,0 +1,14 @@
+hostname,ip,team,service,environment,owner_name,owner_email
+hr-app-02,10.20.4.12,HR Systems,hr-portal,prod,D. Novak,dnovak@demo.com
+hr-app-03,10.20.4.13,HR Systems,hr-portal,prod,M. Chen,mchen@demo.com
+hr-db-01,10.20.4.21,HR Systems,hr-db,prod,P. Shah,pshah@demo.com
+data-etl-03,10.30.1.15,Data,data-etl,prod,R. Iyer,riyer@demo.com
+data-wh-01,10.30.1.20,Data,data-warehouse,prod,L. Ortiz,lortiz@demo.com
+pay-api-01,10.40.2.10,Payments,pay-api,prod,J. Lin,jlin@demo.com
+pay-db-02,10.40.2.20,Payments,pay-db,prod,K. Adeyemi,kadeyemi@demo.com
+plat-ci-01,10.50.0.10,Platform,ci-runners,prod,S. Okafor,sokafor@demo.com
+plat-cache-02,10.50.0.12,Platform,cache,prod,B. Fischer,bfischer@demo.com
+portal-web-01,10.60.3.10,Customer Portal,portal-web,prod,A. Vargas,avargas@demo.com
+portal-stg-01,10.60.3.30,Customer Portal,portal-web,staging,N. Haddad,nhaddad@demo.com
+fin-batch-01,10.70.1.10,Finance Ops,fin-batch,prod,T. Nguyen,tnguyen@demo.com
+db-stg-01,10.20.4.99,,db-staging,staging,,

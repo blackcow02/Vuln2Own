@@ -1,0 +1,41 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": { "name": "docker scout" }
+      },
+      "artifacts": [
+        { "location": { "uri": "node:14" } }
+      ],
+      "results": [
+        {
+          "ruleId": "CVE-2021-44228",
+          "level": "error",
+          "message": { "text": "CVE-2021-44228 in libssl1.1 1.1.1d-10" },
+          "locations": [
+            { "physicalLocation": { "artifactLocation": { "uri": "node:14" } } }
+          ],
+          "properties": {
+            "package_name": "libssl1.1",
+            "package_version": "1.1.1d-10",
+            "fixed_version": "1.1.1d-11",
+            "cvssV3_severity": "CRITICAL"
+          }
+        },
+        {
+          "ruleId": "CVE-2020-9999",
+          "level": "warning",
+          "message": { "text": "CVE-2020-9999 in zlib 1.2.11" },
+          "locations": [
+            { "physicalLocation": { "artifactLocation": { "uri": "node:14" } } }
+          ],
+          "properties": {
+            "package_name": "zlib1g",
+            "package_version": "1.2.11"
+          }
+        }
+      ]
+    }
+  ]
+}
