@@ -33,15 +33,19 @@ _Not built yet._
 ## 4. Storage and data model
 
 SQLite (`modernc.org/sqlite`) with embedded migrations; synthetic world
-loaded at startup. **Decisions:**
-[ADR 0007](adr/0007-sqlite-for-storage.md).
+loaded at startup. Tables include `users` (with `timezone`), `sessions`,
+`settings`, `scan_schedules`, plus the findings/cases/imports/model tables.
+**Decisions:**
+[ADR 0007](adr/0007-sqlite-for-storage.md),
+[ADR 0014](adr/0014-scheduled-image-scans.md).
 
 _Not built yet._ Table list to be finalised with the store package.
 
 ## 5. Inputs and parsing
 
 CrowdStrike CSV, Trivy JSON and Docker Scout SARIF all parse into one common
-finding shape. **Decisions:**
+finding shape. Resources in scope are servers and container images; repo
+scanning and CODEOWNERS/grep evidence are tabled. **Decisions:**
 [ADR 0004](adr/0004-inputs-crowdstrike-csv-trivy-json-docker-scout-sarif.md).
 
 _Not built yet._
@@ -49,8 +53,9 @@ _Not built yet._
 ## 6. Processing pipeline
 
 Facts come from code; the model only judges and drafts. Merge → enrich →
-evidence → parallel judgments → team digests; latest export is current state;
-fuzzy merges are auditable and reversible. **Decisions:**
+evidence → parallel judgments (4 calls per case: owner, priority, reachability,
+fix) → team digests; latest export is current state (absence = resolved, with a
+partial-export guard); fuzzy merges are auditable and reversible. **Decisions:**
 [ADR 0003](adr/0003-facts-from-data-judgment-from-the-model.md),
 [ADR 0006](adr/0006-every-model-call-through-nexus-auto.md),
 [ADR 0009](adr/0009-crowdstrike-imports-with-fuzzy-dedupe-and-reversible-merges.md),
@@ -62,8 +67,12 @@ _Not built yet._
 
 Trivy and Scout are optional runtime capabilities; cache keyed by tag/digest
 + scanner + DB version; Trivy DB warmed into the cache dir, not embedded.
-**Decisions:**
-[ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md).
+Tracked images can be scanned on a flexible schedule (daily, weekly, monthly at
+a time of day, stored UTC, shown in the user's timezone); scheduled scans
+resolve the tag to a digest first and skip pulling when digest and DB version
+are unchanged. **Decisions:**
+[ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md),
+[ADR 0014](adr/0014-scheduled-image-scans.md).
 
 _Not built yet._
 
@@ -79,10 +88,12 @@ _Not built yet._
 
 ## 9. Web UI and auth
 
-htmx + Web Awesome + Lucide, all embedded; seeded demo accounts, sessions,
-CSRF; replay default, live behind sign-in. **Decisions:**
+htmx + Web Awesome + Lucide, all embedded; seeded demo accounts (quick
+sign-in buttons), sessions, CSRF; all views require sign-in; no replay mode.
+Times display in the user's preferred timezone. **Decisions:**
 [ADR 0011](adr/0011-web-awesome-components-and-lucide-icons.md),
-[ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md).
+[ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
+[ADR 0015](adr/0015-no-replay-mode-sign-in-required.md).
 
 _Not built yet._
 
@@ -92,21 +103,25 @@ _Not built yet._ Route table to be added with `internal/api`.
 
 ## 11. Safety and limits
 
-Replay by default; sign-in and rate limits for live runs/scans; strict image
-reference validation and argument-list-only scanner exec; upload caps.
-The Fireworks key lives only in a server environment variable; Docker Scout
-credentials are set in Settings and persisted in SQLite, never returned by the
-API or logged. **Decisions:**
+No replay mode (ADR 0015): every app route requires sign-in, live runs/scans
+are rate limited, strict image reference validation and argument-list-only
+scanner exec apply, and uploads are capped. The Fireworks key lives only in a
+server environment variable; Docker Scout credentials are set in Settings and
+persisted in SQLite, never returned by the API or logged. **Decisions:**
 [ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
+[ADR 0015](adr/0015-no-replay-mode-sign-in-required.md),
 [ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md).
 
 ## 12. Open questions and future work
 
+- **Blocked:** CrowdStrike CSV schema and a redacted sample export are needed
+  before the CrowdStrike parser and synthetic exports can be finalised.
 - Confirm Nexus Auto rate limits allow ~1,000 calls per run.
-- Which public container images to use for real scanner output? (Repo access
-  is tabled for now; focus is container images.)
+- Which public container images to use for real scanner output? (Repos are
+  tabled; focus is container images.)
 - Does the free Docker Hub account allow enough Scout scans?
-- Fly.io machine size and free-plan terms; deploy with Fly-managed TLS.
+- Fly.io machine size and free-plan terms; rate limits and cookie/TLS settings
+  to review for Fly deployment.
 - Future work: report-back loop, Zoom bot, MCP server, private registries,
   live connectors, SSO, GitHub App / CI upload tokens.
 

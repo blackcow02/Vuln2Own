@@ -12,19 +12,29 @@ arbitrary scans. SSO integration would take time away from the core product.
 
 ## Decision
 
-Seed demo accounts: `security@demo.com` (IT Security, sees every team),
-`mchen@demo.com` (HR Systems engineer) and `riyer@demo.com` (Data team
-engineer); engineers see only their own team. Use hashed passwords, an
-httpOnly session cookie, and a CSRF token header that htmx sends on every
-mutating request. No SSO or sign-up this week; SSO goes on the future-work
-list.
+Seed demo accounts: `security@demo.com` (IT Security, sees every team) and
+engineers `mchen@demo.com` (HR Systems), `riyer@demo.com` (Data),
+`jlin@demo.com` (Payments), `sokafor@demo.com` (Platform),
+`avargas@demo.com` (Customer Portal) and `tnguyen@demo.com` (Finance Ops);
+engineers see only their own team. Accounts are seeded in every environment
+(local and Fly) because they are the only sign-in; all use the demo password
+and the login screen offers quick sign-in buttons for them. Each user has a
+preferred timezone (default UTC) for displaying times.
 
-Safety follows from the same auth model: the default public view replays a
-saved run (instant, free, identical every time); live runs and live scans
-require sign-in and are rate limited. Uploads are capped and must parse as
-JSON or SARIF; scans have timeouts and size limits. The Fireworks key lives
-only in a server environment variable; Docker Scout credentials are entered in
-Settings and persisted in SQLite (never returned by the API or logged).
+Use hashed passwords, an httpOnly session cookie, and a CSRF token header that
+htmx sends on every mutating request. No SSO or sign-up this week; SSO goes on
+the future-work list.
+
+Permissions: IT Security sees all teams, uploads reports, starts scans and
+triage runs, reassigns any owner, and edits Settings. Engineers see their own
+team only, can mark cases fixed, and can reassign within their own team.
+
+Safety: there is no replay mode (ADR 0015) — every app route requires sign-in
+and live runs and live scans are rate limited. Uploads are capped and must
+parse as JSON or SARIF; scans have timeouts and size limits. The Fireworks key
+lives only in a server environment variable; Docker Scout credentials are
+entered in Settings and persisted in SQLite (never returned by the API or
+logged).
 
 ## Consequences
 

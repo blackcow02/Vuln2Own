@@ -24,6 +24,9 @@ A pinned digest that no longer matches the tag is still scanned, with a note.
 Scan uses a fresh cached report; Rescan forces a new scan. Concurrent requests
 for the same image wait on the running scan. Trivy's analysis cache and
 Scout's SBOM cache point at a persistent folder so rescans skip most pulling.
+Scheduled rescans first resolve the tag to a digest through the registry and
+skip pulling when the digest and the Trivy DB version are unchanged
+(ADR 0014).
 
 **Scanners are optional runtime capabilities.** The binary never embeds Trivy
 or its database. At startup `internal/app/scan` checks what is present:

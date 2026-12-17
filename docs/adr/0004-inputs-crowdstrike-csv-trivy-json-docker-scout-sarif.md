@@ -17,6 +17,9 @@ Write one parser per format — `internal/app/ingest/crowdstrike.go`,
 source, asset, package, installed version, fixed version, ID, severity. Rows
 that cannot be parsed are kept with a reason, never dropped silently. Reports
 arrive by in-app scan or upload; CrowdStrike CSVs arrive by upload.
+Repository scanning (`trivy fs`) is out of scope for the demo (repos tabled);
+the inputs are server findings (CrowdStrike CSV) and container image findings
+(Trivy JSON, Docker Scout SARIF).
 
 ## Consequences
 

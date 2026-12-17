@@ -18,16 +18,16 @@ current state of every host it covers:
 
 - Present before and now → still open, last seen updated.
 - Not seen before → new.
-- Absent and its host is in the export → resolved, with the resolving import.
-- Absent and its host is missing from the export → stays open, flagged "host
-  missing" for review.
+- Absent from the latest export → resolved, with the resolving import. Absence
+  of the host does not keep a finding open: if the resource no longer appears
+  in the export, the issue is treated as addressed.
 - A resolved finding reported again → reopened, keeping its full history.
 
-Guard against partial exports: if an import is missing more than a set share of
-the hosts in the previous one, it is held for confirmation before anything is
-resolved. A merged case is resolved only when every contributing source's
-latest report no longer contains it. Containers and repos follow the same rule
-per image or repo.
+Guard against partial exports: if an import is missing more than a set share
+(default 20%) of the hosts in the previous one, it is held for confirmation
+before anything is resolved. A merged case is resolved only when every
+contributing source's latest report no longer contains it. Containers follow
+the same rule per image.
 
 **"Mark fixed" waits for the next scan.** Setting a case fixed sets its status
 to "Fixed · awaiting next scan". It does not resolve the case; the next scan or

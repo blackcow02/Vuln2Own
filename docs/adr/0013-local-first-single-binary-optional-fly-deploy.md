@@ -25,12 +25,11 @@ an optional target. Local and deployed differ only by config (env/flags:
 
 **Fly.io shape:** one machine and one Fly volume mounted at `/data`, holding
 SQLite (`/data/vuln2own.db`), scanner caches (`/data/trivy-cache`,
-`/data/scout-cache`), uploads and replay data. One machine because a Fly volume
-attaches to a single machine and SQLite is single-writer; keep
-`min_machines_running = 1` to avoid cold starts on demo day. Secrets are set
-with `fly secrets`; the public URL defaults to replay mode (ADR 0012).
-`/healthz` stays a cheap liveness check and does not fail while the Trivy DB
-warms.
+`/data/scout-cache`) and uploads. One machine because a Fly volume attaches to
+a single machine and SQLite is single-writer; keep `min_machines_running = 1`
+to avoid cold starts on demo day and so scheduled scans (ADR 0014) fire.
+Secrets are set with `fly secrets`; TLS is Fly-managed. `/healthz` stays a
+cheap liveness check and does not fail while the Trivy DB warms.
 
 ## Consequences
 

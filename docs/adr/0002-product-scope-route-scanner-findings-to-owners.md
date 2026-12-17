@@ -22,6 +22,9 @@ one short digest covering only its own servers, containers and code.
 Scope is frozen for the build week. Out of scope: live CrowdStrike, GitHub or
 registry connections; private registries; Kubernetes; SBOM formats; the
 report-back loop; the Zoom bot and MCP wrapper; any real company data.
+Repository scanning is tabled for the demo: the resources in scope are servers
+and container images, and owner evidence comes from CMDB, directory, deploy
+log, tickets, image labels and naming (no CODEOWNERS or grep reachability).
 
 ## Consequences
 
