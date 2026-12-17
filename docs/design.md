@@ -23,7 +23,9 @@ _Not built yet._ Component diagram to be added when the foundation lands.
 ## 3. Runtime and deployment
 
 Local-first single binary; the same artifact runs in a container and on
-Fly.io with one volume at `/data`. **Decisions:**
+Fly.io with one volume at `/data`. TLS on Fly.io is handled by Fly's managed
+certificates (for `*.fly.dev` and custom domains); no Cloudflare proxy in
+front. **Decisions:**
 [ADR 0013](adr/0013-local-first-single-binary-optional-fly-deploy.md).
 
 _Not built yet._
@@ -69,7 +71,8 @@ _Not built yet._
 
 Every runtime call goes to Fireworks with model `auto` (Nexus Auto), open
 weight only, per-task overrides via `MODEL_<TASK>`, logged to `model_calls`.
-**Decisions:**
+Development reuses the existing dev key; the app moves to its own
+`vuln2own-runtime` key before submission. **Decisions:**
 [ADR 0006](adr/0006-every-model-call-through-nexus-auto.md).
 
 _Not built yet._
@@ -91,17 +94,19 @@ _Not built yet._ Route table to be added with `internal/api`.
 
 Replay by default; sign-in and rate limits for live runs/scans; strict image
 reference validation and argument-list-only scanner exec; upload caps.
-**Decisions:**
+The Fireworks key lives only in a server environment variable; Docker Scout
+credentials are set in Settings and persisted in SQLite, never returned by the
+API or logged. **Decisions:**
 [ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
 [ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md).
 
 ## 12. Open questions and future work
 
-- Open-weight category: build tooling or app only? (noted in ADR 0006)
 - Confirm Nexus Auto rate limits allow ~1,000 calls per run.
-- Which public images and repos to use for real scanner output?
+- Which public container images to use for real scanner output? (Repo access
+  is tabled for now; focus is container images.)
 - Does the free Docker Hub account allow enough Scout scans?
-- Fly.io machine size and free-plan terms.
+- Fly.io machine size and free-plan terms; deploy with Fly-managed TLS.
 - Future work: report-back loop, Zoom bot, MCP server, private registries,
   live connectors, SSO, GitHub App / CI upload tokens.
 
@@ -130,9 +135,10 @@ by **Sunday, December 20 at 8:59 PM PST** (Monday, December 21 at 04:59 UTC).
   registered account: first **Analytics → Usage**, then **Savings**. Explain
   how you used Nexus and select "I'm ready to submit". Once everyone confirms,
   one builder submits the project.
-- Track and model come from registration. Our model category is
-  **open-weight only** (`nexus auto --providers fireworks`), so list that
-  option on the entry.
+- Track and model come from registration. Our entry is **Indie — Open Models,
+  No Closed Models** (open-weight only, `nexus auto --providers fireworks`), so
+  list that option on the entry. The public repository will be
+  `github.com/blackcow02/vuln2own` (not created yet).
 
 ### Eligibility gate and judging
 

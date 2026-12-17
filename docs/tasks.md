@@ -18,6 +18,12 @@ Status: Open · In progress · Done · Cut
 - [ ] 6. UI pages — Overview, Vulnerabilities (table/cards, filters, drawer), Resources, Scans & reports, Triage runs, My team/digests, case actions
 - [ ] 7. Ship — Dockerfile + Fly config, README, demo script, Nexus dashboard screenshots
 
+## Deployment
+
+- [ ] Fly.io deploy with TLS (Fly-managed certs; no Cloudflare proxy) — evaluate machine size and free-plan cost first
+- [ ] Create public GitHub repo `github.com/blackcow02/vuln2own` and push
+- [ ] Create `vuln2own-runtime` Fireworks key and switch app from the dev key before submission
+
 ## Cut order (from design summary)
 
 - [ ] Services page

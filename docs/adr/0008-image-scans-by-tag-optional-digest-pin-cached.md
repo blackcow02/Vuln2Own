@@ -27,9 +27,12 @@ Scout's SBOM cache point at a persistent folder so rescans skip most pulling.
 
 **Scanners are optional runtime capabilities.** The binary never embeds Trivy
 or its database. At startup `internal/app/scan` checks what is present:
-`trivy` on PATH (plus a ready DB), `scout` on PATH plus a Docker Hub token.
-Unavailable scanners are disabled in the UI with a reason; uploads always
-work. Local runs use whatever `trivy` is on PATH and its normal cache.
+`trivy` on PATH (plus a ready DB), `scout` on PATH plus Docker Hub
+credentials. Docker Scout credentials are entered in the app's Settings
+section and persisted in SQLite; they are never returned by the API or
+written to logs. Unavailable scanners are disabled in the UI with a reason;
+uploads always work. Local runs use whatever `trivy` is on PATH and its normal
+cache.
 
 **Container/Fly.** The image carries the pinned Trivy binary (copied from the
 official image in the multi-stage build); Scout is optional. The Trivy

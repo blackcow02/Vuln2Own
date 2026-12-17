@@ -13,11 +13,11 @@ built and deployed by one developer in a few days.
 
 Ship one Go binary using `net/http`. It serves htmx pages, HTML fragments and
 the JSON API on separate routes, runs both scanners, and keeps data in SQLite.
-Both `internal/api` and `internal/web` call a `core.Service` interface and
-nothing below it. `main.go` uses the in-process implementation (`app.New`)
-when `API_URL` is empty and the HTTP client (`client.New(API_URL)`) when it is
-set. The web layer holds no state; live updates are plain events rendered as
-card fragments over SSE.
+Templates use `html/template` (no code generation). Both `internal/api` and
+`internal/web` call a `core.Service` interface and nothing below it. `main.go`
+uses the in-process implementation (`app.New`) when `API_URL` is empty and the
+HTTP client (`client.New(API_URL)`) when it is set. The web layer holds no
+state; live updates are plain events rendered as card fragments over SSE.
 
 Rules that keep the split easy: `internal/web` imports only `core` (enforced
 by a test); everything the web does the API can do; API JSON types are

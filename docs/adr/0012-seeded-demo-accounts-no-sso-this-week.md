@@ -22,8 +22,9 @@ list.
 Safety follows from the same auth model: the default public view replays a
 saved run (instant, free, identical every time); live runs and live scans
 require sign-in and are rate limited. Uploads are capped and must parse as
-JSON or SARIF; scans have timeouts and size limits; secrets (Fireworks key,
-Docker Hub token) live only in server environment variables.
+JSON or SARIF; scans have timeouts and size limits. The Fireworks key lives
+only in a server environment variable; Docker Scout credentials are entered in
+Settings and persisted in SQLite (never returned by the API or logged).
 
 ## Consequences
 

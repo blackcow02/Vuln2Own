@@ -14,9 +14,11 @@ change per task without code edits.
 
 Every runtime model call goes to the Fireworks inference API
 (`https://api.fireworks.ai/inference/v1`, OpenAI-compatible) with model ID
-`auto` — Nexus Auto. Open-weight only: no closed-provider keys are stored on
-the Fireworks account or sent as headers. The app uses its own runtime key
-(`vuln2own-runtime`), separate from the build key.
+`auto` — Nexus Auto. Open-weight only (the Indie "Open Models, No Closed
+Models" category): no closed-provider keys are stored on the Fireworks account
+or sent as headers. For development the existing dev key is reused; the app
+gets its own runtime key (`vuln2own-runtime`), separate from the build key,
+before submission.
 
 Each task defaults to `auto` and can be pinned to a specific open model via
 `MODEL_<TASK>` (fuzzy merge, owner, priority, reachability, fix, digest), else
