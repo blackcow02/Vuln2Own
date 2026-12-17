@@ -54,7 +54,15 @@ certificates (for `*.fly.dev` and custom domains); no Cloudflare proxy in
 front. **Decisions:**
 [ADR 0013](adr/0013-local-first-single-binary-optional-fly-deploy.md).
 
-_Not built yet._
+**As built (Slice 7):** multi-stage `Dockerfile` builds the Go binary and
+copies a pinned Trivy binary from `aquasec/trivy:0.77.0`; `data/synthetic` and
+`data/feeds` are copied into `/app/data`; `/data` is a volume for SQLite,
+Trivy cache and uploads; the entrypoint warms the Trivy DB in the background
+on first boot. `fly.toml` sets one machine, one volume, `min_machines_running
+= 1`, `force_https = true` (Fly-managed TLS), and a `/healthz` check.
+`README.md` documents local runs, demo flow, env vars, Nexus usage and Fly
+deploy; `docs/demo/script.md` follows the hackathon video segments. Fly deploy
+itself and the public GitHub repo are still open tasks.
 
 ## 4. Storage and data model
 
