@@ -10,13 +10,13 @@
 
 Vuln2Own turns findings from every security scanner into one list of real
 issues, each routed to the team that owns it. Scope is frozen for the build
-week. **Decisions:** [ADR 0002](adr/0002-product-scope-route-scanner-findings-to-owners.md).
+week. **Decisions:** [ADR 0002](adr/0002-adr-product-scope-route-scanner-findings-to-owners.md).
 
 ## 2. System overview
 
 One Go binary serves htmx pages, HTML fragments and the JSON API; both layers
 call `core.Service` only. **Decisions:**
-[ADR 0005](adr/0005-one-go-binary-with-htmx-behind-core-service.md).
+[ADR 0005](adr/0005-adr-one-go-binary-with-htmx-behind-core-service.md).
 
 **As built (Slice 1):**
 - `cmd/vuln2own` — config from env (`ADDR`, `DB_PATH`, `API_URL`,
@@ -52,7 +52,7 @@ Local-first single binary; the same artifact runs in a container and on
 Fly.io with one volume at `/data`. TLS on Fly.io is handled by Fly's managed
 certificates (for `*.fly.dev` and custom domains); no Cloudflare proxy in
 front. **Decisions:**
-[ADR 0013](adr/0013-local-first-single-binary-optional-fly-deploy.md).
+[ADR 0013](adr/0013-adr-local-first-single-binary-optional-fly-deploy.md).
 
 **As built (Slice 7):** multi-stage `Dockerfile` builds the Go binary and
 copies a pinned Trivy binary from `aquasec/trivy:0.77.0`; `data/synthetic` and
@@ -68,8 +68,8 @@ itself and the public GitHub repo are still open tasks.
 
 SQLite (`modernc.org/sqlite`) with embedded migrations; synthetic world
 loaded at startup. **Decisions:**
-[ADR 0007](adr/0007-sqlite-for-storage.md),
-[ADR 0014](adr/0014-scheduled-image-scans.md).
+[ADR 0007](adr/0007-adr-sqlite-for-storage.md),
+[ADR 0014](adr/0014-adr-scheduled-image-scans.md).
 
 **As built (Slice 1):** migration `0001_init.sql` creates `users` (with
 `timezone`), `sessions`, `settings`, `images`, `reports`, `report_diffs`,
@@ -110,7 +110,7 @@ list/get/due) and finding upsert for re-scans.
 CrowdStrike CSV, Trivy JSON and Docker Scout SARIF all parse into one common
 finding shape. Resources in scope are servers and container images; repo
 scanning and CODEOWNERS/grep evidence are tabled. **Decisions:**
-[ADR 0004](adr/0004-inputs-crowdstrike-csv-trivy-json-docker-scout-sarif.md).
+[ADR 0004](adr/0004-adr-inputs-crowdstrike-csv-trivy-json-docker-scout-sarif.md).
 
 **As built (Slice 2):** `internal/app/ingest` has `ParseTrivy` (Trivy JSON:
 artifact, digest from repo digests, per-vulnerability findings) and
@@ -138,10 +138,10 @@ Facts come from code; the model only judges and drafts. Merge → enrich →
 evidence → parallel judgments (4 calls per case: owner, priority, reachability,
 fix) → team digests; latest export is current state (absence = resolved, with a
 partial-export guard); fuzzy merges are auditable and reversible. **Decisions:**
-[ADR 0003](adr/0003-facts-from-data-judgment-from-the-model.md),
-[ADR 0006](adr/0006-every-model-call-through-nexus-auto.md),
-[ADR 0009](adr/0009-crowdstrike-imports-with-fuzzy-dedupe-and-reversible-merges.md),
-[ADR 0010](adr/0010-latest-crowdstrike-export-is-the-current-state.md).
+[ADR 0003](adr/0003-adr-facts-from-data-judgment-from-the-model.md),
+[ADR 0006](adr/0006-adr-every-model-call-through-nexus-auto.md),
+[ADR 0009](adr/0009-adr-crowdstrike-imports-with-fuzzy-dedupe-and-reversible-merges.md),
+[ADR 0010](adr/0010-adr-latest-crowdstrike-export-is-the-current-state.md).
 
 **As built (Slice 3):**
 - `internal/app/imports` — pure `Reconcile` current-state rule: partial-export
@@ -199,8 +199,8 @@ Tracked images can be scanned on a flexible schedule (daily, weekly, monthly at
 a time of day, stored UTC, shown in the user's timezone); scheduled scans
 resolve the tag to a digest first and skip pulling when digest and DB version
 are unchanged. **Decisions:**
-[ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md),
-[ADR 0014](adr/0014-scheduled-image-scans.md).
+[ADR 0008](adr/0008-adr-image-scans-by-tag-optional-digest-pin-cached.md),
+[ADR 0014](adr/0014-adr-scheduled-image-scans.md).
 
 **As built (Slice 5):**
 - `internal/app/scan/ref.go` — strict `ParseRef` validation (name, tag,
@@ -240,7 +240,7 @@ Every runtime call goes to Fireworks with model `auto` (Nexus Auto), open
 weight only, per-task overrides via `MODEL_<TASK>`, logged to `model_calls`.
 Development reuses the existing dev key; the app moves to its own
 `vuln2own-runtime` key before submission. **Decisions:**
-[ADR 0006](adr/0006-every-model-call-through-nexus-auto.md).
+[ADR 0006](adr/0006-adr-every-model-call-through-nexus-auto.md).
 
 **As built (Slice 3):** `internal/app/infer` reads `FIREWORKS_API_KEY`,
 `FIREWORKS_BASE_URL`, `MAX_CONCURRENCY` (default 32), `MODEL_DEFAULT`,
@@ -267,9 +267,9 @@ submitted configuration — the demo and deployed app stay on Nexus Auto.
 htmx + Web Awesome + Lucide, all embedded; seeded demo accounts (quick
 sign-in buttons), sessions, CSRF; all views require sign-in; no replay mode.
 Times display in the user's preferred timezone. **Decisions:**
-[ADR 0011](adr/0011-web-awesome-components-and-lucide-icons.md),
-[ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
-[ADR 0015](adr/0015-no-replay-mode-sign-in-required.md).
+[ADR 0011](adr/0011-adr-web-awesome-components-and-lucide-icons.md),
+[ADR 0012](adr/0012-adr-seeded-demo-accounts-no-sso-this-week.md),
+[ADR 0015](adr/0015-adr-no-replay-mode-sign-in-required.md).
 
 **As built (Slice 1):** `GET /login` renders a plain dark sign-in page with
 quick sign-in buttons for the seeded accounts; `POST /login` sets an httpOnly
@@ -321,9 +321,9 @@ are rate limited, strict image reference validation and argument-list-only
 scanner exec apply, and uploads are capped. The Fireworks key lives only in a
 server environment variable; Docker Scout credentials are set in Settings and
 persisted in SQLite, never returned by the API or logged. **Decisions:**
-[ADR 0012](adr/0012-seeded-demo-accounts-no-sso-this-week.md),
-[ADR 0015](adr/0015-no-replay-mode-sign-in-required.md),
-[ADR 0008](adr/0008-image-scans-by-tag-optional-digest-pin-cached.md).
+[ADR 0012](adr/0012-adr-seeded-demo-accounts-no-sso-this-week.md),
+[ADR 0015](adr/0015-adr-no-replay-mode-sign-in-required.md),
+[ADR 0008](adr/0008-adr-image-scans-by-tag-optional-digest-pin-cached.md).
 
 **As built (Slice 1):** all routes except `/login` and `/healthz` require a
 valid session; logout requires the session CSRF token; session tokens are
