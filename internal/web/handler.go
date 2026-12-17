@@ -45,6 +45,7 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"pct":         pct,
 		"shortDigest": shortDigest,
 		"truncate":    truncate,
+		"packageOf":   packageOf,
 	}
 	t, err := template.New("root").Funcs(funcs).ParseFS(webassets.Assets,
 		"templates/layout.html",
@@ -168,6 +169,20 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
+}
+
+// packageOf extracts the package name from a case title of the form
+// "<package> on <resource>".
+func packageOf(title, resource string) string {
+	if resource != "" {
+		if pkg, ok := strings.CutSuffix(title, " on "+resource); ok {
+			return pkg
+		}
+	}
+	if pkg, _, ok := strings.Cut(title, " on "); ok {
+		return pkg
+	}
+	return title
 }
 
 // ---------- shared data ----------

@@ -17,7 +17,7 @@
       {{range .Cases}}
         <tr class="clickable" hx-get="/cases/{{.ID}}" hx-target="#drawer" hx-swap="innerHTML">
           <td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td>
-          <td><strong>{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</strong><div class="muted mono">{{.ID}}</div></td>
+          <td><strong>{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</strong><div class="muted">{{packageOf .Title .Resource}}</div><div class="muted mono">{{.ID}}</div></td>
           <td>{{.Resource}}{{if .Service}}<div class="muted">{{.Service}}</div>{{end}}</td>
           <td>{{if .Team}}{{.Team}}{{if .Confidence}} <span class="muted">· {{.Confidence}}</span>{{end}}{{else}}<span class="badge review">no owner found</span>{{end}}</td>
           <td>{{if .Priority}}<span class="badge">{{.Priority}}</span>{{end}}</td>
