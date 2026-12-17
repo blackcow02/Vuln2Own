@@ -10,7 +10,7 @@ Status: Open · In progress · Done · Cut
 
 ## CrowdStrike imports
 
-- [x] KEV CSV parser, synthetic exports (3 dated + partial), import flow with exact/fuzzy merge, current-state rule, guard/confirm, undo, review queue, UI + API
+- [x] KEV CSV parser, synthetic exports (3 dated + partial), import flow with exact/fuzzy merge, current-state rule, guard/confirm, undo, review queue, UI + API (8d8812a)
 
 ## Phase 1 — Implementation
 
