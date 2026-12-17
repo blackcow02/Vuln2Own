@@ -1,6 +1,6 @@
 # Vuln2Own — as-built design
 
-> **Status: in progress — Slices 1–3 built (2026-12-17): foundation, synthetic world/feeds/parsers, and imports rule/merge/infer.** This
+> **Status: in progress — Slices 1–4 built (2026-12-17): foundation, synthetic world/feeds/parsers, imports rule/merge/infer, and the triage pipeline.** This
 > document describes what the system actually is as it is built. Sections
 > marked _not built yet_ are placeholders. Decisions and their rationale live
 > in the linked ADRs; the source design lives in
@@ -31,8 +31,13 @@ call `core.Service` only. **Decisions:**
 - `internal/web` — `html/template` pages (`login.html`, `home.html`) embedded
   via `web/embed.go`; imports only `core`, `auth` and the embedded assets
   (enforced by a test).
-- `internal/app` — `App` implements `core.Service`; scan/import/triage methods
-  return `ErrUnavailable` until later slices.
+- `internal/app` — `App` implements `core.Service`; triage methods (`StartRun`,
+  `Subscribe`, `ListCases`, `GetCase`, `ReassignOwner`, `MarkFixed`,
+  `TeamDigest`) are wired to the pipeline and store; scan and report upload
+  still return `ErrUnavailable`.
+- `cmd/vuln2own` now also loads the synthetic world (`SYNTH_DIR`, default
+  `data/synthetic`), builds the Nexus `infer` client with a `model_calls`
+  logger, and logs the effective model per task at startup.
 - `internal/api` and `internal/client` are not built yet; `API_URL` logs that
   the remote client is pending and uses the in-process service.
 
@@ -75,6 +80,12 @@ list by source, status/last-seen updates, link to case), imports and
 `import_rows`, `merge_decisions` (insert, list, undo with `ErrNotFound` /
 `ErrConflict`), cases (create, get, filtered list, status/owner updates) and
 `model_calls` (record, list, count).
+
+**As built (Slice 4):** migration `0003_runs.sql` adds `runs` (status, full,
+started/finished, case/call counts, tokens, duration, error). Store queries
+cover evidence (replace/list per case), verdicts (upsert/get, case priority
+update), digests (save/latest per team), `finding_events` (add, list per case
+with actor name) and runs (create/get/list/finish).
 
 ## 5. Inputs and parsing
 
@@ -119,6 +130,27 @@ partial-export guard); fuzzy merges are auditable and reversible. **Decisions:**
   `Render`, and validators (`ValidateReliedOn` grounding, enum checks,
   fixed-version grounding, fuzzy id/confidence checks).
 
+**As built (Slice 4):**
+- `internal/app/evidence` — `LoadWorld` reads the synthetic CMDB, directory,
+  deploy log, tickets and image labels; `Gather` produces `ev-1…` evidence
+  items (kinds `cmdb`, `directory`, `deploy`, `ticket`, `image_labels`,
+  `naming`) for a case from its findings and asset, deduplicated and
+  deterministic. Repos/CODEOWNERS/grep are out of scope.
+- `internal/app/pipeline` — triage runs. `RunSync` selects current cases
+  (incremental: skips cases with a clean verdict unless `full`), gathers and
+  stores evidence, makes the four calls per case (owner, priority,
+  reachability, fix) in parallel with `CallValidated` + prompt validators,
+  stores the verdict and updates case team/confidence/priority. A failed or
+  invalid call sets `NeedsReview` instead of failing the case. After cases, one
+  `digest` call per team with cases saves `digests`. Runs are recorded in
+  `runs`; an in-memory `Hub` replays event history to late subscribers and
+  streams `run-started`, `case-created`, `case-updated`, `run-done`, `error`
+  events. `StartRun` launches the run in a background goroutine.
+- `internal/app` — `Service` triage methods wired; `ReassignOwner` and
+  `MarkFixed` update the case and add `finding_events` (`reassigned`,
+  `marked_fixed`, `unmarked_fixed`).
+- Not yet built: HTTP/SSE endpoints for runs and cases, and the wall UI.
+
 _Not built yet._
 
 ## 7. Scanning and caching
@@ -149,7 +181,7 @@ allowlist; semaphore bounds calls in flight; transport retries up to 3
 attempts with backoff on 429/5xx (honouring `Retry-After`); strict JSON decode
 (`DisallowUnknownFields`, code fences stripped) with one retry that attaches
 the validation error; logs a `CallRecord` per HTTP attempt via a `Logger`
-hook (wired to `model_calls` in a later slice).
+hook, which `cmd/vuln2own` wires to `model_calls` (Slice 4).
 
 Live check (`INFER_LIVE_TEST=1`): one `auto` call succeeded — requested
 `auto`, served `deepseek-v4p1-flash-1214-ultrafast`, routing `nexus-auto`,

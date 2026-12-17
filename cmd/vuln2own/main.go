@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app"
+	"github.com/blackcow02/vuln2own/internal/app/evidence"
+	"github.com/blackcow02/vuln2own/internal/app/infer"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/auth"
 	"github.com/blackcow02/vuln2own/internal/core"
@@ -41,10 +43,43 @@ func main() {
 
 	a := auth.New(st, cfg.SecureCookie)
 
+	world, err := evidence.LoadWorld(cfg.SynthDir)
+	if err != nil {
+		log.Printf("synthetic world not loaded (%v); owner evidence will be empty", err)
+		world = nil
+	}
+
+	inferCfg := infer.ConfigFromEnv()
+	inferCfg.Logger = func(ctx context.Context, rec infer.CallRecord) error {
+		return st.RecordModelCall(ctx, store.ModelCall{
+			Task:             rec.Task,
+			ModelRequested:   rec.ModelRequested,
+			ModelServed:      rec.ModelServed,
+			Routing:          rec.Routing,
+			PromptTokens:     rec.PromptTokens,
+			CompletionTokens: rec.CompletionTokens,
+			LatencyMs:        rec.LatencyMs,
+			OK:               rec.OK,
+			CreatedAt:        time.Now(),
+		})
+	}
+	inferClient, err := infer.New(inferCfg)
+	if err != nil {
+		log.Fatalf("infer config: %v", err)
+	}
+	if inferCfg.APIKey == "" {
+		log.Printf("FIREWORKS_API_KEY is not set; triage runs will fail until it is")
+	}
+	log.Printf("model routing: %v", inferClient.EffectiveModels())
+
 	if cfg.APIURL != "" {
 		log.Printf("API_URL is set but the remote client is not built yet; using the in-process service")
 	}
-	appSvc, err := app.New(st)
+	appSvc, err := app.New(st, app.Options{
+		Model:          inferClient,
+		World:          world,
+		MaxConcurrency: inferCfg.MaxConcurrency,
+	})
 	if err != nil {
 		log.Fatalf("create app: %v", err)
 	}

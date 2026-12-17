@@ -13,6 +13,7 @@ type config struct {
 	APIURL       string
 	SecureCookie bool
 	DemoPassword string
+	SynthDir     string
 }
 
 func loadConfig() config {
@@ -22,6 +23,7 @@ func loadConfig() config {
 		APIURL:       strings.TrimSpace(os.Getenv("API_URL")),
 		SecureCookie: envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
 		DemoPassword: envOr("DEMO_PASSWORD", auth.DemoPassword),
+		SynthDir:     envOr("SYNTH_DIR", "data/synthetic"),
 	}
 }
 

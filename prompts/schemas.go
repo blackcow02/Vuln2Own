@@ -149,6 +149,24 @@ func ValidateFix(f FixOutput, evidence []core.Evidence, knownFixedVersions []str
 	return ValidateReliedOn(f.ReliedOn, evidence)
 }
 
+// ValidateDigest checks that the digest has a message and only cites case ids
+// it was given.
+func ValidateDigest(o DigestOutput, caseIDs []string) error {
+	if strings.TrimSpace(o.Message) == "" {
+		return fmt.Errorf("digest message is empty")
+	}
+	known := make(map[string]bool, len(caseIDs))
+	for _, id := range caseIDs {
+		known[id] = true
+	}
+	for _, c := range o.Cases {
+		if !known[c.ID] {
+			return fmt.Errorf("digest cites unknown case id %q", c.ID)
+		}
+	}
+	return nil
+}
+
 // ValidateFuzzyMerge checks that every matched id was in the batch and that
 // confidence is high, medium or low.
 func ValidateFuzzyMerge(o FuzzyMergeOutput, batchIDs []string) error {
