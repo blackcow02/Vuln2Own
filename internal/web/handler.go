@@ -44,7 +44,7 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"statusClass":   statusClass,
 		"canEditHost":   canEditHost,
 		"canEditImage":  canEditImage,
-		"appVersion":    version.String,
+		"appVersion":    version.Full,
 		"daysLabel":     daysLabel,
 		"joinInts":      joinInts,
 		"pct":           pct,

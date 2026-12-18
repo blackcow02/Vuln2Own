@@ -217,13 +217,14 @@ Notes:
 
 ## Versioning
 
-The binary reports its version and build number at startup, on
-`GET /version`, and in the sidebar footer, e.g. `v0.01-beta (build 20261218.223939)`
-where the build number is the UTC date and time (YYYYMMDD.HHMMSS). The current
-release is `v0.01-beta`. Build with the build number injected:
+The binary reports its version and build id at startup, on `GET /version`, and
+in the sidebar footer, e.g. `v0.01.20261218224237-beta (build 20261218.224237)`.
+The atomic number is the UTC build time as YYYYMMDDHHMMSS; the build id is the
+same time as YYYYMMDD.HHMMSS, so they map to each other. Build with both
+injected:
 
 ```bash
-./scripts/build.sh          # builds all platforms into tmp/ as v0.01-beta (build <UTC YYYYMMDD.HHMMSS>)
+./scripts/build.sh          # builds all platforms into tmp/ as v0.01.<UTC YYYYMMDDHHMMSS>-beta
 ```
 
 ## Tests
