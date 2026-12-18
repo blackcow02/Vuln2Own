@@ -988,11 +988,19 @@ func (h *Handler) caseMarkFixed(w http.ResponseWriter, r *http.Request, id strin
 
 type resourcesData struct {
 	baseData
-	Tab        string
-	Hosts      []core.HostInfo
-	Images     []core.Image
-	HostCount  int
-	ImageCount int
+	Tab          string
+	Hosts        []core.HostInfo
+	Images       []core.Image
+	HostCount    int
+	ImageCount   int
+	Q            string
+	Team         string
+	Env          string
+	Sort         string
+	Dir          string
+	Query        string
+	Teams        []string
+	Environments []string
 }
 
 func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
@@ -1000,29 +1008,191 @@ func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	tab := r.URL.Query().Get("tab")
+	ctx := r.Context()
+	q := r.URL.Query()
+	tab := q.Get("tab")
 	if tab != "containers" {
 		tab = "servers"
 	}
-	hosts, _ := h.svc.ListHosts(r.Context())
+
+	hosts, _ := h.svc.ListHosts(ctx)
+	images, _ := h.svc.ListImages(ctx)
 	if sess.User.Role != core.RoleSecurity {
-		var scoped []core.HostInfo
+		var scopedHosts []core.HostInfo
 		for _, host := range hosts {
-			if host.Team == sess.User.Team {
-				scoped = append(scoped, host)
+			if canEditHost(sess.User, host) {
+				scopedHosts = append(scopedHosts, host)
 			}
 		}
-		hosts = scoped
+		hosts = scopedHosts
+		var scopedImages []core.Image
+		for _, img := range images {
+			if canEditImage(sess.User, img) {
+				scopedImages = append(scopedImages, img)
+			}
+		}
+		images = scopedImages
 	}
-	images, _ := h.svc.ListImages(r.Context())
-	h.render(w, http.StatusOK, "resources.html", resourcesData{
+
+	data := resourcesData{
 		baseData:   h.base(sess, "Resources", "resources"),
 		Tab:        tab,
-		Hosts:      hosts,
-		Images:     images,
 		HostCount:  len(hosts),
 		ImageCount: len(images),
-	})
+		Q:          strings.TrimSpace(q.Get("q")),
+		Team:       strings.TrimSpace(q.Get("team")),
+		Env:        strings.TrimSpace(q.Get("env")),
+		Teams:      h.teams(ctx, sess),
+	}
+	envSet := map[string]bool{}
+	for _, host := range hosts {
+		if host.Environment != "" {
+			envSet[host.Environment] = true
+		}
+	}
+	for env := range envSet {
+		data.Environments = append(data.Environments, env)
+	}
+	sort.Strings(data.Environments)
+
+	// Sorting keys per tab.
+	allowedSort := map[string]bool{}
+	if tab == "containers" {
+		for _, k := range []string{"reference", "tag", "service", "digest"} {
+			allowedSort[k] = true
+		}
+	} else {
+		for _, k := range []string{"hostname", "ip", "team", "service", "environment", "owner"} {
+			allowedSort[k] = true
+		}
+	}
+	sortKey := strings.ToLower(strings.TrimSpace(q.Get("sort")))
+	if !allowedSort[sortKey] {
+		sortKey = ""
+	}
+	dir := strings.ToLower(strings.TrimSpace(q.Get("dir")))
+	if dir != "desc" {
+		dir = "asc"
+	}
+	if sortKey == "" {
+		dir = ""
+	}
+	data.Sort = sortKey
+	data.Dir = dir
+
+	needle := strings.ToLower(data.Q)
+	teamMatch := func(teams []string, primary string) bool {
+		if data.Team == "" {
+			return true
+		}
+		if primary == data.Team {
+			return true
+		}
+		for _, t := range teams {
+			if t == data.Team {
+				return true
+			}
+		}
+		return false
+	}
+
+	if tab == "containers" {
+		filtered := make([]core.Image, 0, len(images))
+		for _, img := range images {
+			if !teamMatch(img.Teams, "") {
+				continue
+			}
+			if needle != "" {
+				hay := strings.ToLower(img.Reference + " " + img.Tag + " " + img.Service)
+				if !strings.Contains(hay, needle) {
+					continue
+				}
+			}
+			filtered = append(filtered, img)
+		}
+		sort.SliceStable(filtered, func(i, j int) bool {
+			a, b := filtered[i], filtered[j]
+			var av, bv string
+			switch sortKey {
+			case "tag":
+				av, bv = a.Tag, b.Tag
+			case "service":
+				av, bv = a.Service, b.Service
+			case "digest":
+				av, bv = a.LastScannedDigest, b.LastScannedDigest
+			default:
+				av, bv = strings.ToLower(a.Reference), strings.ToLower(b.Reference)
+			}
+			if dir == "desc" {
+				return av > bv
+			}
+			return av < bv
+		})
+		data.Images = filtered
+	} else {
+		filtered := make([]core.HostInfo, 0, len(hosts))
+		for _, host := range hosts {
+			if !teamMatch(host.Teams, host.Team) {
+				continue
+			}
+			if data.Env != "" && host.Environment != data.Env {
+				continue
+			}
+			if needle != "" {
+				hay := strings.ToLower(strings.Join([]string{
+					host.Hostname, host.IP, host.Team, strings.Join(host.Teams, " "),
+					host.Service, host.Environment, host.OwnerName, host.OwnerEmail,
+				}, " "))
+				if !strings.Contains(hay, needle) {
+					continue
+				}
+			}
+			filtered = append(filtered, host)
+		}
+		sort.SliceStable(filtered, func(i, j int) bool {
+			a, b := filtered[i], filtered[j]
+			var av, bv string
+			switch sortKey {
+			case "ip":
+				av, bv = a.IP, b.IP
+			case "team":
+				av, bv = strings.Join(a.Teams, ", "), strings.Join(b.Teams, ", ")
+				if av == "" {
+					av = a.Team
+				}
+				if bv == "" {
+					bv = b.Team
+				}
+			case "service":
+				av, bv = a.Service, b.Service
+			case "environment":
+				av, bv = a.Environment, b.Environment
+			case "owner":
+				av, bv = a.OwnerName+" "+a.OwnerEmail, b.OwnerName+" "+b.OwnerEmail
+			default:
+				av, bv = a.Hostname, b.Hostname
+			}
+			av, bv = strings.ToLower(av), strings.ToLower(bv)
+			if dir == "desc" {
+				return av > bv
+			}
+			return av < bv
+		})
+		data.Hosts = filtered
+	}
+
+	vals := url.Values{}
+	if data.Q != "" {
+		vals.Set("q", data.Q)
+	}
+	if data.Team != "" {
+		vals.Set("team", data.Team)
+	}
+	if data.Env != "" {
+		vals.Set("env", data.Env)
+	}
+	data.Query = vals.Encode()
+	h.render(w, http.StatusOK, "resources.html", data)
 }
 
 type resourceServerData struct {
@@ -1054,7 +1224,7 @@ func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName
 		http.NotFound(w, r)
 		return
 	}
-	if sess.User.Role != core.RoleSecurity && host.Team != sess.User.Team {
+	if !canEditHost(sess.User, *host) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}

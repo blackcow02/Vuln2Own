@@ -17,10 +17,50 @@
         <a class="tab {{if eq .Tab "containers"}}active{{end}}" href="/resources?tab=containers">{{icon "container"}} Containers ({{.ImageCount}})</a>
       </div>
 
+      <div class="panel filter-panel">
+        <form class="filters" method="get" action="/resources">
+          <input type="hidden" name="tab" value="{{.Tab}}">
+          {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{.Dir}}">{{end}}
+          <label class="grow">Search
+            <input type="search" name="q" value="{{.Q}}" placeholder="{{if eq .Tab "containers"}}image, tag, service{{else}}host, IP, owner, service{{end}}" style="width:100%">
+          </label>
+          <label>Team
+            <select name="team">
+              <option value="">Any</option>
+              {{range .Teams}}<option value="{{.}}" {{if eq . $.Team}}selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </label>
+          {{if eq .Tab "servers"}}
+          <label>Environment
+            <select name="env">
+              <option value="">Any</option>
+              {{range .Environments}}<option value="{{.}}" {{if eq . $.Env}}selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </label>
+          {{end}}
+          <div class="filter-actions">
+            <button type="submit">{{icon "filter"}} Apply</button>
+            <a class="btn" href="/resources?tab={{.Tab}}">Reset</a>
+          </div>
+        </form>
+      </div>
+
       {{if eq .Tab "containers"}}
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Image</th><th>Tag</th><th>Last scanned digest</th><th>Service</th><th></th></tr></thead>
+          <thead>
+            <tr>
+              {{$refURL := printf "/resources?%s&tab=containers&sort=reference&dir=%s" .Query (nextDir .Sort .Dir "reference")}}
+              {{$tagURL := printf "/resources?%s&tab=containers&sort=tag&dir=%s" .Query (nextDir .Sort .Dir "tag")}}
+              {{$digURL := printf "/resources?%s&tab=containers&sort=digest&dir=%s" .Query (nextDir .Sort .Dir "digest")}}
+              {{$svcURL := printf "/resources?%s&tab=containers&sort=service&dir=%s" .Query (nextDir .Sort .Dir "service")}}
+              <th><a class="sort-link" href="{{$refURL}}">Image {{sortIndicator .Sort .Dir "reference"}}</a></th>
+              <th><a class="sort-link" href="{{$tagURL}}">Tag {{sortIndicator .Sort .Dir "tag"}}</a></th>
+              <th><a class="sort-link" href="{{$digURL}}">Last scanned digest {{sortIndicator .Sort .Dir "digest"}}</a></th>
+              <th><a class="sort-link" href="{{$svcURL}}">Service {{sortIndicator .Sort .Dir "service"}}</a></th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
           {{range .Images}}
             <tr class="clickable" data-href="/resources/container/{{.Reference}}" onclick="window.location=this.dataset.href">
@@ -31,7 +71,7 @@
               <td>{{if canEditImage $.User .}}<a href="/resources/container/{{.Reference}}#edit">Edit</a>{{else}}<a href="/resources/container/{{.Reference}}">Open</a>{{end}}</td>
             </tr>
           {{else}}
-            <tr><td colspan="5" class="empty">No tracked images yet. Scan or upload a report on Scans &amp; reports.</td></tr>
+            <tr><td colspan="5" class="empty">No tracked images match these filters.</td></tr>
           {{end}}
           </tbody>
         </table>
@@ -39,7 +79,23 @@
       {{else}}
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Host</th><th>IP</th><th>Team</th><th>Service</th><th>Environment</th><th>CMDB owner</th><th></th></tr></thead>
+          <thead>
+            <tr>
+              {{$hostURL := printf "/resources?%s&tab=servers&sort=hostname&dir=%s" .Query (nextDir .Sort .Dir "hostname")}}
+              {{$ipURL := printf "/resources?%s&tab=servers&sort=ip&dir=%s" .Query (nextDir .Sort .Dir "ip")}}
+              {{$teamURL := printf "/resources?%s&tab=servers&sort=team&dir=%s" .Query (nextDir .Sort .Dir "team")}}
+              {{$svcURL := printf "/resources?%s&tab=servers&sort=service&dir=%s" .Query (nextDir .Sort .Dir "service")}}
+              {{$envURL := printf "/resources?%s&tab=servers&sort=environment&dir=%s" .Query (nextDir .Sort .Dir "environment")}}
+              {{$ownerURL := printf "/resources?%s&tab=servers&sort=owner&dir=%s" .Query (nextDir .Sort .Dir "owner")}}
+              <th><a class="sort-link" href="{{$hostURL}}">Host {{sortIndicator .Sort .Dir "hostname"}}</a></th>
+              <th><a class="sort-link" href="{{$ipURL}}">IP {{sortIndicator .Sort .Dir "ip"}}</a></th>
+              <th><a class="sort-link" href="{{$teamURL}}">Team {{sortIndicator .Sort .Dir "team"}}</a></th>
+              <th><a class="sort-link" href="{{$svcURL}}">Service {{sortIndicator .Sort .Dir "service"}}</a></th>
+              <th><a class="sort-link" href="{{$envURL}}">Environment {{sortIndicator .Sort .Dir "environment"}}</a></th>
+              <th><a class="sort-link" href="{{$ownerURL}}">CMDB owner {{sortIndicator .Sort .Dir "owner"}}</a></th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
           {{range .Hosts}}
             <tr class="clickable" data-href="/resources/server/{{.Hostname}}" onclick="window.location=this.dataset.href">
@@ -52,7 +108,7 @@
               <td>{{if canEditHost $.User .}}<a href="/resources/server/{{.Hostname}}#edit">Edit</a>{{else}}<a href="/resources/server/{{.Hostname}}">Open</a>{{end}}</td>
             </tr>
           {{else}}
-            <tr><td colspan="7" class="empty">No servers loaded.</td></tr>
+            <tr><td colspan="7" class="empty">No servers match these filters.</td></tr>
           {{end}}
           </tbody>
         </table>
@@ -61,6 +117,5 @@
     </div>
   </div>
 </div>
-<div id="drawer"></div>
 {{template "foot" .}}
 {{end}}
