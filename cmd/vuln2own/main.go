@@ -83,7 +83,8 @@ func main() {
 
 	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds})
 	caps := scanSvc.Capabilities()
-	log.Printf("scanners: trivy=%v scout=%v", caps.Trivy, caps.Scout)
+	log.Printf("scanners: trivy=%v scout=%v (bin dir: %s)", caps.Trivy, caps.Scout, scan.DefaultBinDir())
+	go scanSvc.WarmTrivyDB(ctx)
 	scheduler := scan.NewScheduler(scanSvc, st, 30*time.Second)
 	go scheduler.Run(ctx)
 

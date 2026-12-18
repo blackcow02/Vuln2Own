@@ -66,3 +66,16 @@ type Settings struct {
 	HasScoutPassword bool             `json:"has_scout_password"`
 	Schedule         ScheduleDefaults `json:"schedule"`
 }
+
+// ScannerStatus describes whether a scanner can be used on this machine and
+// how to make it usable.
+type ScannerStatus struct {
+	Name        string `json:"name"` // trivy | scout
+	Available   bool   `json:"available"`
+	Ready       bool   `json:"ready"`
+	Path        string `json:"path,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	Installable bool   `json:"installable"`
+	Hint        string `json:"hint,omitempty"`
+	DBReady     bool   `json:"db_ready,omitempty"`
+}

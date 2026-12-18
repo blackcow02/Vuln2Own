@@ -52,6 +52,8 @@ func NewHandler(svc core.Service, a *auth.Authenticator) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/schedules/{id}", h.deleteSchedule)
 	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
 	mux.HandleFunc("PUT /api/v1/settings", h.saveSettings)
+	mux.HandleFunc("GET /api/v1/scanners", h.listScanners)
+	mux.HandleFunc("POST /api/v1/scanners/{name}/install", h.installScanner)
 	mux.HandleFunc("POST /api/v1/imports", h.importCrowdStrike)
 	mux.HandleFunc("GET /api/v1/imports", h.listImports)
 	mux.HandleFunc("GET /api/v1/imports/{id}", h.getImport)
@@ -192,6 +194,30 @@ func (h *handler) uploadReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, report)
+}
+
+func (h *handler) listScanners(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	statuses, err := h.svc.ScannerStatuses(r.Context())
+	if err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, statuses)
+}
+
+func (h *handler) installScanner(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	name := r.PathValue("name")
+	if err := h.svc.InstallScanner(r.Context(), name); err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"installed": name})
 }
 
 func (h *handler) importCrowdStrike(w http.ResponseWriter, r *http.Request) {

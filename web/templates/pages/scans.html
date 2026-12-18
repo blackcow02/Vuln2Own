@@ -15,6 +15,35 @@
       {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
 
       <div class="panel">
+        <h2>Scanners on this machine</h2>
+        {{range .Scanners}}
+        <div class="evidence-item">
+          <div class="row spread">
+            <span>
+              <strong>{{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</strong>
+              {{if .Ready}}<span class="badge resolved">ready</span>
+              {{else if .Available}}<span class="badge review">needs setup</span>
+              {{else}}<span class="badge critical">not installed</span>{{end}}
+              {{if and (eq .Name "trivy") .Available (not .DBReady)}}<span class="badge awaiting">DB not warmed</span>{{end}}
+            </span>
+            {{if not .Available}}
+            <form class="inline" method="post" action="/scans/scanners/install">
+              <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+              <input type="hidden" name="name" value="{{.Name}}">
+              <button type="submit" class="primary" style="height:28px">{{icon "upload"}} Install {{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</button>
+            </form>
+            {{end}}
+          </div>
+          {{if .Path}}<div class="muted mono">{{.Path}}</div>{{end}}
+          {{if .Reason}}<div class="secondary">{{.Reason}}</div>{{end}}
+          <div class="muted">{{.Hint}}</div>
+          {{if and (eq .Name "scout") .Available (not .Ready)}}<div><a href="/settings">Add Docker Hub credentials in Settings →</a></div>{{end}}
+        </div>
+        {{end}}
+        <p class="muted">Uploading a report always works without any scanner installed.</p>
+      </div>
+
+      <div class="panel">
         <h2>Scan an image</h2>
         <form class="form-grid" method="post" action="/scans">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -26,9 +55,9 @@
           </label>
           <label>Scanners
             <select name="scanners">
-              <option value="trivy">Trivy</option>
-              <option value="scout">Docker Scout</option>
-              <option value="trivy,scout">Both</option>
+              <option value="trivy" {{if not .TrivyReady}}disabled{{end}}>Trivy{{if not .TrivyReady}} (not ready){{end}}</option>
+              <option value="scout" {{if not .ScoutReady}}disabled{{end}}>Docker Scout{{if not .ScoutReady}} (not ready){{end}}</option>
+              <option value="trivy,scout" {{if not (and .TrivyReady .ScoutReady)}}disabled{{end}}>Both</option>
             </select>
           </label>
           <button type="submit" class="primary">{{icon "scan-line"}} Start scan</button>

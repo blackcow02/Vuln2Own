@@ -343,6 +343,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/scans" && method == http.MethodPost:
 		h.scanSubmit(w, r)
 		return
+	case path == "/scans/scanners/install" && method == http.MethodPost:
+		h.scannerInstall(w, r)
+		return
 	case strings.HasPrefix(path, "/scans/jobs/") && method == http.MethodGet:
 		h.scanJobFragment(w, r, strings.TrimPrefix(path, "/scans/jobs/"))
 		return
@@ -862,12 +865,15 @@ type scanJobData struct {
 
 type scansData struct {
 	baseData
-	Job       *scanJobData
-	Schedules []core.ScanSchedule
-	Images    []core.Image
-	Imports   []core.ImportSummary
-	Message   string
-	Error     string
+	Job        *scanJobData
+	Schedules  []core.ScanSchedule
+	Images     []core.Image
+	Imports    []core.ImportSummary
+	Scanners   []core.ScannerStatus
+	TrivyReady bool
+	ScoutReady bool
+	Message    string
+	Error      string
 }
 
 func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID string) scansData {
@@ -886,6 +892,17 @@ func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID str
 	}
 	if imports, err := h.svc.ListImports(ctx); err == nil {
 		data.Imports = imports
+	}
+	if statuses, err := h.svc.ScannerStatuses(ctx); err == nil {
+		data.Scanners = statuses
+		for _, sc := range statuses {
+			switch sc.Name {
+			case "trivy":
+				data.TrivyReady = sc.Ready
+			case "scout":
+				data.ScoutReady = sc.Ready
+			}
+		}
 	}
 	return data
 }
@@ -926,6 +943,22 @@ func (h *Handler) scanSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/scans?job="+url.QueryEscape(job.ID), http.StatusSeeOther)
+}
+
+func (h *Handler) scannerInstall(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	if err := h.svc.InstallScanner(r.Context(), name); err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape("install "+name+": "+err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/scans?msg="+url.QueryEscape("Installed "+name+" into the managed bin directory"), http.StatusSeeOther)
 }
 
 func (h *Handler) scanJobFragment(w http.ResponseWriter, r *http.Request, id string) {

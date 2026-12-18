@@ -82,6 +82,41 @@ Demo flow:
    or mark fixed.
 5. Sign in as an engineer → **My team** shows only that team's cases and digest.
 
+### Scanners (optional)
+
+In-app scanning needs `trivy` and/or Docker Scout; **uploading reports works
+without any scanner installed**. The **Scans & reports** page shows each
+scanner's status and offers a one-click **Install** button (pinned, SHA-256
+verified release download into a user-local folder, no root):
+
+- Trivy `v0.77.0` → `~/.local/share/vuln2own/bin/trivy` (override the folder
+  with `SCANNER_BIN_DIR`)
+- Docker Scout CLI `v1.30.0` → `~/.local/share/vuln2own/bin/scout` (still needs
+  Docker Hub username + personal access token in **Settings**)
+
+The first time Trivy is available the app downloads its vulnerability DB in
+the background (`trivy image --download-db-only`); if the DB is still missing
+when a scan starts, that scan lets Trivy fetch it.
+
+Manual install alternatives:
+
+```bash
+# Trivy via Aqua APT repo, or:
+sudo apt-get install trivy
+# Docker Scout CLI plugin:
+curl -fsSL https://raw.githubusercontent.com/docker/scout-cli/main/install.sh | sh -s --
+```
+
+Or run the helper script that installs both pinned, checksum-verified binaries
+into `~/.local/bin`:
+
+```bash
+./scripts/install-scanners.sh
+trivy image --download-db-only
+```
+
+The Fly.io image already bundles Trivy and warms the DB on first boot.
+
 ### Configuration
 
 | Variable | Default | Purpose |
@@ -98,6 +133,7 @@ Demo flow:
 | `FEEDS_DIR` | `data/feeds` | Bundled KEV/EPSS feeds |
 | `TRIVY_CACHE_DIR` | — | Trivy cache directory (DB + analysis cache) |
 | `TRIVY_DB_VERSION` | — | Optional DB version component of the scan cache key |
+| `SCANNER_BIN_DIR` | `~/.local/share/vuln2own/bin` | Where the in-app installer puts scanner binaries |
 | `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |
 | `API_URL` | — | Reserved for the remote client |
 
@@ -201,7 +237,7 @@ web/                 embedded templates, CSS, htmx, Lucide icons
 prompts/             model prompts + strict JSON schemas + validators
 data/                synthetic world, feeds, real Trivy scans
 docs/                research, ADRs, feature briefs, demo script
-scripts/             fetch-feeds.sh, scan-images.sh
+scripts/             fetch-feeds.sh, scan-images.sh, install-scanners.sh
 ```
 
 ## Known limitations / future work

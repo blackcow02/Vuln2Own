@@ -234,6 +234,21 @@ are unchanged. **Decisions:**
 - Not yet built: scanner DB warm-up status in the UI. `TRIVY_DB_VERSION` is
   an env override (default empty) used in the cache key.
 
+**As built (scanner onboarding):** `scan.Service` exposes `ScannerStatuses`
+(available / ready / path / reason / hint / DB ready) and `InstallScanner`
+(IT Security only). `scan.Installer` downloads pinned releases — Trivy
+`v0.77.0` and Docker Scout CLI `v1.30.0` — verifies the release SHA-256
+checksums file, and installs the binaries into `~/.local/share/vuln2own/bin`
+(`SCANNER_BIN_DIR`). Capability detection checks PATH, `scout`/`docker-scout`,
+`docker scout`, and the managed bin dir. When Trivy is available the app warms
+the vulnerability DB in the background at startup and after install; the
+runner only passes `--skip-db-update` when the DB file exists, otherwise Trivy
+downloads it during the scan. The Scans page shows per-scanner status with
+Install buttons and disables options that are not ready; API routes
+`GET /api/v1/scanners` and `POST /api/v1/scanners/{name}/install`. Manual
+install hints and `scripts/install-scanners.sh` cover users who prefer a
+system install.
+
 ## 8. Model calls via Nexus
 
 Every runtime call goes to Fireworks with model `auto` (Nexus Auto), open

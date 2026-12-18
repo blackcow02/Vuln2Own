@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -25,18 +26,36 @@ type Capabilities struct {
 	ScoutViaDocker bool
 }
 
-// DetectCapabilities checks PATH for trivy and for the Docker Scout CLI
-// (standalone `scout`, or `docker scout`).
+// DetectCapabilities checks PATH and the managed bin directory for trivy and
+// for the Docker Scout CLI (standalone `scout`/`docker-scout`, or
+// `docker scout`).
 func DetectCapabilities() Capabilities {
+	return DetectCapabilitiesIn(DefaultBinDir())
+}
+
+// DetectCapabilitiesIn is DetectCapabilities with an explicit managed bin
+// directory for user-local installed scanners.
+func DetectCapabilitiesIn(binDir string) Capabilities {
 	var c Capabilities
 	if p, err := exec.LookPath("trivy"); err == nil {
 		c.Trivy = true
 		c.TrivyPath = p
+	} else if p := findInDir(binDir, "trivy"); p != "" {
+		c.Trivy = true
+		c.TrivyPath = p
 	}
-	if p, err := exec.LookPath("scout"); err == nil {
-		c.Scout = true
-		c.ScoutPath = p
-		return c
+
+	for _, name := range []string{"scout", "docker-scout"} {
+		if p, err := exec.LookPath(name); err == nil {
+			c.Scout = true
+			c.ScoutPath = p
+			return c
+		}
+		if p := findInDir(binDir, name); p != "" {
+			c.Scout = true
+			c.ScoutPath = p
+			return c
+		}
 	}
 	if p, err := exec.LookPath("docker"); err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -48,6 +67,52 @@ func DetectCapabilities() Capabilities {
 		}
 	}
 	return c
+}
+
+func findInDir(dir, name string) string {
+	if dir == "" {
+		return ""
+	}
+	for _, candidate := range []string{name, name + ".exe"} {
+		p := filepath.Join(dir, candidate)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return p
+		}
+	}
+	return ""
+}
+
+// trivyCacheDir returns the effective Trivy cache directory.
+func trivyCacheDir(configured string) string {
+	if configured != "" {
+		return configured
+	}
+	if dir, err := os.UserCacheDir(); err == nil {
+		return filepath.Join(dir, "trivy")
+	}
+	return ""
+}
+
+// trivyDBPresent reports whether the Trivy vulnerability DB is already in the
+// cache directory.
+func trivyDBPresent(configuredCacheDir string) bool {
+	dir := trivyCacheDir(configuredCacheDir)
+	if dir == "" {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(dir, "db", "trivy.db"))
+	return err == nil && !info.IsDir() && info.Size() > 0
+}
+
+// trivyImageArgs builds the trivy argument list. --skip-db-update is only
+// passed when the DB is already present; otherwise Trivy downloads it during
+// the first scan.
+func trivyImageArgs(cacheDir string, rawRef string) []string {
+	args := []string{"image", "--format", "json"}
+	if trivyDBPresent(cacheDir) {
+		args = append(args, "--skip-db-update")
+	}
+	return append(args, rawRef)
 }
 
 // ScoutCreds are the Docker Hub credentials used by Docker Scout.
@@ -92,7 +157,7 @@ func (r *ExecRunner) Run(ctx context.Context, scanner string, ref Ref, creds Sco
 			return nil, fmt.Errorf("%w: trivy", ErrScannerUnavailable)
 		}
 		name = "trivy"
-		cmd = exec.CommandContext(runCtx, r.TrivyPath, "image", "--format", "json", "--skip-db-update", ref.Raw)
+		cmd = exec.CommandContext(runCtx, r.TrivyPath, trivyImageArgs(r.TrivyCacheDir, ref.Raw)...)
 		if r.TrivyCacheDir != "" {
 			env = append(env, "TRIVY_CACHE_DIR="+r.TrivyCacheDir)
 		}

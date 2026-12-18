@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -41,19 +42,31 @@ type Options struct {
 	Now           func() time.Time
 	TrivyCacheDir string
 	Feeds         *enrich.Feeds
+	Installer     *Installer
+	BinDir        string
 }
 
 // Service runs scans, stores reports, computes diffs/agreement and manages
 // scheduled scans.
 type Service struct {
-	store     *store.Store
-	runner    Runner
-	registry  DigestResolver
-	caps      Capabilities
-	creds     func(ctx context.Context) (ScoutCreds, error)
-	dbVersion func(ctx context.Context) string
-	now       func() time.Time
-	feeds     *enrich.Feeds
+	store         *store.Store
+	runner        Runner
+	registry      DigestResolver
+	caps          Capabilities
+	capsMu        sync.RWMutex
+	creds         func(ctx context.Context) (ScoutCreds, error)
+	dbVersion     func(ctx context.Context) string
+	now           func() time.Time
+	feeds         *enrich.Feeds
+	installer     *Installer
+	binDir        string
+	trivyCacheDir string
+
+	warmMu      sync.Mutex
+	warming     bool
+	warmStarted bool
+	warmed      bool
+	warmErr     string
 
 	sf   singleflight.Group
 	mu   sync.Mutex
@@ -63,9 +76,13 @@ type Service struct {
 // NewService builds the scan service. Unset options default to detecting the
 // local binaries, the registry client and settings-backed Scout credentials.
 func NewService(st *store.Store, opts Options) *Service {
+	binDir := opts.BinDir
+	if binDir == "" {
+		binDir = DefaultBinDir()
+	}
 	caps := opts.Capabilities
 	if !caps.Trivy && !caps.Scout {
-		caps = DetectCapabilities()
+		caps = DetectCapabilitiesIn(binDir)
 	}
 	runner := opts.Runner
 	if runner == nil {
@@ -102,21 +119,169 @@ func NewService(st *store.Store, opts Options) *Service {
 	if now == nil {
 		now = time.Now
 	}
+	installer := opts.Installer
+	if installer == nil {
+		installer = NewInstaller(binDir)
+	}
 	return &Service{
-		store:     st,
-		runner:    runner,
-		registry:  registry,
-		caps:      caps,
-		creds:     creds,
-		dbVersion: dbVersion,
-		now:       now,
-		feeds:     opts.Feeds,
-		jobs:      make(map[string]core.ScanJob),
+		store:         st,
+		runner:        runner,
+		registry:      registry,
+		caps:          caps,
+		creds:         creds,
+		dbVersion:     dbVersion,
+		now:           now,
+		feeds:         opts.Feeds,
+		installer:     installer,
+		binDir:        binDir,
+		trivyCacheDir: opts.TrivyCacheDir,
+		jobs:          make(map[string]core.ScanJob),
 	}
 }
 
 // Capabilities returns the detected scanner capabilities.
-func (s *Service) Capabilities() Capabilities { return s.caps }
+func (s *Service) Capabilities() Capabilities {
+	s.capsMu.RLock()
+	defer s.capsMu.RUnlock()
+	return s.caps
+}
+
+// TrivyDBReady reports whether the Trivy vulnerability database is present.
+func (s *Service) TrivyDBReady() bool {
+	if trivyDBPresent(s.trivyCacheDir) {
+		return true
+	}
+	s.warmMu.Lock()
+	defer s.warmMu.Unlock()
+	return s.warmed
+}
+
+func (s *Service) warmingDB() bool {
+	s.warmMu.Lock()
+	defer s.warmMu.Unlock()
+	return s.warming
+}
+
+// WarmTrivyDB downloads the Trivy vulnerability DB in the background when
+// Trivy is available and the DB is missing. Safe to call repeatedly.
+func (s *Service) WarmTrivyDB(ctx context.Context) {
+	caps := s.Capabilities()
+	if !caps.Trivy || s.TrivyDBReady() {
+		return
+	}
+	s.warmMu.Lock()
+	if s.warmStarted {
+		s.warmMu.Unlock()
+		return
+	}
+	s.warmStarted = true
+	s.warming = true
+	s.warmMu.Unlock()
+
+	go func() {
+		warmCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(warmCtx, caps.TrivyPath, "image", "--format", "json", "--download-db-only")
+		if s.trivyCacheDir != "" {
+			cmd.Env = append(os.Environ(), "TRIVY_CACHE_DIR="+s.trivyCacheDir)
+		}
+		out, err := cmd.CombinedOutput()
+		s.warmMu.Lock()
+		s.warming = false
+		if err != nil {
+			s.warmStarted = false
+			s.warmErr = strings.TrimSpace(string(out))
+			s.warmMu.Unlock()
+			log.Printf("trivy db warm failed: %v: %s", err, s.warmErr)
+			return
+		}
+		s.warmed = true
+		s.warmMu.Unlock()
+		log.Printf("trivy vulnerability database ready")
+	}()
+}
+
+// ScannerStatuses describes whether Trivy and Docker Scout are usable and how
+// to make them usable.
+func (s *Service) ScannerStatuses(ctx context.Context) []core.ScannerStatus {
+	caps := s.Capabilities()
+
+	trivy := core.ScannerStatus{
+		Name:        "trivy",
+		Available:   caps.Trivy,
+		Ready:       caps.Trivy,
+		Path:        caps.TrivyPath,
+		Installable: true,
+		DBReady:     s.TrivyDBReady(),
+		Hint:        "Manual: sudo apt-get install trivy, or use the Install button (pinned v" + TrivyVersion + ", checksum-verified, user-local).",
+	}
+	switch {
+	case !trivy.Available:
+		trivy.Reason = "Trivy CLI not found on PATH or in the managed bin directory"
+	case !trivy.DBReady && s.warmingDB():
+		trivy.Reason = "Trivy vulnerability database is downloading in the background"
+	case !trivy.DBReady:
+		trivy.Reason = "Trivy vulnerability database not downloaded yet; the first scan will download it"
+	}
+
+	creds, credErr := s.creds(ctx)
+	hasCreds := credErr == nil && creds.Username != "" && creds.Password != ""
+	scout := core.ScannerStatus{
+		Name:        "scout",
+		Available:   caps.Scout,
+		Ready:       caps.Scout && hasCreds,
+		Path:        caps.ScoutPath,
+		Installable: true,
+		Hint:        "Manual: curl -fsSL https://raw.githubusercontent.com/docker/scout-cli/main/install.sh | sh -s --, then save Docker Hub credentials in Settings.",
+	}
+	switch {
+	case !scout.Available:
+		scout.Reason = "Docker Scout CLI not found (standalone scout or docker scout plugin)"
+	case !hasCreds:
+		scout.Reason = "Docker Scout credentials not configured in Settings"
+	}
+	return []core.ScannerStatus{trivy, scout}
+}
+
+// InstallScanner downloads and installs a pinned scanner binary into the
+// managed user-local bin directory.
+func (s *Service) InstallScanner(ctx context.Context, name string) error {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "trivy":
+		path, err := s.installer.InstallTrivy(ctx)
+		if err != nil {
+			return err
+		}
+		s.capsMu.Lock()
+		s.caps.Trivy = true
+		s.caps.TrivyPath = path
+		if er, ok := s.runner.(*ExecRunner); ok {
+			er.TrivyPath = path
+		}
+		s.capsMu.Unlock()
+		log.Printf("installed trivy at %s", path)
+		go s.WarmTrivyDB(context.Background())
+		return nil
+	case "scout":
+		path, err := s.installer.InstallScout(ctx)
+		if err != nil {
+			return err
+		}
+		s.capsMu.Lock()
+		s.caps.Scout = true
+		s.caps.ScoutPath = path
+		s.caps.ScoutViaDocker = false
+		if er, ok := s.runner.(*ExecRunner); ok {
+			er.ScoutPath = path
+			er.ScoutViaDocker = false
+		}
+		s.capsMu.Unlock()
+		log.Printf("installed docker scout at %s", path)
+		return nil
+	default:
+		return fmt.Errorf("%w: unknown scanner %q", core.ErrInvalid, name)
+	}
+}
 
 // StartScan validates the request, records a job and runs it in the background.
 func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.ScanJob, error) {
@@ -212,7 +377,8 @@ func (s *Service) resolveScanners(ctx context.Context, requested []string) ([]st
 }
 
 func (s *Service) scoutReady(ctx context.Context) bool {
-	if !s.caps.Scout {
+	caps := s.Capabilities()
+	if !caps.Scout {
 		return false
 	}
 	creds, err := s.creds(ctx)
@@ -220,14 +386,15 @@ func (s *Service) scoutReady(ctx context.Context) bool {
 }
 
 func (s *Service) scannerAvailable(ctx context.Context, scanner string) (bool, string) {
+	caps := s.Capabilities()
 	switch scanner {
 	case "trivy":
-		if !s.caps.Trivy {
+		if !caps.Trivy {
 			return false, "trivy not found on PATH"
 		}
 		return true, ""
 	case "scout":
-		if !s.caps.Scout {
+		if !caps.Scout {
 			return false, "docker scout not found"
 		}
 		if !s.scoutReady(ctx) {

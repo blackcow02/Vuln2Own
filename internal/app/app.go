@@ -365,6 +365,22 @@ func (a *App) UndoMerge(ctx context.Context, decisionID string) error {
 	return a.importer.UndoMerge(ctx, decisionID)
 }
 
+// ScannerStatuses describes whether Trivy and Docker Scout are usable.
+func (a *App) ScannerStatuses(ctx context.Context) ([]core.ScannerStatus, error) {
+	if a.scan == nil {
+		return nil, core.ErrUnavailable
+	}
+	return a.scan.ScannerStatuses(ctx), nil
+}
+
+// InstallScanner downloads and installs a pinned scanner binary.
+func (a *App) InstallScanner(ctx context.Context, name string) error {
+	if a.scan == nil {
+		return core.ErrUnavailable
+	}
+	return a.scan.InstallScanner(ctx, name)
+}
+
 // ListHosts returns the synthetic CMDB servers.
 func (a *App) ListHosts(ctx context.Context) ([]core.HostInfo, error) {
 	if a.world == nil {
