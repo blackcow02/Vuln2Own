@@ -101,6 +101,19 @@ func (a *App) syncHosts(ctx context.Context) error {
 			return err
 		}
 	}
+	// Every team with resources gets at least one default demo account.
+	for _, h := range existing {
+		for _, t := range h.Teams {
+			if err := a.ensureTeamUser(ctx, t); err != nil {
+				return err
+			}
+		}
+	}
+	for _, h := range initial {
+		if err := a.ensureTeamUser(ctx, h.Team); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -559,6 +572,11 @@ func (a *App) UpdateHost(ctx context.Context, h core.HostInfo) (core.HostInfo, e
 			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Teams: h.Teams, Service: h.Service,
 			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
 		})
+	}
+	for _, t := range h.Teams {
+		if err := a.ensureTeamUser(ctx, t); err != nil {
+			return core.HostInfo{}, err
+		}
 	}
 	return h, nil
 }
