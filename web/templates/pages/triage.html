@@ -8,30 +8,38 @@
       <div class="page-head">
         <div>
           <h1>Triage runs</h1>
-          <p class="muted">Judge cases in parallel through Nexus Auto and fill the wall.</p>
+          <p class="muted">Judge open cases in parallel and route them to their owners.</p>
         </div>
         <form method="post" action="/triage/run">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="primary">{{icon "play"}} Start triage run</button>
         </form>
       </div>
-
-      <div class="tiles">
-        <div class="tile"><div class="label">{{icon "activity"}} Model calls</div><div class="value">{{.Stats.Total}}</div><div class="sub">{{if .Stats.Total}}{{pct .Stats.NexusAuto .Stats.Total}}% routed by Nexus Auto{{else}}no calls yet{{end}}</div></div>
-        <div class="tile"><div class="label">Nexus Auto</div><div class="value">{{.Stats.NexusAuto}}</div><div class="sub">routed by Nexus</div></div>
-        <div class="tile"><div class="label">Pinned</div><div class="value">{{.Stats.Pinned}}</div><div class="sub">explicit model pins</div></div>
-        <div class="tile"><div class="label">Tokens</div><div class="value">{{.Stats.PromptTokens}}</div><div class="sub">prompt · {{.Stats.CompletionTokens}} completion</div></div>
-      </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 
       {{if .RunID}}
       <div class="panel">
-        <h2>Live wall · run <span class="mono">{{.RunID}}</span></h2>
+        <div class="row spread">
+          <h2>Live wall · <span class="mono">{{.RunID}}</span></h2>
+          <span class="muted">Cards appear as each case is judged · click a card for details</span>
+        </div>
         <div class="wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" hx-swap="beforeend"></div>
+      </div>
+      {{else}}
+      <div class="panel">
+        <h2>Ready to triage</h2>
+        <p class="secondary">Start a triage run to gather evidence and judge each open case for owner, priority, reachability and fix. The live wall appears here as results stream in.</p>
+        <p class="muted">Runs are incremental — cases with a clean verdict are skipped; cases flagged needs review are judged again.</p>
       </div>
       {{end}}
 
       <div class="panel">
-        <h2>Past runs</h2>
+        <div class="row spread">
+          <h2>Past runs</h2>
+          <span class="muted">
+            {{if .Stats.Total}}{{pct .Stats.NexusAuto .Stats.Total}}% routed by Nexus Auto · {{.Stats.Total}} call(s) · {{.Stats.PromptTokens}}/{{.Stats.CompletionTokens}} tokens{{else}}No model calls yet{{end}}
+          </span>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Run</th><th>Status</th><th>Mode</th><th>Started</th><th>Cases</th><th>Calls</th><th>Duration</th><th></th></tr></thead>
