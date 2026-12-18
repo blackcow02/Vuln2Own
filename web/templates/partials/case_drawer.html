@@ -4,6 +4,7 @@
   <div class="row spread">
     <div class="row">
       <span class="badge {{sevClass .Detail.Severity}}">{{.Detail.Severity}}</span>
+      <span class="badge {{statusClass .Detail.Status}}">{{statusLabel .Detail.Status}}</span>
       {{if .Detail.KEV}}<span class="badge kev">{{icon "shield-alert"}} KEV</span>{{end}}
       {{if .Detail.Verdict.NeedsReview}}<span class="badge review">needs review</span>{{end}}
       {{if .Detail.Verdict.StaleRecord}}<span class="badge review">stale record</span>{{end}}
@@ -11,7 +12,7 @@
     <button class="close" onclick="document.getElementById('drawer').innerHTML=''" aria-label="Close">{{icon "x"}} Close</button>
   </div>
   <h1 style="margin-top:12px">{{if .Detail.CVE}}{{.Detail.CVE}}{{else}}{{.Detail.Title}}{{end}}</h1>
-  <p class="secondary">{{.Detail.Resource}}{{if .Detail.Service}} · {{.Detail.Service}}{{end}} · {{statusLabel .Detail.Status}}</p>
+  <p class="secondary">{{.Detail.Resource}}{{if .Detail.Service}} · {{.Detail.Service}}{{end}}</p>
 
   <dl class="kv">
     <dt>Package</dt><dd>{{packageOf .Detail.Title .Detail.Resource}}</dd>

@@ -103,6 +103,17 @@ func sevClass(s any) string {
 	}
 }
 
+func statusClass(s string) string {
+	switch s {
+	case "fixed_awaiting_scan":
+		return "awaiting"
+	case "resolved":
+		return "resolved"
+	default:
+		return ""
+	}
+}
+
 func statusLabel(s string) string {
 	switch s {
 	case "fixed_awaiting_scan":

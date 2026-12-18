@@ -42,7 +42,7 @@
           <td>{{if .Priority}}<span class="badge">{{.Priority}}</span>{{end}}</td>
           <td>{{if .KEV}}<span class="badge kev">KEV</span>{{else}}<span class="muted">—</span>{{end}}</td>
           <td>{{if .EPSS}}{{printf "%.2f" .EPSS}}{{else}}<span class="muted">—</span>{{end}}</td>
-          <td>{{statusLabel .Status}}</td>
+          <td><span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span></td>
         </tr>
       {{else}}
         <tr><td colspan="9" class="empty">No cases match these filters.</td></tr>
