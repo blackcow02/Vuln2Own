@@ -16,7 +16,7 @@
       {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
 
       {{if eq .User.Role "security"}}
-      <div class="panel">
+      <div class="panel" id="edit">
         <h2>Edit resource</h2>
         <form class="form-grid" method="post" action="/resources/container/{{.Image.Reference}}/edit" data-busy="Saving…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">

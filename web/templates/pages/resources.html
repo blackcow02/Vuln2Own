@@ -23,12 +23,12 @@
           <thead><tr><th>Image</th><th>Tag</th><th>Last scanned digest</th><th>Service</th><th></th></tr></thead>
           <tbody>
           {{range .Images}}
-            <tr class="clickable" hx-get="/resources/container/{{.Reference}}" hx-target="#drawer" hx-swap="innerHTML">
+            <tr class="clickable" data-href="/resources/container/{{.Reference}}" onclick="window.location=this.dataset.href">
               <td><strong>{{.Reference}}</strong></td>
               <td>{{.Tag}}</td>
               <td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td>
               <td>{{if .Service}}{{.Service}}{{else}}<span class="muted">—</span>{{end}}</td>
-              <td><a href="/resources/container/{{.Reference}}">Open</a></td>
+              <td>{{if eq $.User.Role "security"}}<a href="/resources/container/{{.Reference}}#edit">Edit</a>{{else}}<a href="/resources/container/{{.Reference}}">Open</a>{{end}}</td>
             </tr>
           {{else}}
             <tr><td colspan="5" class="empty">No tracked images yet. Scan or upload a report on Scans &amp; reports.</td></tr>
@@ -42,14 +42,14 @@
           <thead><tr><th>Host</th><th>IP</th><th>Team</th><th>Service</th><th>Environment</th><th>CMDB owner</th><th></th></tr></thead>
           <tbody>
           {{range .Hosts}}
-            <tr class="clickable" hx-get="/resources/server/{{.Hostname}}" hx-target="#drawer" hx-swap="innerHTML">
+            <tr class="clickable" data-href="/resources/server/{{.Hostname}}" onclick="window.location=this.dataset.href">
               <td><strong>{{.Hostname}}</strong></td>
               <td class="mono">{{.IP}}</td>
               <td>{{if .Team}}{{.Team}}{{else}}<span class="muted">—</span>{{end}}</td>
               <td>{{.Service}}</td>
               <td>{{.Environment}}</td>
               <td>{{if .OwnerName}}{{.OwnerName}} <span class="muted">{{.OwnerEmail}}</span>{{else}}<span class="badge review">no owner</span>{{end}}</td>
-              <td><a href="/resources/server/{{.Hostname}}">Open</a></td>
+              <td>{{if eq $.User.Role "security"}}<a href="/resources/server/{{.Hostname}}#edit">Edit</a>{{else}}<a href="/resources/server/{{.Hostname}}">Open</a>{{end}}</td>
             </tr>
           {{else}}
             <tr><td colspan="7" class="empty">No servers loaded.</td></tr>
