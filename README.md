@@ -123,6 +123,10 @@ The Fly.io image already bundles Trivy and warms the DB on first boot.
 
 ### Configuration
 
+Variables can be set in the shell or in a `.env` file in the working directory
+(loaded at startup; already-set environment variables win; `.env` is
+gitignored — copy `.env.example` to start).
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `FIREWORKS_API_KEY` | — | Fireworks key for Nexus Auto model calls |

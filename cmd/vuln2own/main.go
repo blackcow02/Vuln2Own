@@ -26,6 +26,11 @@ import (
 )
 
 func main() {
+	if path, err := loadDotEnv(); err != nil {
+		log.Printf("could not read %s: %v", path, err)
+	} else if path != "" {
+		log.Printf("loaded environment variables from %s (existing env wins)", path)
+	}
 	cfg := loadConfig()
 
 	st, err := store.Open(cfg.DBPath)

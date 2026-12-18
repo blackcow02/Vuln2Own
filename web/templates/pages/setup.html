@@ -22,10 +22,9 @@
         {{if .Status.ModelKeySet}}
         <p class="secondary">FIREWORKS_API_KEY is set. Triage runs call Nexus Auto and log every call.</p>
         {{else}}
-        <p class="secondary">Triage verdicts, fuzzy merges and team digests call the model. Set the key in the environment and restart Vuln2Own:</p>
-        <pre class="mono" style="background:var(--surface-2);padding:10px;border-radius:8px;overflow:auto">export FIREWORKS_API_KEY="&lt;your Fireworks key&gt;"
-./vuln2own</pre>
-        <p class="muted">Everything else — sign-in, uploads, scans, CrowdStrike imports, case views — works without a key.</p>
+        <p class="secondary">Triage verdicts, fuzzy merges and team digests call the model. Put the key in a <span class="mono">.env</span> file where you start Vuln2Own (or export it in the shell) and restart:</p>
+        <pre class="mono" style="background:var(--surface-2);padding:10px;border-radius:8px;overflow:auto">FIREWORKS_API_KEY=&lt;your Fireworks key&gt;</pre>
+        <p class="muted">A <span class="mono">.env</span> file in the working directory is loaded at startup; variables already set in the environment take precedence. Everything else — sign-in, uploads, scans, CrowdStrike imports, case views — works without a key.</p>
         {{end}}
       </div>
 
