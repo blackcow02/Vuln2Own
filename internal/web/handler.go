@@ -612,7 +612,6 @@ type vulnData struct {
 	Teams      []string
 	Severities []string
 	Query      string
-	Message    string
 	Error      string
 }
 
@@ -664,7 +663,6 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Teams:      h.teams(r.Context(), sess),
 		Severities: []string{"critical", "high", "medium", "low"},
 		Query:      vals.Encode(),
-		Message:    q.Get("msg"),
 		Error:      q.Get("error"),
 	}
 	// htmx filter/view requests swap only the results fragment; full page
@@ -693,23 +691,25 @@ func (h *Handler) bulkReassign(w http.ResponseWriter, r *http.Request) {
 	note := strings.TrimSpace(r.FormValue("note"))
 	ids := r.Form["case_id"]
 	ret := strings.TrimSpace(r.FormValue("return"))
-	dest := "/vulnerabilities?"
+	base := "/vulnerabilities"
 	if ret != "" {
-		dest = "/vulnerabilities?" + ret + "&"
+		base += "?" + ret
+	}
+	sep := "?"
+	if strings.Contains(base, "?") {
+		sep = "&"
 	}
 	if owner == "" || len(ids) == 0 {
-		http.Redirect(w, r, dest+"error="+url.QueryEscape("select at least one case and a team"), http.StatusSeeOther)
+		http.Redirect(w, r, base+sep+"error="+url.QueryEscape("select at least one case and a team"), http.StatusSeeOther)
 		return
 	}
-	done := 0
 	for _, id := range ids {
 		if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
-			http.Redirect(w, r, dest+"error="+url.QueryEscape("bulk reassign: "+err.Error()), http.StatusSeeOther)
+			http.Redirect(w, r, base+sep+"error="+url.QueryEscape("bulk reassign: "+err.Error()), http.StatusSeeOther)
 			return
 		}
-		done++
 	}
-	http.Redirect(w, r, dest+"msg="+url.QueryEscape(fmt.Sprintf("Reassigned %d case(s) to %s", done, owner)), http.StatusSeeOther)
+	http.Redirect(w, r, base, http.StatusSeeOther)
 }
 
 type caseDrawerData struct {

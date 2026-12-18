@@ -17,7 +17,6 @@
       </div>
 
       {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
 
       <form class="filters" hx-get="/vulnerabilities" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true" hx-trigger="change, submit">
         <input type="hidden" name="view" value="{{.View}}">
