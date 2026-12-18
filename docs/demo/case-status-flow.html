@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vuln2Own — Case Status Flow</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d0d0d; --s1:#1a1a19; --s2:#222220; --tx:#f0efec; --sec:#c3c2b7; --mut:#898781; --bd:rgba(255,255,255,.12); --acc:#3987e5; --good:#0ca30c; --warn:#fab219; --ser:#ec835a; --crit:#d03b3b; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 18px; background:var(--bg); color:var(--tx); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { color:var(--mut); margin:0 0 24px; font-size:13px; }
+  .diagram { display:flex; flex-direction:column; gap:6px; max-width:1100px; margin:0 auto; }
+  .row { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+  .node { border:1px solid var(--bd); border-radius:10px; padding:10px 14px; min-width:150px; text-align:center; background:var(--s1); }
+  .node .name { font-weight:650; font-size:14px; }
+  .node .code { font:11px ui-monospace,Menlo,Consolas,monospace; color:var(--mut); margin-top:2px; }
+  .node .desc { font-size:11px; color:var(--sec); margin-top:4px; }
+  .node.new { border-color:var(--acc); }
+  .node.open { border-color:var(--warn); }
+  .node.review { border-color:var(--ser); }
+  .node.retest { border-color:var(--acc); background:#16202c; }
+  .node.closed { border-color:var(--good); background:#0f1b0f; }
+  .node.notfix { border-color:var(--ser); background:#1f1916; }
+  .node.accept { border-color:var(--warn); background:#1f1c12; }
+  .arrow { color:var(--mut); font-size:12px; text-align:center; line-height:1.25; white-space:nowrap; }
+  .arrow b { display:block; color:var(--sec); font-weight:500; font-size:11px; }
+  .arrow .line { display:block; color:var(--acc); font-size:16px; }
+  .branch { margin-top:26px; display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .lane { border:1px dashed var(--bd); border-radius:12px; padding:14px; }
+  .lane h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); margin:0 0 10px; }
+  .down { text-align:center; color:var(--mut); font-size:12px; margin:14px 0 4px; }
+  .down b { color:var(--sec); font-weight:500; }
+  .legend { max-width:1100px; margin:28px auto 0; display:flex; gap:16px; flex-wrap:wrap; color:var(--mut); font-size:12px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .note { max-width:1100px; margin:16px auto 0; color:var(--mut); font-size:12px; }
+  @media (max-width:720px) { .branch { grid-template-columns:1fr; } .arrow { white-space:normal; } }
+</style>
+</head>
+<body>
+<h1>Vuln2Own — Case Status Flow (VRP-aligned)</h1>
+<p class="sub">"Close on re-test, not self-attestation" · Accepted is not remediated</p>
+
+<div class="diagram">
+  <div class="row">
+    <div class="node new"><div class="name">New</div><div class="code">new</div><div class="desc">discovered, no owner yet</div></div>
+    <div class="arrow"><b>triage assigns owner<br>or manual reassign</b><span class="line">→</span></div>
+    <div class="node open"><div class="name">Open</div><div class="code">open</div><div class="desc">acknowledged, team assigned</div></div>
+    <div class="arrow"><b>Start work</b><span class="line">→</span></div>
+    <div class="node review"><div class="name">Under Review</div><div class="code">under_review</div><div class="desc">owner working the issue</div></div>
+    <div class="arrow"><b>Mark fixed</b><span class="line">→</span></div>
+    <div class="node retest"><div class="name">Remediated · awaiting re-test</div><div class="code">fixed_awaiting_scan</div><div class="desc">not closed on self-attestation</div></div>
+    <div class="arrow"><b>clean re-test<br>(scan / import absence)</b><span class="line">→</span></div>
+    <div class="node closed"><div class="name">Verified · closed</div><div class="code">resolved</div><div class="desc">closed on re-test</div></div>
+  </div>
+
+  <div class="row">
+    <div class="arrow" style="margin-top:10px"><b>Undo mark fixed</b> <span class="line">↩</span> Remediated · awaiting re-test → Open</div>
+    <div class="arrow" style="margin-top:10px"><b>reopened finding</b> <span class="line">↩</span> Verified · closed → Open (or New if no team)</div>
+  </div>
+
+  <div class="down">from <b>Open</b> or <b>Under Review</b> — when remediation is not possible / risk is accepted</div>
+
+  <div class="branch">
+    <div class="lane">
+      <h2>Cannot remediate path</h2>
+      <div class="row">
+        <div class="node notfix"><div class="name">Not fixable</div><div class="code">not_fixable</div><div class="desc">no fix / EOL / vendor won't fix</div></div>
+        <div class="arrow"><b>Fix available</b><span class="line">→</span></div>
+        <div class="node open"><div class="name">Open</div><div class="code">open</div><div class="desc">back to remediation</div></div>
+      </div>
+      <div class="down">from <b>Not fixable</b> — IT Security accepts the risk</div>
+      <div class="row">
+        <div class="node notfix"><div class="name">Not fixable</div></div>
+        <div class="arrow"><b>Accept risk</b><span class="line">→</span></div>
+        <div class="node accept"><div class="name">Accepted risk</div><div class="code">accepted_risk</div><div class="desc">not remediated; not closed</div></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <h2>Direct acceptance path</h2>
+      <div class="row">
+        <div class="node open"><div class="name">Open / Under Review</div></div>
+        <div class="arrow"><b>Accept risk (IT Security)</b><span class="line">→</span></div>
+        <div class="node accept"><div class="name">Accepted risk</div><div class="code">accepted_risk</div><div class="desc">time-bound acceptance; periodic review (future)</div></div>
+      </div>
+      <div class="down">IT Security can revoke acceptance</div>
+      <div class="row">
+        <div class="node accept"><div class="name">Accepted risk</div></div>
+        <div class="arrow"><b>Revoke acceptance</b><span class="line">→</span></div>
+        <div class="node open"><div class="name">Open</div><div class="code">open</div><div class="desc">remediation resumes</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i class="dot" style="background:var(--acc)"></i> New / re-test</span>
+  <span><i class="dot" style="background:var(--warn)"></i> Open / accepted risk</span>
+  <span><i class="dot" style="background:var(--ser)"></i> Under review / not fixable</span>
+  <span><i class="dot" style="background:var(--good)"></i> Verified · closed</span>
+</div>
+<div class="note">
+  Current filter = everything except <b>Verified · closed</b> (includes New, Open, Under Review, Remediated · awaiting re-test,
+  Not fixable, Accepted risk). A clean scan/import resolves all-findings-resolved cases <b>except Accepted risk</b>
+  (accepted is not remediated). New cases start as <b>New</b>; triage or manual reassign moves them to <b>Open</b>.
+</div>
+</body>
+</html>
