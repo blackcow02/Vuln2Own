@@ -7,6 +7,7 @@ type ImportSummary struct {
 	ID            string    `json:"id"`
 	Source        string    `json:"source"`
 	Filename      string    `json:"filename"`
+	Mode          string    `json:"mode"` // complete | partial
 	SHA256        string    `json:"sha256"`
 	UploadedBy    int64     `json:"uploaded_by,omitempty"`
 	Status        string    `json:"status"` // processing | done | held | failed
@@ -18,6 +19,18 @@ type ImportSummary struct {
 	RejectedCount int       `json:"rejected_count"`
 	Calls         int       `json:"calls"`
 	CreatedAt     time.Time `json:"created_at"`
+}
+
+// ImportEventView is a finding event recorded by an import (for example a
+// finding resolved because it was absent from a complete export).
+type ImportEventView struct {
+	FindingID string    `json:"finding_id"`
+	CaseID    string    `json:"case_id,omitempty"`
+	Asset     string    `json:"asset,omitempty"`
+	CVE       string    `json:"cve,omitempty"`
+	Kind      string    `json:"kind"`
+	Note      string    `json:"note,omitempty"`
+	At        time.Time `json:"at"`
 }
 
 // MergeDecisionView is one recorded merge decision (code or model).
@@ -40,11 +53,12 @@ type ImportRejectedRow struct {
 	Reason    string `json:"reason"`
 }
 
-// ImportDetail is an import with its merge decisions, review queue and
-// rejected rows.
+// ImportDetail is an import with its merge decisions, review queue, rejected
+// rows and the findings it resolved.
 type ImportDetail struct {
 	ImportSummary
 	MergeDecisions []MergeDecisionView `json:"merge_decisions"`
 	ReviewQueue    []MergeDecisionView `json:"review_queue"`
 	RejectedRows   []ImportRejectedRow `json:"rejected_rows"`
+	Resolved       []ImportEventView   `json:"resolved"`
 }

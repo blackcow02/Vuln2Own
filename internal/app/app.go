@@ -328,12 +328,13 @@ func (a *App) UpdateUserTimezone(ctx context.Context, userID int64, timezone str
 	return a.store.UpdateUserTimezone(ctx, userID, timezone)
 }
 
-// ImportCrowdStrike parses and applies a CrowdStrike CSV export.
-func (a *App) ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64) (core.ImportSummary, error) {
+// ImportCrowdStrike parses and applies a CrowdStrike CSV export. mode is
+// "complete", "partial" or ""/"auto" (filename containing "partial").
+func (a *App) ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64, mode string) (core.ImportSummary, error) {
 	if a.importer == nil {
 		return core.ImportSummary{}, core.ErrUnavailable
 	}
-	return a.importer.Import(ctx, filename, data, uploadedBy)
+	return a.importer.Import(ctx, filename, data, uploadedBy, mode)
 }
 
 // ConfirmImport applies a held import.

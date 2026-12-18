@@ -115,17 +115,25 @@
           <label class="grow">CrowdStrike KEV CSV export
             <input type="file" name="file" accept=".csv" required>
           </label>
+          <label>Report type
+            <select name="mode">
+              <option value="auto" selected>Auto (filename contains "partial" → partial)</option>
+              <option value="complete">Complete — current state (resolve missing resources)</option>
+              <option value="partial">Partial — add or update only</option>
+            </select>
+          </label>
           <button type="submit" class="primary">{{icon "upload"}} Import CSV</button>
         </form>
-        <p class="muted" style="margin-top:8px">Expected columns: Hostname, Asset criticality, Vulnerability ID, ExPRT rating, CVSS severity, Exploit status, Remediation, Vulnerable product versions, Vulnerability confidence, Days open.</p>
+        <p class="muted" style="margin-top:8px">Expected columns: Hostname, Asset criticality, Vulnerability ID, ExPRT rating, CVSS severity, Exploit status, Remediation, Vulnerable product versions, Vulnerability confidence, Days open. A <strong>complete</strong> import treats the file as the current state: findings/resources no longer present are resolved (with the reason recorded in case history). A <strong>partial</strong> import only adds or updates rows.</p>
         <div class="table-wrap" style="margin-top:12px">
           <table>
-            <thead><tr><th>When</th><th>File</th><th>Status</th><th>Rows</th><th>New</th><th>Resolved</th><th>Merged</th><th>Review</th><th>Rejected</th><th>Calls</th><th></th></tr></thead>
+            <thead><tr><th>When</th><th>File</th><th>Mode</th><th>Status</th><th>Rows</th><th>New</th><th>Resolved</th><th>Merged</th><th>Review</th><th>Rejected</th><th>Calls</th><th></th></tr></thead>
             <tbody>
             {{range .Imports}}
               <tr>
                 <td>{{fmtTime .CreatedAt $.Timezone}}</td>
                 <td><strong>{{.Filename}}</strong></td>
+                <td><span class="badge">{{.Mode}}</span></td>
                 <td><span class="badge {{if eq .Status "done"}}resolved{{else if eq .Status "held"}}review{{else if eq .Status "failed"}}critical{{end}}">{{.Status}}</span></td>
                 <td>{{.RowCount}}</td>
                 <td>{{.NewCount}}</td>
@@ -137,7 +145,7 @@
                 <td><a href="/imports/{{.ID}}">Open</a></td>
               </tr>
             {{else}}
-              <tr><td colspan="11" class="empty">No imports yet.</td></tr>
+              <tr><td colspan="12" class="empty">No imports yet.</td></tr>
             {{end}}
             </tbody>
           </table>

@@ -78,9 +78,12 @@ Demo flow:
    (or scan an image if `trivy` is installed). Findings become cases.
    Or import the synthetic CrowdStrike exports in order:
    `data/synthetic/crowdstrike-2026-12-01.csv`, `-12-05.csv`, `-12-12.csv`
-   (and try `-12-12-partial.csv` to see the partial-export guard hold an
-   import). Open an import to read its merge decisions, undo one, or confirm a
-   held import.
+   (complete — missing resources are resolved with the reason recorded in case
+   history). Import `-12-12-partial.csv` to see **partial** mode (filename
+   contains `partial`, or pick it in the Report type dropdown): rows are added
+   or updated and nothing is resolved. Open an import to read its merge
+   decisions, resolved findings and reasons, undo a merge, or confirm a held
+   import.
 3. **Triage runs** → Start triage run and watch the wall fill over SSE.
 4. **Vulnerabilities** → open a case, read the evidence and reasoning, reassign
    or mark fixed.

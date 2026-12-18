@@ -1,0 +1,1 @@
+ALTER TABLE imports ADD COLUMN mode TEXT NOT NULL DEFAULT 'complete';

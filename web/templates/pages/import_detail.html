@@ -8,7 +8,7 @@
       <div class="page-head">
         <div>
           <h1>Import · {{.Detail.Filename}}</h1>
-          <p class="muted mono">{{.Detail.ID}} · sha256 {{shortDigest .Detail.SHA256}} · {{fmtTime .Detail.CreatedAt .Timezone}}</p>
+          <p class="muted mono">{{.Detail.ID}} · mode {{.Detail.Mode}} · sha256 {{shortDigest .Detail.SHA256}} · {{fmtTime .Detail.CreatedAt .Timezone}}</p>
         </div>
         <a class="btn" href="/scans">Back to Scans &amp; reports</a>
       </div>
@@ -22,6 +22,36 @@
         <div class="tile"><div class="label">Merged by model</div><div class="value">{{.Detail.MergedCount}}</div><div class="sub">{{.Detail.ReviewCount}} in review · {{.Detail.Calls}} call(s)</div></div>
         <div class="tile"><div class="label">Rejected rows</div><div class="value">{{.Detail.RejectedCount}}</div><div class="sub">kept with a reason</div></div>
       </div>
+
+      {{if eq .Detail.Mode "partial"}}
+      <div class="panel">
+        <h2>Partial import</h2>
+        <p class="secondary">This import was applied as <strong>partial</strong>: rows were added or updated, and nothing was resolved. Findings missing from this file stay as they were.</p>
+      </div>
+      {{end}}
+
+      {{if .Detail.Resolved}}
+      <div class="panel">
+        <h2>Resolved by this import ({{len .Detail.Resolved}})</h2>
+        <p class="muted">Findings absent from this complete export were resolved; the reason is also recorded in each case's history.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Resource</th><th>CVE</th><th>Finding</th><th>Reason</th><th>When</th></tr></thead>
+            <tbody>
+            {{range .Detail.Resolved}}
+              <tr>
+                <td><strong>{{.Asset}}</strong></td>
+                <td>{{.CVE}}</td>
+                <td class="mono">{{shortDigest .FindingID}}</td>
+                <td>{{.Note}}</td>
+                <td>{{fmtTime .At $.Timezone}}</td>
+              </tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {{end}}
 
       {{if eq .Detail.Status "held"}}
       <div class="panel">

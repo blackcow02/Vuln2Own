@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/enrich"
@@ -37,9 +38,18 @@ func New(st *store.Store, model Model, feeds *enrich.Feeds) *Importer {
 }
 
 // Import parses and applies a CrowdStrike KEV-format CSV export.
-func (im *Importer) Import(ctx context.Context, filename string, data []byte, uploadedBy int64) (core.ImportSummary, error) {
+//
+// mode is "complete", "partial" or ""/"auto". In auto mode a filename
+// containing "partial" is treated as partial. A partial import adds or updates
+// findings and never resolves findings missing from the file; a complete
+// import applies the current-state rule (absent resources are resolved).
+func (im *Importer) Import(ctx context.Context, filename string, data []byte, uploadedBy int64, mode string) (core.ImportSummary, error) {
 	if len(data) == 0 {
 		return core.ImportSummary{}, fmt.Errorf("%w: empty file", core.ErrInvalid)
+	}
+	resolvedMode, err := resolveImportMode(filename, mode)
+	if err != nil {
+		return core.ImportSummary{}, err
 	}
 	sum := sha256.Sum256(data)
 	sha := hex.EncodeToString(sum[:])
@@ -62,6 +72,7 @@ func (im *Importer) Import(ctx context.Context, filename string, data []byte, up
 		ID:         id,
 		Source:     string(core.SourceCrowdStrike),
 		Filename:   filename,
+		Mode:       resolvedMode,
 		SHA256:     sha,
 		UploadedBy: uploadedBy,
 		Status:     "processing",
@@ -108,6 +119,27 @@ func (im *Importer) Confirm(ctx context.Context, id string) (core.ImportSummary,
 		return core.ImportSummary{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
 	}
 	return im.apply(ctx, rec, rows, hosts, true)
+}
+
+// resolveImportMode normalises the requested import mode. "auto" (or empty)
+// treats a filename containing "partial" as partial, everything else as
+// complete.
+func resolveImportMode(filename, mode string) (string, error) {
+	m := strings.ToLower(strings.TrimSpace(mode))
+	switch m {
+	case "":
+		m = "auto"
+	case "complete", "partial", "auto":
+	default:
+		return "", fmt.Errorf("%w: unknown import mode %q (use complete or partial)", core.ErrInvalid, mode)
+	}
+	if m == "auto" {
+		if strings.Contains(strings.ToLower(filename), "partial") {
+			return "partial", nil
+		}
+		return "complete", nil
+	}
+	return m, nil
 }
 
 const guardMaxMissingHostShare = 0.20
@@ -158,7 +190,9 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 	}
 
 	// Partial-export guard first: hold before any model call or state change.
-	if !skipGuard && len(prevHosts) > 0 {
+	// Partial imports add/update only, so they never hold or resolve.
+	partial := rec.Mode == "partial"
+	if !partial && !skipGuard && len(prevHosts) > 0 {
 		missing := 0
 		for h := range prevHosts {
 			if !currentHosts[h] {
@@ -318,6 +352,7 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 	outcome := Reconcile(prevStates, prevHosts, currentEntries, currentHosts, ReconcileOptions{
 		ImportID:            rec.ID,
 		MaxMissingHostShare: 1.0, // guard already applied above
+		Partial:             partial,
 	})
 	if outcome.Held {
 		rec.Status = "held"
@@ -329,6 +364,8 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		return importToSummary(rec), nil
 	}
 
+	importLabel := fmt.Sprintf("%s import %q", rec.Mode, rec.Filename)
+
 	// Apply still-open, resolved, reopened and new.
 	for _, id := range outcome.StillOpen {
 		if _, ok := prevByID[id]; !ok {
@@ -337,8 +374,10 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		if err := im.store.TouchFindingLastSeen(ctx, id, now); err != nil {
 			return core.ImportSummary{}, err
 		}
+		caseID, _ := im.store.GetCaseIDForFinding(ctx, id)
 		_ = im.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: id, ImportID: rec.ID, Kind: "still_open", At: now,
+			FindingID: id, CaseID: caseID, ImportID: rec.ID, Kind: "still_open",
+			Note: "still reported in " + importLabel, At: now,
 		})
 	}
 
@@ -354,7 +393,7 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		}); err != nil {
 			return core.ImportSummary{}, err
 		}
-		primaryCaseID, err := im.ensureCase(ctx, primary, now, rec.ID)
+		primaryCaseID, err := im.ensureCase(ctx, primary, now, rec.ID, "")
 		if err != nil {
 			return core.ImportSummary{}, err
 		}
@@ -362,7 +401,8 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 			return core.ImportSummary{}, err
 		}
 		_ = im.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: f.ID, CaseID: primaryCaseID, ImportID: rec.ID, Kind: "still_open", At: now,
+			FindingID: f.ID, CaseID: primaryCaseID, ImportID: rec.ID, Kind: "still_open",
+			Note: "merged variant reported in " + importLabel, At: now,
 		})
 	}
 
@@ -370,10 +410,15 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		if err := im.store.UpdateFindingStatus(ctx, id, "resolved", &now, rec.ID); err != nil {
 			return core.ImportSummary{}, err
 		}
+		note := fmt.Sprintf("no longer reported in complete import %q", rec.Filename)
+		if prev, ok := prevByID[id]; ok && !currentHosts[prev.Finding.Asset] {
+			note = fmt.Sprintf("host %s no longer appears in complete import %q", prev.Finding.Asset, rec.Filename)
+		}
+		caseID, _ := im.store.GetCaseIDForFinding(ctx, id)
 		_ = im.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: id, ImportID: rec.ID, Kind: "resolved", At: now,
+			FindingID: id, CaseID: caseID, ImportID: rec.ID, Kind: "resolved", Note: note, At: now,
 		})
-		if caseID, err := im.store.GetCaseIDForFinding(ctx, id); err == nil {
+		if caseID != "" {
 			if err := im.resolveCaseIfAllResolved(ctx, caseID); err != nil {
 				return core.ImportSummary{}, err
 			}
@@ -395,13 +440,14 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		if err := im.store.TouchFindingLastSeen(ctx, prev.ID, now); err != nil {
 			return core.ImportSummary{}, err
 		}
-		_ = im.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: prev.ID, ImportID: rec.ID, Kind: "reopened", At: now,
-		})
-		caseID, err := im.ensureCase(ctx, f, now, rec.ID)
+		caseID, err := im.ensureCase(ctx, f, now, rec.ID, "")
 		if err != nil {
 			return core.ImportSummary{}, err
 		}
+		_ = im.store.AddFindingEvent(ctx, store.FindingEvent{
+			FindingID: prev.ID, CaseID: caseID, ImportID: rec.ID, Kind: "reopened",
+			Note: "reappeared in " + importLabel, At: now,
+		})
 		_ = im.store.UpdateCaseStatus(ctx, caseID, "open")
 	}
 
@@ -415,7 +461,7 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		}); err != nil {
 			return core.ImportSummary{}, err
 		}
-		if _, err := im.ensureCase(ctx, f, now, rec.ID); err != nil {
+		if _, err := im.ensureCase(ctx, f, now, rec.ID, "first seen in "+importLabel); err != nil {
 			return core.ImportSummary{}, err
 		}
 	}
@@ -457,7 +503,7 @@ func (im *Importer) resolveCaseIfAllResolved(ctx context.Context, caseID string)
 	return im.store.UpdateCaseStatus(ctx, caseID, "resolved")
 }
 
-func (im *Importer) ensureCase(ctx context.Context, f core.Finding, now time.Time, importID string) (string, error) {
+func (im *Importer) ensureCase(ctx context.Context, f core.Finding, now time.Time, importID, note string) (string, error) {
 	caseID := "case-" + f.ID
 	if key := merge.ExactKey(f); key != "" {
 		sum := sha256.Sum256([]byte(key))
@@ -486,12 +532,23 @@ func (im *Importer) ensureCase(ctx context.Context, f core.Finding, now time.Tim
 			return "", err
 		}
 		_ = im.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: f.ID, CaseID: caseID, ImportID: importID, Kind: "new", At: now,
+			FindingID: f.ID, CaseID: caseID, ImportID: importID, Kind: "new", Note: note, At: now,
 		})
 	} else if severityRank(f.Severity) > severityRank(existing.Severity) {
 		if err := im.store.UpdateCaseSeverity(ctx, caseID, f.Severity); err != nil {
 			return "", err
 		}
+	}
+	if _, err := im.store.GetFinding(ctx, f.ID); errors.Is(err, core.ErrNotFound) {
+		// The finding may be an incoming row that has not been stored yet (for
+		// example the primary side of a fuzzy merge between two new rows).
+		if err := im.store.UpsertFinding(ctx, store.FindingRecord{
+			Finding: f, Status: "open", FirstSeenAt: now, LastSeenAt: now,
+		}); err != nil {
+			return "", err
+		}
+	} else if err != nil {
+		return "", err
 	}
 	if err := im.store.LinkFindingToCase(ctx, caseID, f.ID); err != nil {
 		return "", err
@@ -555,6 +612,25 @@ func (im *Importer) Get(ctx context.Context, id string) (core.ImportDetail, erro
 			detail.ReviewQueue = append(detail.ReviewQueue, v)
 		}
 	}
+
+	events, err := im.store.ListFindingEventsByImport(ctx, id)
+	if err != nil {
+		return core.ImportDetail{}, err
+	}
+	for _, ev := range events {
+		if ev.Kind != "resolved" {
+			continue
+		}
+		detail.Resolved = append(detail.Resolved, core.ImportEventView{
+			FindingID: ev.FindingID,
+			CaseID:    ev.CaseID,
+			Asset:     ev.Asset,
+			CVE:       ev.CVE,
+			Kind:      ev.Kind,
+			Note:      ev.Note,
+			At:        ev.At,
+		})
+	}
 	return detail, nil
 }
 
@@ -585,7 +661,7 @@ func (im *Importer) UndoMerge(ctx context.Context, decisionID string) error {
 		if err := im.store.UnlinkFindingFromCase(ctx, fid); err != nil {
 			return err
 		}
-		if _, err := im.ensureCase(ctx, rec.Finding, now, d.ImportID); err != nil {
+		if _, err := im.ensureCase(ctx, rec.Finding, now, d.ImportID, "merge undone"); err != nil {
 			return err
 		}
 	}
@@ -597,6 +673,7 @@ func importToSummary(r store.ImportRecord) core.ImportSummary {
 		ID:            r.ID,
 		Source:        r.Source,
 		Filename:      r.Filename,
+		Mode:          r.Mode,
 		SHA256:        r.SHA256,
 		UploadedBy:    r.UploadedBy,
 		Status:        r.Status,

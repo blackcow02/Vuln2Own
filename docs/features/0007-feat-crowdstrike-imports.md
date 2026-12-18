@@ -36,6 +36,17 @@ Two real exports were reviewed:
 - [x] Tests for parser, gensynth, import sequence, duplicate, undo, held/confirm; live smoke test through the UI with Nexus fuzzy merge (Dec 12: 2 merged, 3 resolved, 1 new, 1 reopened)
 - [x] Docs updated (design, README, tasks)
 
+## Import modes and drop-off history
+
+- **Complete** import: the file is the current state; findings/resources no
+  longer present are resolved (with the >20% missing-host guard). Each resolved
+  finding records why in its case history (`no longer reported in complete
+  import "<file>"` or `host <host> no longer appears in complete import
+  "<file>"`) and the import detail lists all resolved findings and reasons.
+- **Partial** import: add or update only — no guard, nothing resolved; mode is
+  chosen on upload or inferred from a filename containing `partial`.
+- Stored on `imports.mode` (migration 0005) and shown in import history/detail.
+
 ## Notes
 
 Live smoke run with the synthetic exports produced: Dec 1 → 9 new; Dec 5 → 2

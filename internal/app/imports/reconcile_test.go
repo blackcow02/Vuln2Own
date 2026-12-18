@@ -169,3 +169,26 @@ func TestReconcile(t *testing.T) {
 		})
 	}
 }
+
+func TestReconcilePartialAddsAndUpdatesOnly(t *testing.T) {
+	prev := []FindingState{{ID: "f1", Key: "k1", Host: "h1", Status: "open"}, {ID: "f2", Key: "k2", Host: "h1", Status: "resolved"}}
+	prevHosts := map[string]bool{"h1": true, "h2": true}
+	current := []IncomingFinding{{ID: "f1", Key: "k1", Host: "h1"}, {ID: "f3", Key: "k3", Host: "h1"}, {ID: "f2b", Key: "k2", Host: "h1"}}
+	currentHosts := map[string]bool{"h1": true} // h2 missing -> would trip guard in complete mode
+	out := Reconcile(prev, prevHosts, current, currentHosts, ReconcileOptions{ImportID: "imp", Partial: true})
+	if out.Held {
+		t.Fatalf("partial reconcile should not hold: %+v", out)
+	}
+	if len(out.Resolved) != 0 {
+		t.Fatalf("partial reconcile resolved %v, want none", out.Resolved)
+	}
+	if len(out.StillOpen) != 1 || out.StillOpen[0] != "f1" {
+		t.Fatalf("still open = %v", out.StillOpen)
+	}
+	if len(out.New) != 1 || out.New[0] != "f3" {
+		t.Fatalf("new = %v", out.New)
+	}
+	if len(out.Reopened) != 1 || out.Reopened[0] != "f2b" {
+		t.Fatalf("reopened = %v", out.Reopened)
+	}
+}

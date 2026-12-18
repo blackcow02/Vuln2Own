@@ -76,6 +76,44 @@ func (s *Store) UnlinkFindingFromCase(ctx context.Context, findingID string) err
 	return nil
 }
 
+// FindingEventRow is a finding event joined with its finding's asset and CVE.
+type FindingEventRow struct {
+	FindingID string
+	CaseID    string
+	Asset     string
+	CVE       string
+	Kind      string
+	Note      string
+	At        time.Time
+}
+
+// ListFindingEventsByImport returns the finding events recorded by an import,
+// oldest first.
+func (s *Store) ListFindingEventsByImport(ctx context.Context, importID string) ([]FindingEventRow, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT fe.finding_id, COALESCE(fe.case_id, ''), COALESCE(f.asset, ''), COALESCE(f.cve, ''), fe.kind, fe.note, fe.created_at
+		FROM finding_events fe
+		LEFT JOIN findings f ON f.id = fe.finding_id
+		WHERE fe.import_id = ?
+		ORDER BY fe.id`, importID)
+	if err != nil {
+		return nil, fmt.Errorf("list import events: %w", err)
+	}
+	defer rows.Close()
+	var out []FindingEventRow
+	for rows.Next() {
+		var (
+			ev FindingEventRow
+			at string
+		)
+		if err := rows.Scan(&ev.FindingID, &ev.CaseID, &ev.Asset, &ev.CVE, &ev.Kind, &ev.Note, &at); err != nil {
+			return nil, err
+		}
+		ev.At, _ = parseTime(at)
+		out = append(out, ev)
+	}
+	return out, rows.Err()
+}
+
 // GetCaseIDForFinding returns the case a finding is linked to.
 func (s *Store) GetCaseIDForFinding(ctx context.Context, findingID string) (string, error) {
 	var caseID string

@@ -15,6 +15,7 @@ type ImportRecord struct {
 	ID            string
 	Source        string
 	Filename      string
+	Mode          string // complete | partial
 	SHA256        string
 	UploadedBy    int64
 	Status        string
@@ -44,16 +45,20 @@ func (s *Store) CreateImport(ctx context.Context, rec ImportRecord) error {
 	if createdAt.IsZero() {
 		createdAt = time.Now()
 	}
+	mode := rec.Mode
+	if mode == "" {
+		mode = "complete"
+	}
 	var uploadedBy any
 	if rec.UploadedBy != 0 {
 		uploadedBy = rec.UploadedBy
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO imports (
-		id, source, filename, sha256, uploaded_by, status,
+		id, source, filename, mode, sha256, uploaded_by, status,
 		row_count, new_count, resolved_count, merged_count, review_count, rejected_count,
 		calls, created_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rec.ID, rec.Source, rec.Filename, rec.SHA256, uploadedBy, rec.Status,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.ID, rec.Source, rec.Filename, mode, rec.SHA256, uploadedBy, rec.Status,
 		rec.RowCount, rec.NewCount, rec.ResolvedCount, rec.MergedCount, rec.ReviewCount, rec.RejectedCount,
 		rec.Calls, formatTime(createdAt),
 	)
@@ -75,7 +80,7 @@ func (s *Store) GetImportBySHA256(ctx context.Context, sha string) (ImportRecord
 
 func (s *Store) getImport(ctx context.Context, where string, arg any) (ImportRecord, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT
-		id, source, filename, sha256, uploaded_by, status,
+		id, source, filename, mode, sha256, uploaded_by, status,
 		row_count, new_count, resolved_count, merged_count, review_count, rejected_count,
 		calls, created_at
 		FROM imports `+where, arg)
@@ -92,7 +97,7 @@ func (s *Store) getImport(ctx context.Context, where string, arg any) (ImportRec
 // ListImports returns all imports, newest first.
 func (s *Store) ListImports(ctx context.Context) ([]ImportRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT
-		id, source, filename, sha256, uploaded_by, status,
+		id, source, filename, mode, sha256, uploaded_by, status,
 		row_count, new_count, resolved_count, merged_count, review_count, rejected_count,
 		calls, created_at
 		FROM imports ORDER BY created_at DESC, id DESC`)
@@ -175,7 +180,7 @@ func scanImport(row rowScanner) (ImportRecord, error) {
 		createdAt  string
 	)
 	if err := row.Scan(
-		&rec.ID, &rec.Source, &rec.Filename, &rec.SHA256, &uploadedBy, &rec.Status,
+		&rec.ID, &rec.Source, &rec.Filename, &rec.Mode, &rec.SHA256, &uploadedBy, &rec.Status,
 		&rec.RowCount, &rec.NewCount, &rec.ResolvedCount, &rec.MergedCount, &rec.ReviewCount, &rec.RejectedCount,
 		&rec.Calls, &createdAt,
 	); err != nil {

@@ -23,6 +23,16 @@ current state of every host it covers:
   in the export, the issue is treated as addressed.
 - A resolved finding reported again → reopened, keeping its full history.
 
+**Import modes.** Each import is either **complete** (the file is the current
+state; the rule above applies) or **partial** (add or update only: rows are
+added, updated or reopened, findings absent from the file are left untouched,
+and the partial-export guard does not apply). The uploader picks the mode, or
+leaves it on auto, where a filename containing `partial` is treated as
+partial. When a complete import resolves a finding, the finding event records
+why (`no longer reported in complete import "<file>"`, or
+`host <host> no longer appears in complete import "<file>"`) and is linked to
+the case so it shows in the case history and the import detail.
+
 Guard against partial exports: if an import is missing more than a set share
 (default 20%) of the hosts in the previous one, it is held for confirmation
 before anything is resolved. A merged case is resolved only when every

@@ -159,14 +159,19 @@ partial-export guard); fuzzy merges are auditable and reversible. **Decisions:**
 
 **As built (CrowdStrike imports):** `internal/app/imports.Importer` applies a
 CrowdStrike KEV CSV: SHA-256 duplicate rejection, row audit (including
-rejected rows), partial-export guard (import held, nothing changed until
-confirmed), exact matching via `Reconcile`, fuzzy merge through Nexus for
-unmatched rows (high-confidence applied and undoable, medium/low in the review
-queue), current-state updates (still open, new, resolved, reopened), case
-creation/reuse with KEV/EPSS enrichment, `finding_events`, and import history
-with merge decisions and undo. `ConfirmImport` re-applies a held import with
-the guard disabled. Uploads are on Scans & reports (`POST /imports`) and in
-the API (`/api/v1/imports`, `/api/v1/merges/{id}/undo`).
+rejected rows), **import modes** — `complete` (current-state rule: absent
+findings/resources are resolved, with a partial-export guard that holds the
+import when >20% of previous hosts are missing) or `partial` (add or update
+only: no guard, nothing resolved) — exact matching via `Reconcile`, fuzzy
+merge through Nexus for unmatched rows (high-confidence applied and undoable,
+medium/low in the review queue), current-state updates (still open, new,
+resolved, reopened), case creation/reuse with KEV/EPSS enrichment,
+`finding_events` (including the reason a finding dropped off on a complete
+import, linked to the case history), and import history with merge decisions
+and undo. Mode is chosen on upload or inferred from the filename (`partial` →
+partial) when left on auto. `ConfirmImport` re-applies a held import with the
+guard disabled. Uploads are on Scans & reports (`POST /imports`) and in the
+API (`/api/v1/imports`, `/api/v1/merges/{id}/undo`).
 
 **As built (Slice 4):**
 - `internal/app/evidence` — `LoadWorld` reads the synthetic CMDB, directory,

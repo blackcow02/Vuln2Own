@@ -32,7 +32,7 @@ type Service interface {
 	InstallScanner(ctx context.Context, name string) error
 	SetupStatus(ctx context.Context) (SetupStatus, error)
 	DismissSetup(ctx context.Context) error
-	ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64) (ImportSummary, error)
+	ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64, mode string) (ImportSummary, error)
 	ConfirmImport(ctx context.Context, id string) (ImportSummary, error)
 	ListImports(ctx context.Context) ([]ImportSummary, error)
 	GetImport(ctx context.Context, id string) (ImportDetail, error)

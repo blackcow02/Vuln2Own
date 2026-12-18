@@ -270,7 +270,7 @@ func (h *handler) importCrowdStrike(w http.ResponseWriter, r *http.Request) {
 	if v := strings.TrimSpace(r.FormValue("filename")); v != "" {
 		filename = v
 	}
-	summary, err := h.svc.ImportCrowdStrike(r.Context(), filename, data, sess.User.ID)
+	summary, err := h.svc.ImportCrowdStrike(r.Context(), filename, data, sess.User.ID, r.FormValue("mode"))
 	if err != nil {
 		writeCoreError(w, err)
 		return

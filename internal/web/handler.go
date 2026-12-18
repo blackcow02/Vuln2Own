@@ -1482,7 +1482,7 @@ func (h *Handler) importSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/scans?error="+url.QueryEscape("could not read file"), http.StatusSeeOther)
 		return
 	}
-	summary, err := h.svc.ImportCrowdStrike(r.Context(), header.Filename, data, sess.User.ID)
+	summary, err := h.svc.ImportCrowdStrike(r.Context(), header.Filename, data, sess.User.ID, r.FormValue("mode"))
 	if err != nil {
 		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return

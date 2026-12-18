@@ -103,7 +103,7 @@ func TestImportSequence(t *testing.T) {
 	imp, st, _ := setup(t)
 
 	// Dec 1: everything is new.
-	s1, err := imp.Import(ctx, "crowdstrike-2026-12-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0)
+	s1, err := imp.Import(ctx, "crowdstrike-2026-12-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0, "complete")
 	if err != nil {
 		t.Fatalf("import dec 1: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestImportSequence(t *testing.T) {
 	}
 
 	// Dec 5: 2 new, hr-db-01 finding resolved, rest still open.
-	s2, err := imp.Import(ctx, "crowdstrike-2026-12-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0)
+	s2, err := imp.Import(ctx, "crowdstrike-2026-12-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0, "complete")
 	if err != nil {
 		t.Fatalf("import dec 5: %v", err)
 	}
@@ -121,12 +121,12 @@ func TestImportSequence(t *testing.T) {
 	}
 
 	// Duplicate file is caught by SHA-256.
-	if _, err := imp.Import(ctx, "crowdstrike-2026-12-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0); !errors.Is(err, core.ErrConflict) {
+	if _, err := imp.Import(ctx, "crowdstrike-2026-12-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0, "complete"); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("duplicate err = %v, want ErrConflict", err)
 	}
 
 	// Dec 12: 2 fuzzy merges (high), 1 review (medium), 3 resolved, 1 reopened, 1 new.
-	s3, err := imp.Import(ctx, "crowdstrike-2026-12-12.csv", readSynthetic(t, "crowdstrike-2026-12-12.csv"), 0)
+	s3, err := imp.Import(ctx, "crowdstrike-2026-12-12.csv", readSynthetic(t, "crowdstrike-2026-12-12.csv"), 0, "complete")
 	if err != nil {
 		t.Fatalf("import dec 12: %v", err)
 	}
@@ -236,14 +236,14 @@ func TestImportWithoutModelFallsBackToExact(t *testing.T) {
 	t.Cleanup(func() { _ = st.Close() })
 	imp := New(st, failingModel{}, nil)
 
-	s1, err := imp.Import(ctx, "dec-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0)
+	s1, err := imp.Import(ctx, "dec-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0, "complete")
 	if err != nil {
 		t.Fatalf("import with failing model: %v", err)
 	}
 	if s1.Status != "done" || s1.NewCount != 9 || s1.MergedCount != 0 {
 		t.Fatalf("summary = %+v", s1)
 	}
-	s2, err := imp.Import(ctx, "dec-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0)
+	s2, err := imp.Import(ctx, "dec-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0, "complete")
 	if err != nil {
 		t.Fatalf("second import: %v", err)
 	}
@@ -256,18 +256,18 @@ func TestHeldPartialImportAndConfirm(t *testing.T) {
 	ctx := context.Background()
 	imp, st, _ := setup(t)
 
-	if _, err := imp.Import(ctx, "dec-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0); err != nil {
+	if _, err := imp.Import(ctx, "dec-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0, "complete"); err != nil {
 		t.Fatalf("import dec 1: %v", err)
 	}
-	if _, err := imp.Import(ctx, "dec-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0); err != nil {
+	if _, err := imp.Import(ctx, "dec-05.csv", readSynthetic(t, "crowdstrike-2026-12-05.csv"), 0, "complete"); err != nil {
 		t.Fatalf("import dec 5: %v", err)
 	}
-	if _, err := imp.Import(ctx, "dec-12.csv", readSynthetic(t, "crowdstrike-2026-12-12.csv"), 0); err != nil {
+	if _, err := imp.Import(ctx, "dec-12.csv", readSynthetic(t, "crowdstrike-2026-12-12.csv"), 0, "complete"); err != nil {
 		t.Fatalf("import dec 12: %v", err)
 	}
 
 	before, _ := st.ListCaseRows(ctx, core.CaseFilter{Status: "all"})
-	held, err := imp.Import(ctx, "partial.csv", readSynthetic(t, "crowdstrike-2026-12-12-partial.csv"), 0)
+	held, err := imp.Import(ctx, "dec-12-subset.csv", readSynthetic(t, "crowdstrike-2026-12-12-partial.csv"), 0, "complete")
 	if err != nil {
 		t.Fatalf("import partial: %v", err)
 	}
@@ -288,5 +288,89 @@ func TestHeldPartialImportAndConfirm(t *testing.T) {
 	}
 	if _, err := imp.Confirm(ctx, held.ID); !errors.Is(err, core.ErrConflict) {
 		t.Fatalf("second confirm err = %v, want ErrConflict", err)
+	}
+}
+
+func TestPartialImportAutoDetectAndHistoryReason(t *testing.T) {
+	ctx := context.Background()
+	imp, st, _ := setup(t)
+
+	// Dec 1 complete: 9 new.
+	if _, err := imp.Import(ctx, "crowdstrike-2026-12-01.csv", readSynthetic(t, "crowdstrike-2026-12-01.csv"), 0, "auto"); err != nil {
+		t.Fatalf("import dec 1: %v", err)
+	}
+
+	// A filename containing "partial" with mode auto is treated as partial:
+	// rows are added/updated, nothing is resolved, and the guard does not hold.
+	part, err := imp.Import(ctx, "crowdstrike-2026-12-12-partial.csv", readSynthetic(t, "crowdstrike-2026-12-12-partial.csv"), 0, "auto")
+	if err != nil {
+		t.Fatalf("partial import: %v", err)
+	}
+	if part.Mode != "partial" || part.Status != "done" || part.ResolvedCount != 0 {
+		t.Fatalf("partial summary: %+v", part)
+	}
+	// Previously open findings absent from the partial file stay open.
+	findings, _ := st.ListFindings(ctx, core.SourceCrowdStrike)
+	openCount := 0
+	for _, f := range findings {
+		if f.Status == "open" {
+			openCount++
+		}
+	}
+	if openCount != 9 {
+		t.Fatalf("open findings after partial = %d, want 9", openCount)
+	}
+
+	// Complete Dec 12 resolves missing findings and records why in history.
+	s3, err := imp.Import(ctx, "crowdstrike-2026-12-12.csv", readSynthetic(t, "crowdstrike-2026-12-12.csv"), 0, "auto")
+	if err != nil {
+		t.Fatalf("complete import: %v", err)
+	}
+	if s3.Mode != "complete" || s3.ResolvedCount != 3 {
+		t.Fatalf("complete summary: %+v", s3)
+	}
+	detail, err := imp.Get(ctx, s3.ID)
+	if err != nil {
+		t.Fatalf("get import: %v", err)
+	}
+	if len(detail.Resolved) != 3 {
+		t.Fatalf("detail resolved = %d, want 3", len(detail.Resolved))
+	}
+	sawHostMissing := false
+	for _, r := range detail.Resolved {
+		if r.CaseID == "" || r.Note == "" {
+			t.Fatalf("resolved event missing case or note: %+v", r)
+		}
+		if r.Asset == "db-stg-01" && strings.Contains(r.Note, "host db-stg-01 no longer appears") {
+			sawHostMissing = true
+		}
+	}
+	if !sawHostMissing {
+		t.Fatalf("expected host-missing reason for db-stg-01: %+v", detail.Resolved)
+	}
+
+	// The reason is visible in the resolved case's history.
+	cases, _ := st.ListCaseRows(ctx, core.CaseFilter{Status: "all"})
+	var resolvedCaseID string
+	for _, c := range cases {
+		if c.CVE == "CVE-2026-96951" && c.Resource == "hr-app-03" {
+			resolvedCaseID = c.ID
+		}
+	}
+	if resolvedCaseID == "" {
+		t.Fatalf("hr-app-03 CVE-2026-96951 case missing")
+	}
+	events, err := st.ListCaseEvents(ctx, resolvedCaseID)
+	if err != nil {
+		t.Fatalf("case events: %v", err)
+	}
+	foundReason := false
+	for _, ev := range events {
+		if ev.Kind == "resolved" && strings.Contains(ev.Note, "no longer reported in complete import") {
+			foundReason = true
+		}
+	}
+	if !foundReason {
+		t.Fatalf("case history missing resolved reason: %+v", events)
 	}
 }

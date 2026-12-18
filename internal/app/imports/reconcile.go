@@ -22,6 +22,7 @@ type IncomingFinding struct {
 type ReconcileOptions struct {
 	ImportID            string
 	MaxMissingHostShare float64 // held if share of previous hosts missing from current > this; default 0.20 when <= 0
+	Partial             bool    // add/update only: no guard and no resolving of absent findings
 }
 
 // Outcome is the classification of an import against previous state.
@@ -43,7 +44,7 @@ func Reconcile(prev []FindingState, prevHosts map[string]bool, current []Incomin
 		threshold = defaultMaxMissingHostShare
 	}
 
-	if len(prevHosts) > 0 {
+	if !opts.Partial && len(prevHosts) > 0 {
 		missing := 0
 		for host := range prevHosts {
 			if !currentHosts[host] {
@@ -94,14 +95,16 @@ func Reconcile(prev []FindingState, prevHosts map[string]bool, current []Incomin
 		out.New = append(out.New, f.ID)
 	}
 
-	for _, f := range prev {
-		if f.Status != "open" {
-			continue
+	if !opts.Partial {
+		for _, f := range prev {
+			if f.Status != "open" {
+				continue
+			}
+			if currentKeys[f.Key] {
+				continue
+			}
+			out.Resolved = append(out.Resolved, f.ID)
 		}
-		if currentKeys[f.Key] {
-			continue
-		}
-		out.Resolved = append(out.Resolved, f.ID)
 	}
 
 	return out
