@@ -1,5 +1,5 @@
 {{define "head"}}<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -129,7 +129,9 @@ document.addEventListener('click', function (e) {
   <a class="nav-link {{if eq .Active "triage"}}active{{end}}" href="/triage">{{icon "activity"}} Triage runs</a>
   <a class="nav-link {{if eq .Active "teams"}}active{{end}}" href="/teams">{{icon "users"}} Teams</a>
   <a class="nav-link {{if eq .Active "users"}}active{{end}}" href="/users">{{icon "users"}} Users</a>
+  {{end}}
   <a class="nav-link {{if eq .Active "settings"}}active{{end}}" href="/settings">{{icon "settings"}} Settings</a>
+  {{if eq .User.Role "security"}}
   <a class="nav-link {{if eq .Active "setup"}}active{{end}}" href="/setup">{{icon "circle-check"}} Setup</a>
   {{end}}
 </aside>

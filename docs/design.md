@@ -331,7 +331,11 @@ accounts, adds users (email, name, team, role, timezone, password,
 `can_bulk_assign`), toggles `can_bulk_assign`, and activates/deactivates
 accounts; deactivated users cannot sign in and existing sessions are rejected.
 The Vulnerabilities bulk-assign bar is shown to users with the security role or
-`can_bulk_assign`; the server enforces the same check. **Resources are editable**
+`can_bulk_assign`; the server enforces the same check. **Theme:** each user has a
+`theme` preference (`dark` default, `light`, `system`) editable in Settings →
+Appearance (available to every role); the layout renders `data-theme` when a
+theme is chosen and CSS variables provide dark and light palettes, with a
+`prefers-color-scheme` light override for `system`. **Resources are editable**
 by IT Security on their detail pages: servers (CMDB host: IP, team, service,
 environment, owner name/email — the owner email must exist in the directory) and
 containers (owning service). Hosts are seeded into the `hosts` table from the

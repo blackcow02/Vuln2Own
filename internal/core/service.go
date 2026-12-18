@@ -27,6 +27,7 @@ type Service interface {
 	ModelCallStats(ctx context.Context) (ModelCallStats, error)
 	ModelRouting(ctx context.Context) (map[string]string, error)
 	UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error
+	UpdateUserTheme(ctx context.Context, userID int64, theme string) error
 	ListHosts(ctx context.Context) ([]HostInfo, error)
 	UpdateHost(ctx context.Context, h HostInfo) (HostInfo, error)
 	UpdateImageService(ctx context.Context, imageID int64, service string) error

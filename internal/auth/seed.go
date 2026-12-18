@@ -68,6 +68,7 @@ func Seed(ctx context.Context, st *store.Store, password string) error {
 				Team:          u.Team,
 				Role:          u.Role,
 				Timezone:      u.Timezone,
+				Theme:         "dark",
 				CanBulkAssign: u.Role == core.RoleSecurity,
 				Active:        true,
 			},

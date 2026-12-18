@@ -33,9 +33,9 @@ func (s *Store) getUser(ctx context.Context, where string, arg any) (UserRecord,
 		active   int
 		bulkFlag int
 	)
-	err := s.db.QueryRowContext(ctx, `SELECT id, email, name, team, role, timezone, can_bulk_assign, active, password_hash
+	err := s.db.QueryRowContext(ctx, `SELECT id, email, name, team, role, timezone, theme, can_bulk_assign, active, password_hash
 		FROM users `+where, arg).Scan(
-		&rec.ID, &rec.Email, &rec.Name, &rec.Team, &role, &rec.Timezone, &bulkFlag, &active, &rec.PasswordHash,
+		&rec.ID, &rec.Email, &rec.Name, &rec.Team, &role, &rec.Timezone, &rec.Theme, &bulkFlag, &active, &rec.PasswordHash,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return UserRecord{}, core.ErrNotFound
@@ -63,9 +63,13 @@ func (s *Store) CreateUser(ctx context.Context, rec UserRecord) (int64, error) {
 	if tz == "" {
 		tz = "UTC"
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO users (email, name, team, role, password_hash, timezone, can_bulk_assign, active, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rec.Email, rec.Name, rec.Team, string(rec.Role), rec.PasswordHash, tz, bulk, active, formatTime(time.Now()))
+	theme := rec.Theme
+	if theme == "" {
+		theme = "dark"
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO users (email, name, team, role, password_hash, timezone, theme, can_bulk_assign, active, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.Email, rec.Name, rec.Team, string(rec.Role), rec.PasswordHash, tz, theme, bulk, active, formatTime(time.Now()))
 	if err != nil {
 		return 0, fmt.Errorf("create user: %w", err)
 	}
@@ -74,7 +78,7 @@ func (s *Store) CreateUser(ctx context.Context, rec UserRecord) (int64, error) {
 
 // ListUsers returns all users ordered by id.
 func (s *Store) ListUsers(ctx context.Context) ([]core.User, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, email, name, team, role, timezone, can_bulk_assign, active FROM users ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, email, name, team, role, timezone, theme, can_bulk_assign, active FROM users ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -87,7 +91,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]core.User, error) {
 			bulkFlag int
 			active   int
 		)
-		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Team, &role, &u.Timezone, &bulkFlag, &active); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Team, &role, &u.Timezone, &u.Theme, &bulkFlag, &active); err != nil {
 			return nil, err
 		}
 		u.Role = core.Role(role)
@@ -143,6 +147,22 @@ func (s *Store) SetUserCanBulkAssign(ctx context.Context, id int64, allow bool) 
 	res, err := s.db.ExecContext(ctx, `UPDATE users SET can_bulk_assign = ? WHERE id = ?`, flag, id)
 	if err != nil {
 		return fmt.Errorf("set can_bulk_assign: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
+// UpdateUserTheme sets a user's preferred theme (system, light or dark).
+func (s *Store) UpdateUserTheme(ctx context.Context, id int64, theme string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE users SET theme = ? WHERE id = ?`, theme, id)
+	if err != nil {
+		return fmt.Errorf("update theme: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {

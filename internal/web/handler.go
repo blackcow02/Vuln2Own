@@ -213,12 +213,20 @@ type baseData struct {
 	CSRFToken string
 	LocalTime string
 	Timezone  string
+	Theme     string // data-theme value: "light", "dark" or "" for system
 }
 
 func (h *Handler) base(sess auth.Session, title, active string) baseData {
 	loc, err := time.LoadLocation(sess.User.Timezone)
 	if err != nil || sess.User.Timezone == "" {
 		loc = time.UTC
+	}
+	theme := sess.User.Theme
+	if theme == "" {
+		theme = "dark"
+	}
+	if theme == "system" {
+		theme = ""
 	}
 	return baseData{
 		Title:     title,
@@ -227,6 +235,7 @@ func (h *Handler) base(sess auth.Session, title, active string) baseData {
 		CSRFToken: sess.CSRFToken,
 		LocalTime: time.Now().In(loc).Format("Mon Jan 2, 2006 15:04 MST"),
 		Timezone:  loc.String(),
+		Theme:     theme,
 	}
 }
 
@@ -438,6 +447,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/settings/timezone" && method == http.MethodPost:
 		h.settingsTimezone(w, r)
 		return
+	case path == "/settings/theme" && method == http.MethodPost:
+		h.settingsTheme(w, r)
+		return
 	case path == "/users" && method == http.MethodGet:
 		h.usersPage(w, r)
 		return
@@ -461,6 +473,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 type loginData struct {
 	Title        string
+	Theme        string
 	Users        []auth.SeedUser
 	Email        string
 	Password     string
@@ -475,6 +488,7 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	h.render(w, http.StatusOK, "login.html", loginData{
 		Title:        "Sign in",
+		Theme:        "dark",
 		Users:        auth.QuickLoginUsers(),
 		Email:        "security@demo.com",
 		Password:     auth.DemoPassword,
@@ -500,6 +514,7 @@ func (h *Handler) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		h.render(w, status, "login.html", loginData{
 			Title:        "Sign in",
+			Theme:        "dark",
 			Users:        auth.QuickLoginUsers(),
 			Email:        email,
 			Password:     password,
@@ -1854,4 +1869,20 @@ func (h *Handler) userBulkAssign(w http.ResponseWriter, r *http.Request, idStr s
 		msg = "Bulk assign permission granted"
 	}
 	http.Redirect(w, r, "/users?msg="+url.QueryEscape(msg), http.StatusSeeOther)
+}
+
+func (h *Handler) settingsTheme(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	theme := strings.TrimSpace(r.FormValue("theme"))
+	if err := h.svc.UpdateUserTheme(r.Context(), sess.User.ID, theme); err != nil {
+		http.Redirect(w, r, "/settings?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Theme saved"), http.StatusSeeOther)
 }

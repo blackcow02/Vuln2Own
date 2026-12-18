@@ -48,6 +48,7 @@ type User struct {
 	Team          string `json:"team"`
 	Role          Role   `json:"role"`
 	Timezone      string `json:"timezone"`
+	Theme         string `json:"theme"` // system | light | dark
 	CanBulkAssign bool   `json:"can_bulk_assign"`
 	Active        bool   `json:"active"`
 }

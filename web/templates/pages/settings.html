@@ -51,6 +51,24 @@
         </form>
       </div>
 
+      {{end}}
+
+      <div class="panel">
+        <h2>Appearance</h2>
+        <p class="muted">Dark is the default. System follows your operating system's light/dark setting.</p>
+        <form class="form-grid" method="post" action="/settings/theme">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label>Theme
+            <select name="theme">
+              <option value="dark" {{if or (eq .User.Theme "dark") (eq .User.Theme "")}}selected{{end}}>Dark</option>
+              <option value="light" {{if eq .User.Theme "light"}}selected{{end}}>Light</option>
+              <option value="system" {{if eq .User.Theme "system"}}selected{{end}}>System</option>
+            </select>
+          </label>
+          <button type="submit">Save theme</button>
+        </form>
+      </div>
+
       <div class="panel">
         <h2>Your timezone</h2>
         <p class="muted">Times are stored in UTC and shown in your timezone.</p>
@@ -65,6 +83,7 @@
         </form>
       </div>
 
+      {{if eq .User.Role "security"}}
       <div class="panel">
         <h2>Model overrides (read-only)</h2>
         <table>

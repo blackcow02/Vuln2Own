@@ -364,6 +364,17 @@ func (a *App) ModelRouting(ctx context.Context) (map[string]string, error) {
 	return out, nil
 }
 
+// UpdateUserTheme sets a user's preferred UI theme (system, light or dark).
+func (a *App) UpdateUserTheme(ctx context.Context, userID int64, theme string) error {
+	theme = strings.ToLower(strings.TrimSpace(theme))
+	switch theme {
+	case "system", "light", "dark":
+	default:
+		return fmt.Errorf("%w: unknown theme %q (use system, light or dark)", core.ErrInvalid, theme)
+	}
+	return a.store.UpdateUserTheme(ctx, userID, theme)
+}
+
 // UpdateUserTimezone sets a user's preferred display timezone.
 func (a *App) UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error {
 	if _, err := time.LoadLocation(timezone); err != nil {

@@ -40,8 +40,8 @@ func TestMigrationsIdempotent(t *testing.T) {
 	if err := st.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
 		t.Fatalf("count migrations: %v", err)
 	}
-	if n != 7 {
-		t.Fatalf("migrations applied = %d, want 7", n)
+	if n != 8 {
+		t.Fatalf("migrations applied = %d, want 8", n)
 	}
 	for _, table := range []string{"users", "sessions", "settings", "scan_schedules", "cases", "model_calls"} {
 		var name string

@@ -96,3 +96,37 @@ func TestUpdateImageService(t *testing.T) {
 		t.Fatalf("image service = %q, err=%v", got.Service, err)
 	}
 }
+
+func TestUpdateUserTheme(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	a, err := New(st)
+	if err != nil {
+		t.Fatalf("new app: %v", err)
+	}
+	id, err := st.CreateUser(ctx, store.UserRecord{
+		User:         core.User{Email: "u@demo.com", Name: "U", Team: "Data", Role: core.RoleEngineer, Active: true},
+		PasswordHash: "x",
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	rec, _ := st.GetUserByID(ctx, id)
+	if rec.Theme != "dark" {
+		t.Fatalf("default theme = %q, want dark", rec.Theme)
+	}
+	if err := a.UpdateUserTheme(ctx, id, "light"); err != nil {
+		t.Fatalf("update theme: %v", err)
+	}
+	rec, _ = st.GetUserByID(ctx, id)
+	if rec.Theme != "light" {
+		t.Fatalf("theme = %q, want light", rec.Theme)
+	}
+	if err := a.UpdateUserTheme(ctx, id, "neon"); !errors.Is(err, core.ErrInvalid) {
+		t.Fatalf("invalid theme err = %v, want ErrInvalid", err)
+	}
+}
