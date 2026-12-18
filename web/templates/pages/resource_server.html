@@ -12,6 +12,8 @@
         </div>
         <a class="btn" href="/resources?tab=servers">Back to servers</a>
       </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
       <div class="panel">
         <dl class="kv">
           <dt>Team</dt><dd>{{if .Host.Team}}{{.Host.Team}}{{else}}<span class="muted">unknown</span>{{end}}</dd>
@@ -19,6 +21,34 @@
           <dt>Environment</dt><dd>{{.Host.Environment}}</dd>
         </dl>
       </div>
+      {{if eq .User.Role "security"}}
+      <div class="panel">
+        <h2>Edit resource</h2>
+        <form class="form-grid" method="post" action="/resources/server/{{.Host.Hostname}}" data-busy="Saving…">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label>IP
+            <input type="text" name="ip" value="{{.Host.IP}}">
+          </label>
+          <label>Team
+            <input type="text" name="team" value="{{.Host.Team}}" placeholder="HR Systems">
+          </label>
+          <label>Service
+            <input type="text" name="service" value="{{.Host.Service}}">
+          </label>
+          <label>Environment
+            <input type="text" name="environment" value="{{.Host.Environment}}" placeholder="prod / staging / dev">
+          </label>
+          <label>CMDB owner name
+            <input type="text" name="owner_name" value="{{.Host.OwnerName}}">
+          </label>
+          <label>CMDB owner email
+            <input type="text" name="owner_email" value="{{.Host.OwnerEmail}}" placeholder="must be in the directory">
+          </label>
+          <button type="submit" class="primary">{{icon "check"}} Save resource</button>
+        </form>
+        <p class="muted" style="margin-top:8px">The owner email must belong to a person in the directory. Changes are saved to SQLite and used as evidence in later triage runs.</p>
+      </div>
+      {{end}}
       <h2>Current cases ({{len .Cases}})</h2>
       {{if .Cases}}
       <div class="grid-cards">

@@ -31,6 +31,8 @@ var prefixTeams = map[string]string{
 // Gather returns the evidence items for a case, with sequential ids ev-1, ev-2, ...
 // Kinds: "cmdb", "directory", "deploy", "ticket", "image_labels", "naming".
 func (w *World) Gather(facts CaseFacts) []core.Evidence {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
 	hosts := make(map[string]bool)
 	images := make(map[string]bool)
 

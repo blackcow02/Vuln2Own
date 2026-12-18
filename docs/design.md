@@ -331,7 +331,13 @@ accounts, adds users (email, name, team, role, timezone, password,
 `can_bulk_assign`), toggles `can_bulk_assign`, and activates/deactivates
 accounts; deactivated users cannot sign in and existing sessions are rejected.
 The Vulnerabilities bulk-assign bar is shown to users with the security role or
-`can_bulk_assign`; the server enforces the same check.
+`can_bulk_assign`; the server enforces the same check. **Resources are editable**
+by IT Security on their detail pages: servers (CMDB host: IP, team, service,
+environment, owner name/email — the owner email must exist in the directory) and
+containers (owning service). Hosts are seeded into the `hosts` table from the
+synthetic world on first run and edits persist in SQLite and update the
+in-memory world so later evidence gathering uses them; image service edits go to
+`images.service`.
 
 ## 10. API surface
 

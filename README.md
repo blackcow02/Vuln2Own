@@ -36,6 +36,9 @@ Closed Models).
 - **Users:** IT Security can add accounts and deactivate/reactivate them on the
   Users page; bulk assign is allowed for the security role or accounts with the
   `can_bulk_assign` flag.
+- **Resources:** IT Security can edit servers (CMDB owner/team/service/env) and
+  container images (owning service) from their detail pages; edits persist in
+  SQLite and feed later triage evidence.
 
 ## Architecture
 

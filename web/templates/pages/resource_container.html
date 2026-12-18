@@ -12,6 +12,21 @@
         </div>
         <a class="btn" href="/resources?tab=containers">Back to containers</a>
       </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
+
+      {{if eq .User.Role "security"}}
+      <div class="panel">
+        <h2>Edit resource</h2>
+        <form class="form-grid" method="post" action="/resources/container/{{.Image.Reference}}/edit" data-busy="Saving…">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label class="grow">Owning service
+            <input type="text" name="service" value="{{.Image.Service}}" placeholder="hr-portal" style="width:100%">
+          </label>
+          <button type="submit" class="primary">{{icon "check"}} Save resource</button>
+        </form>
+      </div>
+      {{end}}
 
       <div class="panel">
         <h2>Report history</h2>

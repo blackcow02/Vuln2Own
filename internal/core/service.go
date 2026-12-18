@@ -28,6 +28,8 @@ type Service interface {
 	ModelRouting(ctx context.Context) (map[string]string, error)
 	UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error
 	ListHosts(ctx context.Context) ([]HostInfo, error)
+	UpdateHost(ctx context.Context, h HostInfo) (HostInfo, error)
+	UpdateImageService(ctx context.Context, imageID int64, service string) error
 	ScannerStatuses(ctx context.Context) ([]ScannerStatus, error)
 	InstallScanner(ctx context.Context, name string) error
 	SetupStatus(ctx context.Context) (SetupStatus, error)

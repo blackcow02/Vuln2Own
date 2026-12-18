@@ -343,8 +343,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(path, "/resources/server/") && method == http.MethodGet:
 		h.resourceServer(w, r, strings.TrimPrefix(path, "/resources/server/"))
 		return
+	case strings.HasPrefix(path, "/resources/server/") && method == http.MethodPost:
+		h.resourceServerEdit(w, r, strings.TrimPrefix(path, "/resources/server/"))
+		return
 	case strings.HasPrefix(path, "/resources/container/") && method == http.MethodGet:
 		h.resourceContainer(w, r, strings.TrimPrefix(path, "/resources/container/"))
+		return
+	case strings.HasPrefix(path, "/resources/container/") && strings.HasSuffix(path, "/edit") && method == http.MethodPost:
+		ref := strings.TrimSuffix(strings.TrimPrefix(path, "/resources/container/"), "/edit")
+		h.resourceContainerEdit(w, r, ref)
 		return
 	case path == "/scans" && method == http.MethodGet:
 		h.scansPage(w, r)
@@ -862,8 +869,10 @@ func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
 
 type resourceServerData struct {
 	baseData
-	Host  core.HostInfo
-	Cases []core.Case
+	Host    core.HostInfo
+	Cases   []core.Case
+	Message string
+	Error   string
 }
 
 func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName string) {
@@ -893,10 +902,13 @@ func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName
 		filter.Team = sess.User.Team
 	}
 	cases, _ := h.svc.ListCases(r.Context(), filter)
+	q := r.URL.Query()
 	h.render(w, http.StatusOK, "resource_server.html", resourceServerData{
 		baseData: h.base(sess, host.Hostname, "resources"),
 		Host:     *host,
 		Cases:    cases,
+		Message:  q.Get("msg"),
+		Error:    q.Get("error"),
 	})
 }
 
@@ -906,6 +918,8 @@ type resourceContainerData struct {
 	Reports   core.ImageReports
 	Cases     []core.Case
 	Schedules []core.ScanSchedule
+	Message   string
+	Error     string
 }
 
 func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawRef string) {
@@ -946,7 +960,70 @@ func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawR
 			}
 		}
 	}
+	q := r.URL.Query()
+	data.Message = q.Get("msg")
+	data.Error = q.Get("error")
 	h.render(w, http.StatusOK, "resource_container.html", data)
+}
+
+func (h *Handler) resourceServerEdit(w http.ResponseWriter, r *http.Request, rawName string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	name, _ := url.PathUnescape(rawName)
+	dest := "/resources/server/" + url.PathEscape(name)
+	updated, err := h.svc.UpdateHost(r.Context(), core.HostInfo{
+		Hostname:    name,
+		IP:          r.FormValue("ip"),
+		Team:        r.FormValue("team"),
+		Service:     r.FormValue("service"),
+		Environment: r.FormValue("environment"),
+		OwnerName:   r.FormValue("owner_name"),
+		OwnerEmail:  r.FormValue("owner_email"),
+	})
+	if err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	_ = updated
+	http.Redirect(w, r, dest+"?msg="+url.QueryEscape("Resource updated"), http.StatusSeeOther)
+}
+
+func (h *Handler) resourceContainerEdit(w http.ResponseWriter, r *http.Request, rawRef string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	ref, _ := url.PathUnescape(rawRef)
+	dest := "/resources/container/" + url.PathEscape(ref)
+	images, err := h.svc.ListImages(r.Context())
+	if err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	var id int64
+	for _, img := range images {
+		if img.Reference == ref {
+			id = img.ID
+			break
+		}
+	}
+	if id == 0 {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape("image not found"), http.StatusSeeOther)
+		return
+	}
+	if err := h.svc.UpdateImageService(r.Context(), id, r.FormValue("service")); err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, dest+"?msg="+url.QueryEscape("Resource updated"), http.StatusSeeOther)
 }
 
 // ---------- scans & reports ----------

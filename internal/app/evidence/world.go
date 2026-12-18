@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -41,6 +42,7 @@ type ImageLabels struct {
 
 // World is the loaded synthetic world.
 type World struct {
+	mu      sync.RWMutex
 	Hosts   map[string]Host   // by hostname
 	People  map[string]Person // by lowercased email
 	Deploys []Deploy
@@ -199,4 +201,24 @@ func loadImages(path string, w *World) error {
 		w.Images[img.Ref] = img
 	}
 	return nil
+}
+
+// SetHost updates a host record in memory (used after editing a resource).
+func (w *World) SetHost(h Host) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.Hosts == nil {
+		w.Hosts = make(map[string]Host)
+	}
+	w.Hosts[h.Hostname] = h
+}
+
+// SetImageService updates an image's service label in memory.
+func (w *World) SetImageService(ref, service string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if img, ok := w.Images[ref]; ok {
+		img.Service = service
+		w.Images[ref] = img
+	}
 }

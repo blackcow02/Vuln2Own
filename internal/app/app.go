@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -59,7 +58,46 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	a.world = o.World
 	a.modelRouting = o.ModelRouting
 	a.modelKeySet = o.ModelKeySet
+	if err := a.syncHosts(context.Background()); err != nil {
+		return nil, err
+	}
 	return a, nil
+}
+
+// syncHosts seeds the hosts table from the synthetic world on first run and
+// loads any stored host edits back into the evidence world.
+func (a *App) syncHosts(ctx context.Context) error {
+	if a.world == nil {
+		return nil
+	}
+	initial := make([]evidence.Host, 0, len(a.world.Hosts))
+	for _, h := range a.world.Hosts {
+		initial = append(initial, h)
+	}
+	existing, err := a.store.ListHostRecords(ctx)
+	if err != nil {
+		return err
+	}
+	have := make(map[string]bool, len(existing))
+	for _, h := range existing {
+		have[h.Hostname] = true
+		a.world.SetHost(evidence.Host{
+			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Service: h.Service,
+			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
+		})
+	}
+	for _, h := range initial {
+		if have[h.Hostname] {
+			continue
+		}
+		if err := a.store.UpsertHost(ctx, core.HostInfo{
+			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Service: h.Service,
+			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Store exposes the store for packages in this module (scheduler, seeding).
@@ -425,23 +463,72 @@ func (a *App) InstallScanner(ctx context.Context, name string) error {
 	return a.scan.InstallScanner(ctx, name)
 }
 
-// ListHosts returns the synthetic CMDB servers.
+// ListHosts returns the CMDB servers (seeded from the synthetic world and
+// editable in the UI).
 func (a *App) ListHosts(ctx context.Context) ([]core.HostInfo, error) {
-	if a.world == nil {
-		return nil, nil
+	hosts, err := a.store.ListHostRecords(ctx)
+	if err != nil {
+		return nil, err
 	}
-	out := make([]core.HostInfo, 0, len(a.world.Hosts))
-	for _, h := range a.world.Hosts {
-		out = append(out, core.HostInfo{
-			Hostname:    h.Hostname,
-			IP:          h.IP,
-			Team:        h.Team,
-			Service:     h.Service,
-			Environment: h.Environment,
-			OwnerName:   h.OwnerName,
-			OwnerEmail:  h.OwnerEmail,
+	if hosts == nil {
+		hosts = []core.HostInfo{}
+	}
+	return hosts, nil
+}
+
+// UpdateHost saves edits to a CMDB host and refreshes the in-memory world so
+// later evidence gathering uses the new values.
+func (a *App) UpdateHost(ctx context.Context, h core.HostInfo) (core.HostInfo, error) {
+	h.Hostname = strings.TrimSpace(h.Hostname)
+	h.IP = strings.TrimSpace(h.IP)
+	h.Team = strings.TrimSpace(h.Team)
+	h.Service = strings.TrimSpace(h.Service)
+	h.Environment = strings.TrimSpace(h.Environment)
+	h.OwnerName = strings.TrimSpace(h.OwnerName)
+	h.OwnerEmail = strings.TrimSpace(h.OwnerEmail)
+	if h.Hostname == "" {
+		return core.HostInfo{}, fmt.Errorf("%w: hostname is required", core.ErrInvalid)
+	}
+	if _, err := a.store.GetHost(ctx, h.Hostname); err != nil {
+		return core.HostInfo{}, err
+	}
+	if h.OwnerEmail != "" {
+		if a.world == nil {
+			return core.HostInfo{}, fmt.Errorf("%w: directory not loaded", core.ErrInvalid)
+		}
+		p, ok := a.world.People[strings.ToLower(h.OwnerEmail)]
+		if !ok {
+			return core.HostInfo{}, fmt.Errorf("%w: owner email %q is not in the directory", core.ErrInvalid, h.OwnerEmail)
+		}
+		h.OwnerEmail = p.Email
+		if h.OwnerName == "" {
+			h.OwnerName = p.Name
+		}
+	}
+	if err := a.store.UpsertHost(ctx, h); err != nil {
+		return core.HostInfo{}, err
+	}
+	if a.world != nil {
+		a.world.SetHost(evidence.Host{
+			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Service: h.Service,
+			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
 		})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Hostname < out[j].Hostname })
-	return out, nil
+	return h, nil
+}
+
+// UpdateImageService sets the owning service shown for a tracked container image.
+func (a *App) UpdateImageService(ctx context.Context, imageID int64, service string) error {
+	img, err := a.store.GetImageByID(ctx, imageID)
+	if err != nil {
+		return err
+	}
+	service = strings.TrimSpace(service)
+	if err := a.store.UpdateImageService(ctx, imageID, service); err != nil {
+		return err
+	}
+	if a.world != nil {
+		a.world.SetImageService(img.Reference, service)
+	}
+	return nil
 }

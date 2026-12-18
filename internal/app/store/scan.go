@@ -561,6 +561,23 @@ func boolToInt(b bool) int {
 	return 0
 }
 
+// UpdateImageService sets an image's owning service label.
+func (s *Store) UpdateImageService(ctx context.Context, id int64, service string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE images SET service = ?, updated_at = ? WHERE id = ?`,
+		service, formatTime(time.Now()), id)
+	if err != nil {
+		return fmt.Errorf("update image service: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 // UpsertFinding inserts a finding or updates its scan-derived fields when a
 // finding with the same id already exists.
 func (s *Store) UpsertFinding(ctx context.Context, rec FindingRecord) error {
