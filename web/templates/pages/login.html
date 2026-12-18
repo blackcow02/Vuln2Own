@@ -24,6 +24,20 @@
       </button>
     </form>
     {{end}}
+    <button type="button" class="btn-link" style="align-self:flex-start"
+            onclick="var el=document.getElementById('all-users'); el.classList.toggle('hidden'); this.textContent = el.classList.contains('hidden') ? 'Show all users ({{len .AllUsers}})' : 'Hide users';">Show all users ({{len .AllUsers}})</button>
+    <div id="all-users" class="hidden" style="display:flex;flex-direction:column;gap:8px">
+      {{range .AllUsers}}
+      <form method="post" action="/login">
+        <input type="hidden" name="email" value="{{.Email}}">
+        <input type="hidden" name="password" value="{{$.DemoPassword}}">
+        <button type="submit" class="quick quick-user">
+          <strong>{{.Name}}</strong>
+          <span class="quick-sub">{{.Team}} · {{.Email}}{{if eq .Role "security"}} · sees every team{{else}} · engineer{{end}}</span>
+        </button>
+      </form>
+      {{end}}
+    </div>
   </div>
 </div>
 {{template "foot" .}}

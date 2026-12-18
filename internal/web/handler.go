@@ -526,6 +526,7 @@ type loginData struct {
 	Title        string
 	Theme        string
 	Users        []auth.SeedUser
+	AllUsers     []auth.SeedUser
 	Email        string
 	Password     string
 	DemoPassword string
@@ -541,6 +542,7 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 		Title:        "Sign in",
 		Theme:        "dark",
 		Users:        auth.QuickLoginUsers(),
+		AllUsers:     auth.SeedUsers,
 		Email:        "security@demo.com",
 		Password:     auth.DemoPassword,
 		DemoPassword: auth.DemoPassword,
@@ -567,6 +569,7 @@ func (h *Handler) loginSubmit(w http.ResponseWriter, r *http.Request) {
 			Title:        "Sign in",
 			Theme:        "dark",
 			Users:        auth.QuickLoginUsers(),
+			AllUsers:     auth.SeedUsers,
 			Email:        email,
 			Password:     password,
 			DemoPassword: auth.DemoPassword,
