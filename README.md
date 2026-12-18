@@ -107,6 +107,11 @@ startup and every 6 hours, refreshes in the background when `NextUpdate` has
 passed, and a scan run against a missing or stale DB omits `--skip-db-update`
 so Trivy downloads it during the scan.
 
+In practice: a fresh install warms once (~150 MB), then the DB is checked every
+6h and refreshed within ~24h of its last build — and you can force an immediate
+refresh by deleting `<trivy cache>/db` (default `~/.cache/trivy/db`) or
+restarting after `NextUpdate` passes.
+
 Manual install alternatives:
 
 ```bash

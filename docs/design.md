@@ -254,6 +254,12 @@ from `db/metadata.json` `NextUpdate` — startup and a 6-hour ticker refresh it
 in the background, and scans only use `--skip-db-update` when the DB is present
 and not stale.
 
+In practice: a fresh install warms the Trivy DB once (~150 MB); after that the
+DB is checked every 6 hours and refreshed in the background within ~24 hours of
+its last upstream build (when `NextUpdate` passes). To force an immediate
+refresh, delete `<trivy cache>/db` (default `~/.cache/trivy/db`) or restart the
+app after `NextUpdate` has passed.
+
 ## 8. Model calls via Nexus
 
 Every runtime call goes to Fireworks with model `auto` (Nexus Auto), open
