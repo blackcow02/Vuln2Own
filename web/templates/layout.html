@@ -140,6 +140,7 @@ document.addEventListener('click', function (e) {
   {{if eq .User.Role "security"}}
   <a class="nav-link {{if eq .Active "setup"}}active{{end}}" href="/setup">{{icon "circle-check"}} Setup</a>
   {{end}}
+  <div class="muted" style="margin-top:auto;padding:10px 8px;font-size:11px">Vuln2Own {{appVersion}}</div>
 </aside>
 {{end}}
 

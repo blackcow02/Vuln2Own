@@ -14,9 +14,10 @@ import (
 // app, store, infer, scan or the API/client packages.
 func TestImportsOnlyCoreAndAuth(t *testing.T) {
 	allowed := map[string]bool{
-		"github.com/blackcow02/vuln2own/internal/core": true,
-		"github.com/blackcow02/vuln2own/internal/auth": true,
-		"github.com/blackcow02/vuln2own/web":           true,
+		"github.com/blackcow02/vuln2own/internal/core":    true,
+		"github.com/blackcow02/vuln2own/internal/auth":    true,
+		"github.com/blackcow02/vuln2own/internal/version": true,
+		"github.com/blackcow02/vuln2own/web":              true,
 	}
 	entries, err := os.ReadDir(".")
 	if err != nil {

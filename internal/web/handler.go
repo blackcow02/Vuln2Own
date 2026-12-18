@@ -19,6 +19,7 @@ import (
 
 	"github.com/blackcow02/vuln2own/internal/auth"
 	"github.com/blackcow02/vuln2own/internal/core"
+	"github.com/blackcow02/vuln2own/internal/version"
 	webassets "github.com/blackcow02/vuln2own/web"
 )
 
@@ -43,6 +44,7 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"statusClass":   statusClass,
 		"canEditHost":   canEditHost,
 		"canEditImage":  canEditImage,
+		"appVersion":    version.String,
 		"daysLabel":     daysLabel,
 		"joinInts":      joinInts,
 		"pct":           pct,

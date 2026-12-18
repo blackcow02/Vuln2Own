@@ -22,10 +22,12 @@ import (
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/auth"
 	"github.com/blackcow02/vuln2own/internal/core"
+	"github.com/blackcow02/vuln2own/internal/version"
 	"github.com/blackcow02/vuln2own/internal/web"
 )
 
 func main() {
+	log.Printf("vuln2own %s", version.String())
 	if path, err := loadDotEnv(); err != nil {
 		log.Printf("could not read %s: %v", path, err)
 	} else if path != "" {
@@ -132,6 +134,10 @@ func main() {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(version.String() + "\n"))
 	})
 	mux.Handle("/api/", api.NewHandler(svc, a))
 	mux.Handle("/", webHandler)

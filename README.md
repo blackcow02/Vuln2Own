@@ -215,6 +215,16 @@ Notes:
   deployed app stay on Nexus Auto (`MODEL_DEFAULT=auto`); this is only a
   dev/testing escape hatch.
 
+## Versioning
+
+The binary reports its version and UTC build timestamp at startup, on
+`GET /version`, and in the sidebar footer. The current release is
+`v0.01-beta`. Build with the timestamp injected:
+
+```bash
+./scripts/build.sh          # builds all platforms into tmp/ with v0.01-beta+<UTC build time>
+```
+
 ## Tests
 
 ```bash
