@@ -124,9 +124,8 @@ document.addEventListener('click', function (e) {
 {{define "sidebar"}}
 <aside class="sidebar">
   <a class="brand" href="/">{{icon "shield-alert"}} Vuln2Own</a>
-  {{if eq .User.Role "security"}}
   <a class="nav-link {{if eq .Active "overview"}}active{{end}}" href="/">{{icon "layout-grid"}} Overview</a>
-  {{else}}
+  {{if ne .User.Role "security"}}
   <a class="nav-link {{if eq .Active "myteam"}}active{{end}}" href="/my-team">{{icon "users"}} My team</a>
   {{end}}
   <a class="nav-link {{if eq .Active "vulnerabilities"}}active{{end}}" href="/vulnerabilities">{{icon "bug"}} Vulnerabilities</a>

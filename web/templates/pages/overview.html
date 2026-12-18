@@ -7,10 +7,10 @@
     <div class="main">
       <div class="page-head">
         <div>
-          <h1>Overview</h1>
-          <p class="muted">Current issues across servers and container images, merged and routed.</p>
+          <h1>Overview{{if .TeamScope}} · {{.TeamScope}}{{end}}</h1>
+          <p class="muted">{{if .TeamScope}}Current issues associated with {{.TeamScope}}.{{else}}Current issues across servers and container images, merged and routed.{{end}}</p>
         </div>
-        <a class="btn primary" href="/triage">{{icon "play"}} Triage runs</a>
+        {{if eq .User.Role "security"}}<a class="btn primary" href="/triage">{{icon "play"}} Triage runs</a>{{end}}
       </div>
 
       <div class="tiles">
@@ -43,7 +43,7 @@
       <div class="panel">
         <h2>Sources and last scans</h2>
         <p class="secondary">{{.Images}} tracked image(s) · {{.Total}} current case(s) · {{.Stats.Total}} model call(s) ({{.Stats.PromptTokens}} prompt / {{.Stats.CompletionTokens}} completion tokens)</p>
-        <a class="btn" href="/scans">{{icon "scan-line"}} Scans &amp; reports</a>
+        {{if eq .User.Role "security"}}<a class="btn" href="/scans">{{icon "scan-line"}} Scans &amp; reports</a>{{end}}
         <a class="btn" href="/vulnerabilities">{{icon "bug"}} Vulnerabilities</a>
       </div>
     </div>

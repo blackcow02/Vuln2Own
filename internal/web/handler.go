@@ -624,6 +624,7 @@ type overviewData struct {
 	Stats          core.ModelCallStats
 	TeamCounts     []teamCount
 	Images         int
+	TeamScope      string
 }
 
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
@@ -631,12 +632,14 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if sess.User.Role != core.RoleSecurity {
-		http.Redirect(w, r, "/my-team", http.StatusSeeOther)
-		return
-	}
 	ctx := r.Context()
-	cases, err := h.svc.ListCases(ctx, core.CaseFilter{Status: "current"})
+	filter := core.CaseFilter{Status: "current"}
+	scope := ""
+	if sess.User.Role != core.RoleSecurity {
+		filter.Team = sess.User.Team
+		scope = sess.User.Team
+	}
+	cases, err := h.svc.ListCases(ctx, filter)
 	if err != nil {
 		cases = nil
 	}
@@ -644,6 +647,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		baseData:       h.base(sess, "Overview", "overview"),
 		SeverityCounts: map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0},
 		Total:          len(cases),
+		TeamScope:      scope,
 	}
 	byTeam := map[string]int{}
 	for _, c := range cases {

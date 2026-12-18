@@ -317,3 +317,32 @@ func TestUsersManagementAndBulkPermission(t *testing.T) {
 		t.Fatalf("GET /users = %d", rec.Code)
 	}
 }
+
+func TestEngineerOverviewScopedToTeam(t *testing.T) {
+	h, st := newTestHandler(t)
+	ctx := context.Background()
+	if err := st.CreateCase(ctx, core.Case{ID: "c-hr", Title: "hr", Status: "open", Severity: core.SeverityCritical, Resource: "hr-app-02", Team: "HR Systems"}); err != nil {
+		t.Fatalf("create case: %v", err)
+	}
+	if err := st.CreateCase(ctx, core.Case{ID: "c-data", Title: "data", Status: "open", Severity: core.SeverityHigh, Resource: "data-etl-03", Team: "Data"}); err != nil {
+		t.Fatalf("create case: %v", err)
+	}
+	sess, err := h.auth.Login(ctx, "mchen@demo.com", auth.DemoPassword)
+	if err != nil {
+		t.Fatalf("engineer login: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: sess.Token})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET / as engineer = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Overview · HR Systems") {
+		t.Fatalf("overview not scoped to HR Systems")
+	}
+	if strings.Contains(body, "data-etl-03") {
+		t.Fatalf("overview leaked another team's case")
+	}
+}
