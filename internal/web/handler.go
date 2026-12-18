@@ -323,6 +323,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/vulnerabilities" && method == http.MethodGet:
 		h.vulnerabilities(w, r)
 		return
+	case path == "/vulnerabilities/bulk-owner" && method == http.MethodPost:
+		h.bulkReassign(w, r)
+		return
 	case strings.HasPrefix(path, "/cases/") && method == http.MethodGet:
 		h.caseFragment(w, r, strings.TrimPrefix(path, "/cases/"))
 		return
@@ -609,6 +612,8 @@ type vulnData struct {
 	Teams      []string
 	Severities []string
 	Query      string
+	Message    string
+	Error      string
 }
 
 func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
@@ -659,6 +664,8 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Teams:      h.teams(r.Context(), sess),
 		Severities: []string{"critical", "high", "medium", "low"},
 		Query:      vals.Encode(),
+		Message:    q.Get("msg"),
+		Error:      q.Get("error"),
 	}
 	// htmx filter/view requests swap only the results fragment; full page
 	// loads (and direct links) render the whole page.
@@ -667,6 +674,42 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.render(w, http.StatusOK, "vulnerabilities.html", data)
+}
+
+// bulkReassign moves every selected case to one team.
+func (h *Handler) bulkReassign(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	owner := strings.TrimSpace(r.FormValue("owner"))
+	note := strings.TrimSpace(r.FormValue("note"))
+	ids := r.Form["case_id"]
+	ret := strings.TrimSpace(r.FormValue("return"))
+	dest := "/vulnerabilities?"
+	if ret != "" {
+		dest = "/vulnerabilities?" + ret + "&"
+	}
+	if owner == "" || len(ids) == 0 {
+		http.Redirect(w, r, dest+"error="+url.QueryEscape("select at least one case and a team"), http.StatusSeeOther)
+		return
+	}
+	done := 0
+	for _, id := range ids {
+		if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
+			http.Redirect(w, r, dest+"error="+url.QueryEscape("bulk reassign: "+err.Error()), http.StatusSeeOther)
+			return
+		}
+		done++
+	}
+	http.Redirect(w, r, dest+"msg="+url.QueryEscape(fmt.Sprintf("Reassigned %d case(s) to %s", done, owner)), http.StatusSeeOther)
 }
 
 type caseDrawerData struct {
@@ -719,7 +762,7 @@ func (h *Handler) caseReassign(w http.ResponseWriter, r *http.Request, id string
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": "Owner is required."})
 		return
 	}
-	detail, err := h.svc.ReassignOwner(r.Context(), id, owner, note)
+	detail, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID)
 	if err != nil {
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
 		return
@@ -745,7 +788,7 @@ func (h *Handler) caseMarkFixed(w http.ResponseWriter, r *http.Request, id strin
 		return
 	}
 	fixed := r.FormValue("fixed") == "true"
-	detail, err := h.svc.MarkFixed(r.Context(), id, fixed)
+	detail, err := h.svc.MarkFixed(r.Context(), id, fixed, sess.User.ID)
 	if err != nil {
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
 		return

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/enrich"
@@ -197,57 +198,62 @@ func (a *App) GetCase(ctx context.Context, id string) (core.CaseDetail, error) {
 	return detail, nil
 }
 
-// ReassignOwner moves a case to another team manually.
-func (a *App) ReassignOwner(ctx context.Context, id, owner, note string) (core.CaseDetail, error) {
-	if _, err := a.store.GetCaseRow(ctx, id); err != nil {
+// ReassignOwner moves a case to another team manually. The history event
+// records the previous owner and who made the change.
+func (a *App) ReassignOwner(ctx context.Context, id, owner, note string, actorUserID int64) (core.CaseDetail, error) {
+	existing, err := a.store.GetCaseRow(ctx, id)
+	if err != nil {
 		return core.CaseDetail{}, err
+	}
+	prev := existing.Team
+	prevLabel := prev
+	if prevLabel == "" {
+		prevLabel = "unassigned"
+	}
+	historyNote := fmt.Sprintf("reassigned from %s to %s", prevLabel, owner)
+	if prev == owner {
+		historyNote = fmt.Sprintf("owner confirmed as %s", owner)
+	}
+	if n := strings.TrimSpace(note); n != "" {
+		historyNote += " — " + n
 	}
 	if err := a.store.UpdateCaseOwner(ctx, id, owner, "manual"); err != nil {
 		return core.CaseDetail{}, err
 	}
-	findingIDs, err := a.store.ListFindingIDsForCase(ctx, id)
-	if err != nil {
+	if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
+		CaseID:      id,
+		Kind:        "reassigned",
+		ActorUserID: actorUserID,
+		Note:        historyNote,
+	}); err != nil {
 		return core.CaseDetail{}, err
-	}
-	for _, fid := range findingIDs {
-		if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: fid,
-			CaseID:    id,
-			Kind:      "reassigned",
-			Note:      note,
-		}); err != nil {
-			return core.CaseDetail{}, err
-		}
 	}
 	return a.GetCase(ctx, id)
 }
 
 // MarkFixed marks a case as fixed awaiting the next scan (or undoes it).
-func (a *App) MarkFixed(ctx context.Context, id string, fixed bool) (core.CaseDetail, error) {
+func (a *App) MarkFixed(ctx context.Context, id string, fixed bool, actorUserID int64) (core.CaseDetail, error) {
 	if _, err := a.store.GetCaseRow(ctx, id); err != nil {
 		return core.CaseDetail{}, err
 	}
 	status := "open"
 	kind := "unmarked_fixed"
+	note := "mark fixed undone"
 	if fixed {
 		status = "fixed_awaiting_scan"
 		kind = "marked_fixed"
+		note = "marked fixed — awaiting re-test"
 	}
 	if err := a.store.UpdateCaseStatus(ctx, id, status); err != nil {
 		return core.CaseDetail{}, err
 	}
-	findingIDs, err := a.store.ListFindingIDsForCase(ctx, id)
-	if err != nil {
+	if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
+		CaseID:      id,
+		Kind:        kind,
+		ActorUserID: actorUserID,
+		Note:        note,
+	}); err != nil {
 		return core.CaseDetail{}, err
-	}
-	for _, fid := range findingIDs {
-		if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
-			FindingID: fid,
-			CaseID:    id,
-			Kind:      kind,
-		}); err != nil {
-			return core.CaseDetail{}, err
-		}
 	}
 	return a.GetCase(ctx, id)
 }

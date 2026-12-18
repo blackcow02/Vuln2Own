@@ -271,6 +271,15 @@ func TestReassignOwner(t *testing.T) {
 	if detail.Team != "Data" {
 		t.Fatalf("team = %q, want Data", detail.Team)
 	}
+	foundHistory := false
+	for _, ev := range detail.History {
+		if ev.Kind == "reassigned" && strings.Contains(ev.Note, "reassigned from HR Systems to Data") && ev.By != "" {
+			foundHistory = true
+		}
+	}
+	if !foundHistory {
+		t.Fatalf("history missing previous assignee/actor: %+v", detail.History)
+	}
 
 	// Engineer cannot change ownership of another team's case.
 	rec = env.request(t, http.MethodPost, "/api/v1/cases/c2/owner", env.engCookie, env.engCSRF, "application/json",

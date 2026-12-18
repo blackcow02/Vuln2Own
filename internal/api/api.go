@@ -487,7 +487,7 @@ func (h *handler) setOwner(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	detail, err := h.svc.ReassignOwner(r.Context(), id, req.Owner, req.Note)
+	detail, err := h.svc.ReassignOwner(r.Context(), id, req.Owner, req.Note, sessionOf(r).User.ID)
 	if err != nil {
 		writeCoreError(w, err)
 		return
@@ -506,7 +506,7 @@ func (h *handler) setFixed(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	detail, err := h.svc.MarkFixed(r.Context(), id, req.Fixed)
+	detail, err := h.svc.MarkFixed(r.Context(), id, req.Fixed, sessionOf(r).User.ID)
 	if err != nil {
 		writeCoreError(w, err)
 		return

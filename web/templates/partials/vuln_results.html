@@ -8,14 +8,30 @@
   <div class="panel empty">No cases match these filters.</div>
   {{end}}
 {{else}}
+  {{$isSecurity := eq .User.Role "security"}}
+  {{if $isSecurity}}
+  <form method="post" action="/vulnerabilities/bulk-owner">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <input type="hidden" name="return" value="{{.Query}}&view={{.View}}">
+    <div class="row wrap" style="margin-bottom:8px;gap:8px">
+      <span class="muted">Bulk assign selected:</span>
+      <select name="owner" aria-label="Team">{{range .Teams}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+      <input type="text" name="note" placeholder="note (optional)" style="width:190px">
+      <button type="submit" data-busy="Assigning…">{{icon "users"}} Assign selected</button>
+    </div>
+  {{end}}
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Severity</th><th>ID</th><th>Resource</th><th>Team / owner</th><th>Priority</th><th>KEV</th><th>EPSS</th><th>Status</th></tr>
+        <tr>
+          {{if $isSecurity}}<th style="width:28px"></th>{{end}}
+          <th>Severity</th><th>ID</th><th>Resource</th><th>Team / owner</th><th>Priority</th><th>KEV</th><th>EPSS</th><th>Status</th>
+        </tr>
       </thead>
       <tbody>
       {{range .Cases}}
         <tr class="clickable" hx-get="/cases/{{.ID}}" hx-target="#drawer" hx-swap="innerHTML">
+          {{if $isSecurity}}<td onclick="event.stopPropagation()"><input type="checkbox" name="case_id" value="{{.ID}}" aria-label="Select {{.ID}}"></td>{{end}}
           <td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td>
           <td><strong>{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</strong><div class="muted">{{packageOf .Title .Resource}}</div><div class="muted mono">{{.ID}}</div></td>
           <td>{{.Resource}}{{if .Service}}<div class="muted">{{.Service}}</div>{{end}}</td>
@@ -26,10 +42,11 @@
           <td>{{statusLabel .Status}}</td>
         </tr>
       {{else}}
-        <tr><td colspan="8" class="empty">No cases match these filters.</td></tr>
+        <tr><td colspan="{{if $isSecurity}}9{{else}}8{{end}}" class="empty">No cases match these filters.</td></tr>
       {{end}}
       </tbody>
     </table>
   </div>
+  {{if $isSecurity}}</form>{{end}}
 {{end}}
 {{end}}
