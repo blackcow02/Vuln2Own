@@ -98,10 +98,22 @@
                 <td>{{fmtTimePtr .NextRunAt $.Timezone}}</td>
                 <td>{{if .LastError}}<span class="error">{{.LastError}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
                 <td>
-                  <form class="inline" method="post" action="/scans/schedules/{{.ID}}/delete">
-                    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-                    <button type="submit" class="danger" style="height:28px">{{icon "trash-2"}} Delete</button>
-                  </form>
+                  <div class="row" style="gap:6px">
+                    <form class="inline" method="post" action="/scans/schedules/{{.ID}}/enable">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                      {{if .Enabled}}
+                      <input type="hidden" name="enabled" value="false">
+                      <button type="submit" style="height:28px">{{icon "ban"}} Disable</button>
+                      {{else}}
+                      <input type="hidden" name="enabled" value="true">
+                      <button type="submit" style="height:28px">{{icon "play"}} Enable</button>
+                      {{end}}
+                    </form>
+                    <form class="inline" method="post" action="/scans/schedules/{{.ID}}/delete">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                      <button type="submit" class="danger" style="height:28px">{{icon "trash-2"}} Delete</button>
+                    </form>
+                  </div>
                 </td>
               </tr>
             {{else}}
@@ -150,6 +162,27 @@
               </tr>
             {{else}}
               <tr><td colspan="12" class="empty">No imports yet.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Scan activity</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>When</th><th>Activity</th><th>Image / file</th><th>Detail</th></tr></thead>
+            <tbody>
+            {{range .Activity}}
+              <tr>
+                <td>{{fmtTime .At $.Timezone}}</td>
+                <td><span class="badge {{if eq .Kind "scan_failed"}}critical{{else if eq .Kind "scan_ok"}}resolved{{else if eq .Kind "cache_hit"}}awaiting{{end}}">{{.Kind}}</span></td>
+                <td class="mono">{{.Image}}</td>
+                <td>{{.Message}}</td>
+              </tr>
+            {{else}}
+              <tr><td colspan="4" class="empty">No scan activity yet.</td></tr>
             {{end}}
             </tbody>
           </table>

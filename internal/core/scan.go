@@ -82,6 +82,16 @@ type ScannerStatus struct {
 	Warming     bool   `json:"warming,omitempty"`
 }
 
+// ScanActivity is one entry in the scan activity log.
+type ScanActivity struct {
+	ID       int64     `json:"id"`
+	At       time.Time `json:"at"`
+	Kind     string    `json:"kind"` // scan_requested | scan_ok | cache_hit | scan_failed | unchanged | report_uploaded | scheduled_scan
+	Image    string    `json:"image,omitempty"`
+	Message  string    `json:"message,omitempty"`
+	ReportID string    `json:"report_id,omitempty"`
+}
+
 // SetupStatus is the onboarding checklist shown after sign-in.
 type SetupStatus struct {
 	ModelKeySet bool            `json:"model_key_set"`

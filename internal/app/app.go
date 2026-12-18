@@ -183,6 +183,22 @@ func (a *App) DeleteSchedule(ctx context.Context, id int64) error {
 	return a.scan.DeleteSchedule(ctx, id)
 }
 
+// SetScheduleEnabled enables or disables a scan schedule.
+func (a *App) SetScheduleEnabled(ctx context.Context, id int64, enabled bool) error {
+	if a.scan == nil {
+		return core.ErrUnavailable
+	}
+	return a.scan.SetScheduleEnabled(ctx, id, enabled)
+}
+
+// ListScanActivity returns recent scan activity entries.
+func (a *App) ListScanActivity(ctx context.Context, limit int) ([]core.ScanActivity, error) {
+	if a.scan == nil {
+		return []core.ScanActivity{}, nil
+	}
+	return a.scan.ListScanActivity(ctx, limit)
+}
+
 // StartRun starts a triage run.
 func (a *App) StartRun(ctx context.Context, req core.RunRequest) (core.Run, error) {
 	if a.pipeline == nil {

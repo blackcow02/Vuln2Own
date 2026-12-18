@@ -94,7 +94,11 @@ func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 		if s.svc.scoutReady(ctx) {
 			scanners = append(scanners, "scout")
 		}
+		s.svc.activity(ctx, "scheduled_scan", rec.Image, fmt.Sprintf("schedule %d (%s %s UTC)", rec.ID, rec.Cadence, rec.TimeOfDay), "")
 		_, scanErr := s.svc.ScanImage(ctx, rec.Image, ScanOptions{Scanners: scanners, CheckDigest: true})
+		if scanErr != nil {
+			s.svc.activity(ctx, "scan_failed", rec.Image, "scheduled scan: "+scanErr.Error(), "")
+		}
 
 		next, nerr := NextRun(now, rec.Cadence, rec.Days, rec.TimeOfDay)
 		if nerr != nil {

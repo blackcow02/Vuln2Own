@@ -139,6 +139,24 @@ func NewService(st *store.Store, opts Options) *Service {
 	}
 }
 
+func (s *Service) activity(ctx context.Context, kind, image, message, reportID string) {
+	if err := s.store.AddScanActivity(ctx, s.now(), kind, image, message, reportID); err != nil {
+		log.Printf("scan activity: %v", err)
+	}
+}
+
+// ListScanActivity returns recent scan activity entries, newest first.
+func (s *Service) ListScanActivity(ctx context.Context, limit int) ([]core.ScanActivity, error) {
+	items, err := s.store.ListScanActivity(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []core.ScanActivity{}
+	}
+	return items, nil
+}
+
 // Capabilities returns the detected scanner capabilities.
 func (s *Service) Capabilities() Capabilities {
 	s.capsMu.RLock()
@@ -331,6 +349,7 @@ func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.Sca
 	s.mu.Lock()
 	s.jobs[id] = job
 	s.mu.Unlock()
+	s.activity(ctx, "scan_requested", job.Image, "scanners: "+strings.Join(scanners, ", "), "")
 
 	go func() {
 		runCtx, cancel := context.WithTimeout(context.Background(), ScanTimeout)
@@ -498,6 +517,7 @@ func (s *Service) scanLocked(ctx context.Context, ref Ref, scanners []string, op
 			if s.cacheHit(ref, latest, dbVersion, resolvedDigest, now) {
 				outcome.Reports = append(outcome.Reports, reportRecordToCore(latest))
 				outcome.Skipped = append(outcome.Skipped, scanner+": cached")
+				s.activity(ctx, "cache_hit", imgRec.Reference, scanner+": reused cached report "+latest.ID, latest.ID)
 				continue
 			}
 		}
@@ -508,11 +528,13 @@ func (s *Service) scanLocked(ctx context.Context, ref Ref, scanners []string, op
 		}
 		raw, err := s.runner.Run(ctx, scanner, ref, creds)
 		if err != nil {
+			s.activity(ctx, "scan_failed", imgRec.Reference, scanner+": "+err.Error(), "")
 			scanErrs = append(scanErrs, fmt.Errorf("%s: %w", scanner, err))
 			continue
 		}
 		parsed, err := parseReport(scanner, raw)
 		if err != nil {
+			s.activity(ctx, "scan_failed", imgRec.Reference, scanner+": "+err.Error(), "")
 			scanErrs = append(scanErrs, fmt.Errorf("%s: %w", scanner, err))
 			continue
 		}
@@ -541,6 +563,7 @@ func (s *Service) scanLocked(ctx context.Context, ref Ref, scanners []string, op
 		if err := s.storeReport(ctx, rec, parsed.Findings, latest, hasLatest, now); err != nil {
 			return outcome, err
 		}
+		s.activity(ctx, "scan_ok", imgRec.Reference, fmt.Sprintf("%s scanned: %d findings", scanner, len(parsed.Findings)), reportID)
 		outcome.Reports = append(outcome.Reports, reportRecordToCore(rec))
 		outcome.Status = "scanned"
 
@@ -562,6 +585,7 @@ func (s *Service) scanLocked(ctx context.Context, ref Ref, scanners []string, op
 	if outcome.Status == "" {
 		if opts.CheckDigest {
 			outcome.Status = "unchanged"
+			s.activity(ctx, "unchanged", imgRec.Reference, "digest and DB version unchanged; skipped pull", "")
 		} else {
 			outcome.Status = "cached"
 		}
@@ -755,6 +779,7 @@ func (s *Service) UploadReport(ctx context.Context, r core.ReportUpload) (core.R
 	if err := s.storeReport(ctx, rec, parsed.Findings, previous, hasPrevious, now); err != nil {
 		return core.Report{}, err
 	}
+	s.activity(ctx, "report_uploaded", rec.ImageRef, fmt.Sprintf("%s: %d findings", r.Filename, len(parsed.Findings)), reportID)
 	if hasImage && parsed.Digest != "" {
 		if err := s.store.SetImageScannedDigest(ctx, imgRec.ID, parsed.Digest); err != nil {
 			return core.Report{}, err
@@ -903,6 +928,28 @@ func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (co
 // DeleteSchedule removes a schedule.
 func (s *Service) DeleteSchedule(ctx context.Context, id int64) error {
 	return s.store.DeleteSchedule(ctx, id)
+}
+
+// SetScheduleEnabled enables or disables a schedule. Enabling recomputes the
+// next run from now; disabling clears it so the scheduler skips the schedule.
+func (s *Service) SetScheduleEnabled(ctx context.Context, id int64, enabled bool) error {
+	rec, err := s.store.GetSchedule(ctx, id)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	rec.Enabled = enabled
+	rec.UpdatedAt = now
+	if enabled {
+		next, err := NextRun(now, rec.Cadence, rec.Days, rec.TimeOfDay)
+		if err != nil {
+			return fmt.Errorf("%w: %v", core.ErrInvalid, err)
+		}
+		rec.NextRunAt = &next
+	} else {
+		rec.NextRunAt = nil
+	}
+	return s.store.UpdateSchedule(ctx, rec)
 }
 
 func parseReport(scanner string, raw []byte) (ingest.Result, error) {

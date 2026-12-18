@@ -474,6 +474,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		idStr := strings.TrimSuffix(strings.TrimPrefix(path, "/scans/schedules/"), "/delete")
 		h.scheduleDelete(w, r, idStr)
 		return
+	case strings.HasPrefix(path, "/scans/schedules/") && strings.HasSuffix(path, "/enable") && method == http.MethodPost:
+		idStr := strings.TrimSuffix(strings.TrimPrefix(path, "/scans/schedules/"), "/enable")
+		h.scheduleEnable(w, r, idStr)
+		return
 	case path == "/triage" && method == http.MethodGet:
 		h.triagePage(w, r)
 		return
@@ -1427,6 +1431,7 @@ type scansData struct {
 	Schedules    []core.ScanSchedule
 	Images       []core.Image
 	Imports      []core.ImportSummary
+	Activity     []core.ScanActivity
 	Scanners     []core.ScannerStatus
 	TrivyReady   bool
 	ScoutReady   bool
@@ -1451,6 +1456,9 @@ func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID str
 	}
 	if imports, err := h.svc.ListImports(ctx); err == nil {
 		data.Imports = imports
+	}
+	if activity, err := h.svc.ListScanActivity(ctx, 50); err == nil {
+		data.Activity = activity
 	}
 	if statuses, err := h.svc.ScannerStatuses(ctx); err == nil {
 		data.Scanners = statuses
@@ -2406,4 +2414,29 @@ func (h *Handler) resourceContainerComment(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	http.Redirect(w, r, dest+"#notes", http.StatusSeeOther)
+}
+
+func (h *Handler) scheduleEnable(w http.ResponseWriter, r *http.Request, idStr string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape("bad schedule id"), http.StatusSeeOther)
+		return
+	}
+	enabled := r.FormValue("enabled") == "true"
+	if err := h.svc.SetScheduleEnabled(r.Context(), id, enabled); err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	msg := "Schedule disabled"
+	if enabled {
+		msg = "Schedule enabled"
+	}
+	http.Redirect(w, r, "/scans?msg="+url.QueryEscape(msg), http.StatusSeeOther)
 }

@@ -14,6 +14,8 @@ type Service interface {
 	ListSchedules(ctx context.Context) ([]ScanSchedule, error)
 	SaveSchedule(ctx context.Context, s ScanSchedule) (ScanSchedule, error)
 	DeleteSchedule(ctx context.Context, id int64) error
+	SetScheduleEnabled(ctx context.Context, id int64, enabled bool) error
+	ListScanActivity(ctx context.Context, limit int) ([]ScanActivity, error)
 	GetSettings(ctx context.Context) (Settings, error)
 	SaveSettings(ctx context.Context, s Settings) error
 	StartRun(ctx context.Context, req RunRequest) (Run, error)
