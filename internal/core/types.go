@@ -139,6 +139,8 @@ type CaseFilter struct {
 	Team       string `json:"team,omitempty"`
 	Confidence string `json:"confidence,omitempty"`
 	Query      string `json:"q,omitempty"`
+	Sort       string `json:"sort,omitempty"` // column key: severity|id|resource|team|priority|kev|epss|status
+	Dir        string `json:"dir,omitempty"`  // asc | desc
 }
 
 // ScanRequest asks for an image scan.

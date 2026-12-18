@@ -35,17 +35,19 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 	h := &Handler{svc: svc, auth: a}
 
 	funcs := template.FuncMap{
-		"icon":        iconFunc,
-		"fmtTime":     fmtTime,
-		"fmtTimePtr":  fmtTimePtr,
-		"sevClass":    sevClass,
-		"statusLabel": statusLabel,
-		"daysLabel":   daysLabel,
-		"joinInts":    joinInts,
-		"pct":         pct,
-		"shortDigest": shortDigest,
-		"truncate":    truncate,
-		"packageOf":   packageOf,
+		"icon":          iconFunc,
+		"fmtTime":       fmtTime,
+		"fmtTimePtr":    fmtTimePtr,
+		"sevClass":      sevClass,
+		"statusLabel":   statusLabel,
+		"daysLabel":     daysLabel,
+		"joinInts":      joinInts,
+		"pct":           pct,
+		"shortDigest":   shortDigest,
+		"truncate":      truncate,
+		"packageOf":     packageOf,
+		"nextDir":       nextDir,
+		"sortIndicator": sortIndicator,
 	}
 	t, err := template.New("root").Funcs(funcs).ParseFS(webassets.Assets,
 		"templates/layout.html",
@@ -169,6 +171,23 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
+}
+
+func nextDir(sortKey, dir, key string) string {
+	if sortKey == key && dir == "asc" {
+		return "desc"
+	}
+	return "asc"
+}
+
+func sortIndicator(sortKey, dir, key string) template.HTML {
+	if sortKey != key {
+		return template.HTML(`<span class="muted">↕</span>`)
+	}
+	if dir == "desc" {
+		return template.HTML("▼")
+	}
+	return template.HTML("▲")
 }
 
 // packageOf extracts the package name from a case title of the form
@@ -633,6 +652,8 @@ type vulnData struct {
 	Teams         []string
 	Severities    []string
 	Query         string
+	Sort          string
+	Dir           string
 	CanBulkAssign bool
 	Error         string
 }
@@ -662,6 +683,21 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 	if view != "cards" {
 		view = "table"
 	}
+	sortKey := strings.ToLower(strings.TrimSpace(q.Get("sort")))
+	switch sortKey {
+	case "severity", "id", "resource", "team", "priority", "kev", "epss", "status", "confidence":
+	default:
+		sortKey = ""
+	}
+	sortDir := strings.ToLower(strings.TrimSpace(q.Get("dir")))
+	if sortDir != "desc" {
+		sortDir = "asc"
+	}
+	if sortKey == "" {
+		sortDir = ""
+	}
+	filter.Sort = sortKey
+	filter.Dir = sortDir
 	cases, err := h.svc.ListCases(r.Context(), filter)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -685,6 +721,8 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Teams:         h.teams(r.Context(), sess),
 		Severities:    []string{"critical", "high", "medium", "low"},
 		Query:         vals.Encode(),
+		Sort:          sortKey,
+		Dir:           sortDir,
 		CanBulkAssign: sess.User.Role == core.RoleSecurity || sess.User.CanBulkAssign,
 		Error:         q.Get("error"),
 	}

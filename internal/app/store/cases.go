@@ -93,13 +93,38 @@ func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Cas
 	if len(conds) > 0 {
 		query += ` WHERE ` + strings.Join(conds, ` AND `)
 	}
-	query += ` ORDER BY CASE cases.severity
-		WHEN 'critical' THEN 0
-		WHEN 'high' THEN 1
-		WHEN 'medium' THEN 2
-		WHEN 'low' THEN 3
-		ELSE 4
-	END, cases.id`
+	dir := "ASC"
+	if strings.EqualFold(f.Dir, "desc") {
+		dir = "DESC"
+	}
+	severityRank := `CASE cases.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+	priorityRank := `CASE cases.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+	statusRank := `CASE cases.status WHEN 'open' THEN 0 WHEN 'fixed_awaiting_scan' THEN 1 WHEN 'resolved' THEN 2 ELSE 3 END`
+	confidenceRank := `CASE cases.confidence WHEN 'high' THEN 0 WHEN 'conflicting' THEN 1 WHEN 'unknown' THEN 2 WHEN 'manual' THEN 3 ELSE 4 END`
+	var order string
+	switch f.Sort {
+	case "severity":
+		order = severityRank + " " + dir + ", cases.id"
+	case "id":
+		order = "LOWER(COALESCE(NULLIF(cases.cve, ''), cases.title)) " + dir + ", cases.id"
+	case "resource":
+		order = "LOWER(cases.resource) " + dir + ", cases.id"
+	case "team":
+		order = "LOWER(cases.team) " + dir + ", cases.id"
+	case "priority":
+		order = priorityRank + " " + dir + ", cases.id"
+	case "kev":
+		order = "cases.kev " + dir + ", cases.id"
+	case "epss":
+		order = "cases.epss " + dir + ", cases.id"
+	case "status":
+		order = statusRank + " " + dir + ", cases.id"
+	case "confidence":
+		order = confidenceRank + " " + dir + ", cases.id"
+	default:
+		order = severityRank + ", cases.id"
+	}
+	query += ` ORDER BY ` + order
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

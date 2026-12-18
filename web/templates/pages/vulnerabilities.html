@@ -11,8 +11,8 @@
           <p class="muted">Every current issue, merged across sources.</p>
         </div>
         <div class="pill-tabs">
-          <a class="{{if ne .View "cards"}}active{{end}}" href="/vulnerabilities?{{.Query}}&view=table">{{icon "table"}} Table</a>
-          <a class="{{if eq .View "cards"}}active{{end}}" href="/vulnerabilities?{{.Query}}&view=cards">{{icon "layout-grid"}} Cards</a>
+          <a class="{{if ne .View "cards"}}active{{end}}" href="/vulnerabilities?{{.Query}}&view=table{{if .Sort}}&sort={{.Sort}}&dir={{.Dir}}{{end}}">{{icon "table"}} Table</a>
+          <a class="{{if eq .View "cards"}}active{{end}}" href="/vulnerabilities?{{.Query}}&view=cards{{if .Sort}}&sort={{.Sort}}&dir={{.Dir}}{{end}}">{{icon "layout-grid"}} Cards</a>
         </div>
       </div>
 
@@ -21,6 +21,7 @@
       <div class="panel filter-panel">
         <form class="filters" hx-get="/vulnerabilities" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true" hx-trigger="change, submit">
           <input type="hidden" name="view" value="{{.View}}">
+          {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{.Dir}}">{{end}}
           <label>Status
             <select name="status">
               <option value="current" {{if eq .Filter.Status "current"}}selected{{end}}>Current</option>
@@ -70,7 +71,7 @@
       {{if .CanBulkAssign}}
       <form id="bulk-form" method="post" action="/vulnerabilities/bulk-owner" class="bulk-bar hidden">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <input type="hidden" name="return" value="{{.Query}}&view={{.View}}">
+        <input type="hidden" name="return" value="{{.Query}}&view={{.View}}{{if .Sort}}&sort={{.Sort}}&dir={{.Dir}}{{end}}">
         <span class="bulk-count"><strong id="bulk-count">0</strong> selected</span>
         <label>Assign to
           <select name="owner">{{range .Teams}}<option value="{{.}}">{{.}}</option>{{end}}</select>

@@ -31,8 +31,54 @@ document.addEventListener('cases-refresh', function () {
       el.innerHTML = html;
       // The new rows carry hx-get attributes; tell htmx to bind them.
       if (window.htmx && htmx.process) htmx.process(el);
+      initSortableTables(el);
       updateBulkBar();
     });
+});
+function tableCellSortValue(td) {
+  if (!td) return { text: '', num: null };
+  var raw = td.dataset.sort !== undefined ? td.dataset.sort : td.textContent.trim();
+  if (raw === '' || raw === '\u2014') return { text: '', num: null };
+  var num = Number(raw.replace(/[%,\s]/g, ''));
+  return { text: raw, num: isNaN(num) ? null : num };
+}
+function initSortableTables(root) {
+  (root || document).querySelectorAll('table').forEach(function (table) {
+    if (table.dataset.sortReady || table.dataset.nosort !== undefined) return;
+    table.dataset.sortReady = '1';
+    var thead = table.tHead;
+    if (!thead || !thead.rows.length) return;
+    var headers = Array.prototype.slice.call(thead.rows[0].cells);
+    headers.forEach(function (th, idx) {
+      if (th.querySelector('input, select, button, a')) return;
+      if (!th.textContent.trim()) return;
+      th.classList.add('sortable');
+      th.addEventListener('click', function () {
+        var tbody = table.tBodies[0];
+        if (!tbody) return;
+        var rows = Array.prototype.slice.call(tbody.rows).filter(function (r) { return r.cells.length > 1; });
+        if (rows.length < 2) return;
+        var dir = th.dataset.dir === 'asc' ? 'desc' : 'asc';
+        headers.forEach(function (h) { h.dataset.dir = ''; h.classList.remove('sort-asc', 'sort-desc'); });
+        th.dataset.dir = dir;
+        th.classList.add(dir === 'asc' ? 'sort-asc' : 'sort-desc');
+        rows.sort(function (a, b) {
+          var av = tableCellSortValue(a.cells[idx]);
+          var bv = tableCellSortValue(b.cells[idx]);
+          if (av.num !== null && bv.num !== null) {
+            return dir === 'asc' ? av.num - bv.num : bv.num - av.num;
+          }
+          var cmp = av.text.localeCompare(bv.text, undefined, { numeric: true, sensitivity: 'base' });
+          return dir === 'asc' ? cmp : -cmp;
+        });
+        rows.forEach(function (r) { tbody.appendChild(r); });
+      });
+    });
+  });
+}
+document.addEventListener('DOMContentLoaded', function () { initSortableTables(document); });
+document.body.addEventListener('htmx:afterSwap', function (e) {
+  if (e.target && e.target.querySelectorAll) initSortableTables(e.target);
 });
 function updateBulkBar() {
   var form = document.getElementById('bulk-form');

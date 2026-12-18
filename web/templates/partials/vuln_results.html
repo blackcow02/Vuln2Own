@@ -10,11 +10,26 @@
 {{else}}
   {{$isSecurity := .CanBulkAssign}}
   <div class="table-wrap">
-    <table>
+    <table data-nosort="true">
       <thead>
         <tr>
           {{if $isSecurity}}<th style="width:28px"><input type="checkbox" id="select-all" aria-label="Select all"></th>{{end}}
-          <th>Severity</th><th>ID</th><th>Resource</th><th>Team / owner</th><th>Priority</th><th>KEV</th><th>EPSS</th><th>Status</th>
+          {{$sevURL := printf "/vulnerabilities?%s&view=%s&sort=severity&dir=%s" .Query .View (nextDir .Sort .Dir "severity")}}
+          {{$idURL := printf "/vulnerabilities?%s&view=%s&sort=id&dir=%s" .Query .View (nextDir .Sort .Dir "id")}}
+          {{$resURL := printf "/vulnerabilities?%s&view=%s&sort=resource&dir=%s" .Query .View (nextDir .Sort .Dir "resource")}}
+          {{$teamURL := printf "/vulnerabilities?%s&view=%s&sort=team&dir=%s" .Query .View (nextDir .Sort .Dir "team")}}
+          {{$prioURL := printf "/vulnerabilities?%s&view=%s&sort=priority&dir=%s" .Query .View (nextDir .Sort .Dir "priority")}}
+          {{$kevURL := printf "/vulnerabilities?%s&view=%s&sort=kev&dir=%s" .Query .View (nextDir .Sort .Dir "kev")}}
+          {{$epssURL := printf "/vulnerabilities?%s&view=%s&sort=epss&dir=%s" .Query .View (nextDir .Sort .Dir "epss")}}
+          {{$statusURL := printf "/vulnerabilities?%s&view=%s&sort=status&dir=%s" .Query .View (nextDir .Sort .Dir "status")}}
+          <th><a class="sort-link" href="{{$sevURL}}" hx-get="{{$sevURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">Severity {{sortIndicator .Sort .Dir "severity"}}</a></th>
+          <th><a class="sort-link" href="{{$idURL}}" hx-get="{{$idURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">ID {{sortIndicator .Sort .Dir "id"}}</a></th>
+          <th><a class="sort-link" href="{{$resURL}}" hx-get="{{$resURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">Resource {{sortIndicator .Sort .Dir "resource"}}</a></th>
+          <th><a class="sort-link" href="{{$teamURL}}" hx-get="{{$teamURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">Team / owner {{sortIndicator .Sort .Dir "team"}}</a></th>
+          <th><a class="sort-link" href="{{$prioURL}}" hx-get="{{$prioURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">Priority {{sortIndicator .Sort .Dir "priority"}}</a></th>
+          <th><a class="sort-link" href="{{$kevURL}}" hx-get="{{$kevURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">KEV {{sortIndicator .Sort .Dir "kev"}}</a></th>
+          <th><a class="sort-link" href="{{$epssURL}}" hx-get="{{$epssURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">EPSS {{sortIndicator .Sort .Dir "epss"}}</a></th>
+          <th><a class="sort-link" href="{{$statusURL}}" hx-get="{{$statusURL}}" hx-target="#vuln-results" hx-swap="innerHTML" hx-push-url="true">Status {{sortIndicator .Sort .Dir "status"}}</a></th>
         </tr>
       </thead>
       <tbody>
