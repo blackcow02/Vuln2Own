@@ -63,20 +63,40 @@ func TestLoginFlow(t *testing.T) {
 		t.Fatalf("bad login = %d, want 401", rec.Code)
 	}
 
-	// Correct password sets a session cookie and redirects home.
+	// Correct password sets a session cookie; IT Security lands on Setup until
+	// the wizard is completed.
 	form = url.Values{"email": {"security@demo.com"}, "password": {auth.DemoPassword}}
 	req = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
-		t.Fatalf("login = %d %q, want 303 /", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/setup" {
+		t.Fatalf("login = %d %q, want 303 /setup", rec.Code, rec.Header().Get("Location"))
 	}
 	cookies := rec.Result().Cookies()
 	if len(cookies) == 0 || cookies[0].Name != auth.CookieName || !cookies[0].HttpOnly {
 		t.Fatalf("session cookie missing or not httpOnly: %+v", cookies)
 	}
 	sessionCookie := cookies[0]
+
+	// Setup wizard renders and can be completed.
+	req = httptest.NewRequest(http.MethodGet, "/setup", nil)
+	req.AddCookie(sessionCookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Setup") {
+		t.Fatalf("GET /setup = %d", rec.Code)
+	}
+	setupCSRF := extractCSRF(t, rec, h, sessionCookie)
+	form = url.Values{"csrf_token": {setupCSRF}}
+	req = httptest.NewRequest(http.MethodPost, "/setup/done", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(sessionCookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+		t.Fatalf("setup done = %d %q, want 303 /", rec.Code, rec.Header().Get("Location"))
+	}
 
 	// Home page shows the user.
 	req = httptest.NewRequest(http.MethodGet, "/", nil)

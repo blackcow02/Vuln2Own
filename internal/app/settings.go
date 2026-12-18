@@ -16,6 +16,7 @@ const (
 	settingScheduleCadence = "schedule.default_cadence"
 	settingScheduleDays    = "schedule.default_days"
 	settingScheduleTime    = "schedule.default_time_of_day"
+	settingSetupDismissed  = "setup.dismissed"
 )
 
 // GetSettings returns the editable settings. The Scout password is never

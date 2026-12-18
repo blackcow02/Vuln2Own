@@ -311,6 +311,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/" && method == http.MethodGet:
 		h.overview(w, r)
 		return
+	case path == "/setup" && method == http.MethodGet:
+		h.setupPage(w, r)
+		return
+	case path == "/setup/done" && method == http.MethodPost:
+		h.setupDone(w, r)
+		return
 	case path == "/my-team" && method == http.MethodGet:
 		h.myTeam(w, r)
 		return
@@ -454,6 +460,14 @@ func (h *Handler) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auth.SetCookie(w, sess)
+	// IT Security lands on the setup wizard after sign-in until it is done or
+	// everything it checks is ready.
+	if sess.User.Role == core.RoleSecurity {
+		if status, err := h.svc.SetupStatus(r.Context()); err == nil && !status.Dismissed && !status.Ready {
+			http.Redirect(w, r, "/setup", http.StatusSeeOther)
+			return
+		}
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -954,11 +968,15 @@ func (h *Handler) scannerInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
+	dest := "/scans"
+	if r.FormValue("return") == "setup" {
+		dest = "/setup"
+	}
 	if err := h.svc.InstallScanner(r.Context(), name); err != nil {
-		http.Redirect(w, r, "/scans?error="+url.QueryEscape("install "+name+": "+err.Error()), http.StatusSeeOther)
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape("install "+name+": "+err.Error()), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/scans?msg="+url.QueryEscape("Installed "+name+" into the managed bin directory"), http.StatusSeeOther)
+	http.Redirect(w, r, dest+"?msg="+url.QueryEscape("Installed "+name+" into the managed bin directory"), http.StatusSeeOther)
 }
 
 func (h *Handler) scanJobFragment(w http.ResponseWriter, r *http.Request, id string) {
@@ -1338,6 +1356,49 @@ func (h *Handler) settingsTimezone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Timezone saved"), http.StatusSeeOther)
+}
+
+// ---------- setup wizard ----------
+
+type setupData struct {
+	baseData
+	Status  core.SetupStatus
+	Message string
+	Error   string
+}
+
+func (h *Handler) setupPage(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	status, err := h.svc.SetupStatus(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	q := r.URL.Query()
+	h.render(w, http.StatusOK, "setup.html", setupData{
+		baseData: h.base(sess, "Setup", "setup"),
+		Status:   status,
+		Message:  q.Get("msg"),
+		Error:    q.Get("error"),
+	})
+}
+
+func (h *Handler) setupDone(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	if err := h.svc.DismissSetup(r.Context()); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // ---------- CrowdStrike imports ----------

@@ -26,6 +26,7 @@ type Options struct {
 	Scan           *scan.Service
 	ModelRouting   map[string]string
 	Feeds          *enrich.Feeds
+	ModelKeySet    bool
 }
 
 // App is the in-process implementation of core.Service.
@@ -36,6 +37,7 @@ type App struct {
 	importer     *imports.Importer
 	world        *evidence.World
 	modelRouting map[string]string
+	modelKeySet  bool
 }
 
 // New creates the in-process Service backed by st. Pass Options to enable
@@ -55,6 +57,7 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	a.scan = o.Scan
 	a.world = o.World
 	a.modelRouting = o.ModelRouting
+	a.modelKeySet = o.ModelKeySet
 	return a, nil
 }
 
@@ -363,6 +366,40 @@ func (a *App) UndoMerge(ctx context.Context, decisionID string) error {
 		return core.ErrUnavailable
 	}
 	return a.importer.UndoMerge(ctx, decisionID)
+}
+
+// SetupStatus is the onboarding checklist: model key, scanners and data.
+func (a *App) SetupStatus(ctx context.Context) (core.SetupStatus, error) {
+	st := core.SetupStatus{ModelKeySet: a.modelKeySet}
+	if v, ok, err := a.store.GetSetting(ctx, settingSetupDismissed); err != nil {
+		return core.SetupStatus{}, err
+	} else if ok && v == "1" {
+		st.Dismissed = true
+	}
+	if a.scan != nil {
+		st.Scanners = a.scan.ScannerStatuses(ctx)
+	}
+	if cases, err := a.store.ListCaseRows(ctx, core.CaseFilter{Status: "all"}); err == nil {
+		st.CaseCount = len(cases)
+	}
+	if a.importer != nil {
+		if list, err := a.importer.List(ctx); err == nil {
+			st.ImportCount = len(list)
+		}
+	}
+	scannerReady := false
+	for _, sc := range st.Scanners {
+		if sc.Ready {
+			scannerReady = true
+		}
+	}
+	st.Ready = st.ModelKeySet && scannerReady
+	return st, nil
+}
+
+// DismissSetup records that the onboarding wizard has been completed/skipped.
+func (a *App) DismissSetup(ctx context.Context) error {
+	return a.store.SetSetting(ctx, settingSetupDismissed, "1")
 }
 
 // ScannerStatuses describes whether Trivy and Docker Scout are usable.

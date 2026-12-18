@@ -67,6 +67,10 @@ on the login page), password `demo-password`:
 | `avargas@demo.com` | Customer Portal engineer |
 | `tnguyen@demo.com` | Finance Ops engineer |
 
+On the first IT Security sign-in a **Setup** wizard checks the Fireworks key,
+the scanners (with one-click Install buttons) and points at the demo data.
+Finish or skip it; it stays available from **Setup** in the sidebar.
+
 Demo flow:
 
 1. Sign in as IT Security.

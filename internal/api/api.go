@@ -54,6 +54,8 @@ func NewHandler(svc core.Service, a *auth.Authenticator) http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings", h.saveSettings)
 	mux.HandleFunc("GET /api/v1/scanners", h.listScanners)
 	mux.HandleFunc("POST /api/v1/scanners/{name}/install", h.installScanner)
+	mux.HandleFunc("GET /api/v1/setup", h.getSetup)
+	mux.HandleFunc("POST /api/v1/setup/dismiss", h.dismissSetup)
 	mux.HandleFunc("POST /api/v1/imports", h.importCrowdStrike)
 	mux.HandleFunc("GET /api/v1/imports", h.listImports)
 	mux.HandleFunc("GET /api/v1/imports/{id}", h.getImport)
@@ -194,6 +196,29 @@ func (h *handler) uploadReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, report)
+}
+
+func (h *handler) getSetup(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	status, err := h.svc.SetupStatus(r.Context())
+	if err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
+}
+
+func (h *handler) dismissSetup(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	if err := h.svc.DismissSetup(r.Context()); err != nil {
+		writeCoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *handler) listScanners(w http.ResponseWriter, r *http.Request) {

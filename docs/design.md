@@ -306,7 +306,11 @@ schedules CRUD, tracked images), Triage runs (`/triage`, run button, live wall
 over SSE `/events/{run}`, past runs, Nexus routing stats), Teams (`/teams`,
 digests with copy), Settings (`/settings`, Scout creds, default schedule,
 timezone, read-only model routing). Engineers are scoped to their own team;
-Security-only pages redirect engineers to `/my-team`.
+Security-only pages redirect engineers to `/my-team`. A **Setup** wizard
+(`/setup`) opens after the first IT Security sign-in until dismissed or until
+the model key and at least one scanner are ready; it shows the Fireworks key
+status, scanner status/install buttons, and data links. Dismissal is stored in
+`settings` (`setup.dismissed`).
 
 ## 10. API surface
 

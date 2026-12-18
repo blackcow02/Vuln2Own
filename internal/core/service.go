@@ -30,6 +30,8 @@ type Service interface {
 	ListHosts(ctx context.Context) ([]HostInfo, error)
 	ScannerStatuses(ctx context.Context) ([]ScannerStatus, error)
 	InstallScanner(ctx context.Context, name string) error
+	SetupStatus(ctx context.Context) (SetupStatus, error)
+	DismissSetup(ctx context.Context) error
 	ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64) (ImportSummary, error)
 	ConfirmImport(ctx context.Context, id string) (ImportSummary, error)
 	ListImports(ctx context.Context) ([]ImportSummary, error)

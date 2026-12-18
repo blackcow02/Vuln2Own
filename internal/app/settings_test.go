@@ -79,3 +79,30 @@ func TestSaveSettingsValidatesSchedule(t *testing.T) {
 		t.Fatalf("bad cadence err = %v, want ErrInvalid", err)
 	}
 }
+
+func TestSetupStatusAndDismiss(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	a, err := New(st, Options{ModelKeySet: false})
+	if err != nil {
+		t.Fatalf("new app: %v", err)
+	}
+	status, err := a.SetupStatus(ctx)
+	if err != nil {
+		t.Fatalf("setup status: %v", err)
+	}
+	if status.Dismissed || status.Ready || status.ModelKeySet {
+		t.Fatalf("unexpected initial setup status: %+v", status)
+	}
+	if err := a.DismissSetup(ctx); err != nil {
+		t.Fatalf("dismiss: %v", err)
+	}
+	status, _ = a.SetupStatus(ctx)
+	if !status.Dismissed {
+		t.Fatalf("expected dismissed after DismissSetup: %+v", status)
+	}
+}

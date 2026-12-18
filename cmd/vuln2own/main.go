@@ -98,6 +98,7 @@ func main() {
 		Scan:           scanSvc,
 		ModelRouting:   inferClient.EffectiveModels(),
 		Feeds:          feeds,
+		ModelKeySet:    inferCfg.APIKey != "",
 	})
 	if err != nil {
 		log.Fatalf("create app: %v", err)

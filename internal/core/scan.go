@@ -79,3 +79,13 @@ type ScannerStatus struct {
 	Hint        string `json:"hint,omitempty"`
 	DBReady     bool   `json:"db_ready,omitempty"`
 }
+
+// SetupStatus is the onboarding checklist shown after sign-in.
+type SetupStatus struct {
+	ModelKeySet bool            `json:"model_key_set"`
+	Dismissed   bool            `json:"dismissed"`
+	Ready       bool            `json:"ready"`
+	Scanners    []ScannerStatus `json:"scanners"`
+	CaseCount   int             `json:"case_count"`
+	ImportCount int             `json:"import_count"`
+}

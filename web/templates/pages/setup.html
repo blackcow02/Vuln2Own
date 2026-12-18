@@ -1,0 +1,85 @@
+{{define "setup.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Setup</h1>
+          <p class="muted">A quick check of what Vuln2Own needs on this machine. You can skip anything and come back to Setup from the sidebar.</p>
+        </div>
+      </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
+
+      <div class="panel">
+        <div class="row spread">
+          <h2>1. Fireworks Nexus model access</h2>
+          {{if .Status.ModelKeySet}}<span class="badge resolved">ready</span>{{else}}<span class="badge review">not configured</span>{{end}}
+        </div>
+        {{if .Status.ModelKeySet}}
+        <p class="secondary">FIREWORKS_API_KEY is set. Triage runs call Nexus Auto and log every call.</p>
+        {{else}}
+        <p class="secondary">Triage verdicts, fuzzy merges and team digests call the model. Set the key in the environment and restart Vuln2Own:</p>
+        <pre class="mono" style="background:var(--surface-2);padding:10px;border-radius:8px;overflow:auto">export FIREWORKS_API_KEY="&lt;your Fireworks key&gt;"
+./vuln2own</pre>
+        <p class="muted">Everything else — sign-in, uploads, scans, CrowdStrike imports, case views — works without a key.</p>
+        {{end}}
+      </div>
+
+      <div class="panel">
+        <h2>2. Scanners</h2>
+        {{range .Status.Scanners}}
+        <div class="evidence-item">
+          <div class="row spread">
+            <span>
+              <strong>{{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</strong>
+              {{if .Ready}}<span class="badge resolved">ready</span>
+              {{else if .Available}}<span class="badge review">needs setup</span>
+              {{else}}<span class="badge critical">not installed</span>{{end}}
+              {{if and (eq .Name "trivy") .Available (not .DBReady)}}<span class="badge awaiting">DB not warmed</span>{{end}}
+            </span>
+            {{if not .Available}}
+            <form class="inline" method="post" action="/scans/scanners/install">
+              <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+              <input type="hidden" name="name" value="{{.Name}}">
+              <input type="hidden" name="return" value="setup">
+              <button type="submit" class="primary" style="height:28px">{{icon "upload"}} Install {{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</button>
+            </form>
+            {{end}}
+          </div>
+          {{if .Path}}<div class="muted mono">{{.Path}}</div>{{end}}
+          {{if .Reason}}<div class="secondary">{{.Reason}}</div>{{end}}
+          <div class="muted">{{.Hint}}</div>
+          {{if and (eq .Name "scout") .Available (not .Ready)}}<div><a href="/settings">Add Docker Hub credentials in Settings →</a></div>{{end}}
+        </div>
+        {{else}}
+        <p class="muted">Scanner status is unavailable.</p>
+        {{end}}
+        <p class="muted">Scanners are optional — you can always upload Trivy JSON or Scout SARIF files instead.</p>
+      </div>
+
+      <div class="panel">
+        <h2>3. Demo data</h2>
+        <p class="secondary">{{.Status.ImportCount}} import(s) · {{.Status.CaseCount}} case(s) so far.</p>
+        <div class="row wrap">
+          <a class="btn" href="/scans">{{icon "upload"}} Import sample CrowdStrike exports or upload a report</a>
+          <a class="btn" href="/vulnerabilities">{{icon "bug"}} View vulnerabilities</a>
+        </div>
+        <p class="muted" style="margin-top:8px">Sample files live in the repo under <span class="mono">data/synthetic/</span> (CrowdStrike CSVs) and <span class="mono">data/scans/</span> (Trivy JSON).</p>
+      </div>
+
+      <div class="row wrap">
+        <form method="post" action="/setup/done">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button type="submit" class="primary">{{icon "check"}} Continue to Vuln2Own</button>
+        </form>
+        <span class="muted">You can reopen Setup any time from the sidebar.</span>
+      </div>
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}
