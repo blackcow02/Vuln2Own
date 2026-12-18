@@ -767,6 +767,8 @@ func (h *Handler) caseReassign(w http.ResponseWriter, r *http.Request, id string
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
 		return
 	}
+	// Ask htmx to refresh the results list after the drawer swaps in.
+	w.Header().Set("HX-Trigger", "cases-refresh")
 	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
 }
 
@@ -793,6 +795,7 @@ func (h *Handler) caseMarkFixed(w http.ResponseWriter, r *http.Request, id strin
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
 		return
 	}
+	w.Header().Set("HX-Trigger", "cases-refresh")
 	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
 }
 

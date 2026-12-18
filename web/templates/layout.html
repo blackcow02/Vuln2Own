@@ -21,7 +21,7 @@ document.addEventListener('submit', function (e) {
     btn.innerHTML = '<span class="spinner"></span> ' + (form.dataset.busy || 'Working…');
   }
 });
-document.body.addEventListener('cases-refresh', function () {
+document.addEventListener('cases-refresh', function () {
   var el = document.getElementById('vuln-results');
   if (!el) return;
   fetch(window.location.pathname + window.location.search, { headers: { 'HX-Request': 'true' } })

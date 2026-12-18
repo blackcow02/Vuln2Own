@@ -13,9 +13,10 @@ import (
 	"github.com/blackcow02/vuln2own/internal/app"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/auth"
+	"github.com/blackcow02/vuln2own/internal/core"
 )
 
-func newTestHandler(t *testing.T) *Handler {
+func newTestHandler(t *testing.T) (*Handler, *store.Store) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -33,11 +34,11 @@ func newTestHandler(t *testing.T) *Handler {
 	if err != nil {
 		t.Fatalf("handler: %v", err)
 	}
-	return h
+	return h, st
 }
 
 func TestLoginFlow(t *testing.T) {
-	h := newTestHandler(t)
+	h, _ := newTestHandler(t)
 
 	// Unauthenticated root redirects to /login.
 	rec := httptest.NewRecorder()
@@ -153,7 +154,7 @@ func extractCSRF(t *testing.T, _ *httptest.ResponseRecorder, h *Handler, cookie 
 }
 
 func TestVulnerabilitiesHTMXReturnsFragment(t *testing.T) {
-	h := newTestHandler(t)
+	h, _ := newTestHandler(t)
 	sess, err := h.auth.Login(context.Background(), "security@demo.com", auth.DemoPassword)
 	if err != nil {
 		t.Fatalf("login: %v", err)
@@ -182,5 +183,41 @@ func TestVulnerabilitiesHTMXReturnsFragment(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<html") {
 		t.Fatalf("full page request = %d, want full html page", rec.Code)
+	}
+}
+
+func TestCaseActionsTriggerGridRefresh(t *testing.T) {
+	h, st := newTestHandler(t)
+	ctx := context.Background()
+	if err := st.CreateCase(ctx, core.Case{ID: "c1", Title: "openssl on hr-app-02", Status: "open", Severity: core.SeverityHigh, Resource: "hr-app-02", Team: "HR Systems"}); err != nil {
+		t.Fatalf("create case: %v", err)
+	}
+	sess, err := h.auth.Login(ctx, "security@demo.com", auth.DemoPassword)
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	cookie := &http.Cookie{Name: auth.CookieName, Value: sess.Token}
+
+	form := url.Values{"csrf_token": {sess.CSRFToken}, "fixed": {"true"}}
+	req := httptest.NewRequest(http.MethodPost, "/cases/c1/fixed", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("HX-Trigger") != "cases-refresh" {
+		t.Fatalf("mark fixed = %d HX-Trigger=%q, want 200 and cases-refresh", rec.Code, rec.Header().Get("HX-Trigger"))
+	}
+
+	form = url.Values{"csrf_token": {sess.CSRFToken}, "owner": {"Data"}, "note": {"moved"}}
+	req = httptest.NewRequest(http.MethodPost, "/cases/c1/owner", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("HX-Trigger") != "cases-refresh" {
+		t.Fatalf("reassign = %d HX-Trigger=%q, want 200 and cases-refresh", rec.Code, rec.Header().Get("HX-Trigger"))
+	}
+	if !strings.Contains(rec.Body.String(), "reassigned from HR Systems to Data") {
+		t.Fatalf("drawer missing reassign history note")
 	}
 }

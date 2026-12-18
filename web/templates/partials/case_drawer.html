@@ -70,7 +70,7 @@
   <div class="section">
     <h3>Actions</h3>
     <div class="row wrap">
-      <form class="inline" hx-post="/cases/{{.Detail.ID}}/fixed" hx-target="#drawer" hx-swap="innerHTML" hx-on::afterRequest="document.body.dispatchEvent(new CustomEvent('cases-refresh', {bubbles:true}))">
+      <form class="inline" hx-post="/cases/{{.Detail.ID}}/fixed" hx-target="#drawer" hx-swap="innerHTML">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         {{if eq .Detail.Status "fixed_awaiting_scan"}}
         <input type="hidden" name="fixed" value="false">
@@ -82,7 +82,7 @@
       </form>
     </div>
     {{if .IsSecurity}}
-    <form class="form-grid" style="margin-top:12px" hx-post="/cases/{{.Detail.ID}}/owner" hx-target="#drawer" hx-swap="innerHTML" hx-on::afterRequest="document.body.dispatchEvent(new CustomEvent('cases-refresh', {bubbles:true}))">
+    <form class="form-grid" style="margin-top:12px" hx-post="/cases/{{.Detail.ID}}/owner" hx-target="#drawer" hx-swap="innerHTML">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label>Reassign owner
         <select name="owner">
