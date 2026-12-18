@@ -30,6 +30,22 @@ var SeedUsers = []SeedUser{
 	{Email: "tnguyen@demo.com", Name: "T. Nguyen", Team: "Finance Ops", Role: core.RoleEngineer, Timezone: "UTC"},
 }
 
+// QuickLoginUsers returns the accounts shown as one-click buttons on the
+// login screen: IT Security and S. Okafor (Platform engineer).
+func QuickLoginUsers() []SeedUser {
+	want := map[string]bool{
+		"security@demo.com": true,
+		"sokafor@demo.com":  true,
+	}
+	out := make([]SeedUser, 0, len(want))
+	for _, u := range SeedUsers {
+		if want[u.Email] {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
 // Seed creates any missing demo users with the given password. It is
 // idempotent, so it is safe to call on every start.
 func Seed(ctx context.Context, st *store.Store, password string) error {

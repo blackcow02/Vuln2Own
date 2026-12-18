@@ -456,7 +456,7 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	h.render(w, http.StatusOK, "login.html", loginData{
 		Title:        "Sign in",
-		Users:        auth.SeedUsers,
+		Users:        auth.QuickLoginUsers(),
 		Email:        "security@demo.com",
 		Password:     auth.DemoPassword,
 		DemoPassword: auth.DemoPassword,
@@ -481,7 +481,7 @@ func (h *Handler) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		h.render(w, status, "login.html", loginData{
 			Title:        "Sign in",
-			Users:        auth.SeedUsers,
+			Users:        auth.QuickLoginUsers(),
 			Email:        email,
 			Password:     password,
 			DemoPassword: auth.DemoPassword,
