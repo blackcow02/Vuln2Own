@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/core"
@@ -30,6 +32,21 @@ var SeedUsers = []SeedUser{
 	{Email: "tnguyen@demo.com", Name: "T. Nguyen", Team: "Finance Ops", Role: core.RoleEngineer, Timezone: "UTC"},
 }
 
+// LoginUsers returns the seeded demo accounts in login-screen order: IT
+// Security first, then everyone else sorted by first initial (name).
+func LoginUsers() []SeedUser {
+	out := append([]SeedUser(nil), SeedUsers...)
+	sort.SliceStable(out, func(i, j int) bool {
+		si := out[i].Role == core.RoleSecurity
+		sj := out[j].Role == core.RoleSecurity
+		if si != sj {
+			return si
+		}
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	return out
+}
+
 // QuickLoginUsers returns the accounts shown as one-click buttons on the
 // login screen: IT Security and S. Okafor (Platform engineer).
 func QuickLoginUsers() []SeedUser {
@@ -38,7 +55,7 @@ func QuickLoginUsers() []SeedUser {
 		"sokafor@demo.com":  true,
 	}
 	out := make([]SeedUser, 0, len(want))
-	for _, u := range SeedUsers {
+	for _, u := range LoginUsers() {
 		if want[u.Email] {
 			out = append(out, u)
 		}
