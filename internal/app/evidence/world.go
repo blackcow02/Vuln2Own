@@ -21,6 +21,7 @@ type Person struct {
 // Host is one CMDB record.
 type Host struct {
 	Hostname, IP, Team, Service, Environment, OwnerName, OwnerEmail string
+	Teams []string // all assigned teams; Team is the primary (first) one
 }
 
 // Deploy is one deploy log entry.

@@ -102,11 +102,20 @@ func (w *World) Gather(facts CaseFacts) []core.Evidence {
 		if !ok {
 			continue
 		}
-		add("cmdb",
-			fmt.Sprintf("CMDB record for %s with owner %s, team %s, service %s, environment %s",
-				h.Hostname, h.OwnerName, h.Team, h.Service, h.Environment),
-			fmt.Sprintf("owner=%s;team=%s;service=%s;env=%s",
-				h.OwnerEmail, h.Team, h.Service, h.Environment))
+		if len(h.Teams) > 1 {
+			teamsList := strings.Join(h.Teams, ", ")
+			add("cmdb",
+				fmt.Sprintf("CMDB record for %s with owner %s, teams %s, service %s, environment %s",
+					h.Hostname, h.OwnerName, teamsList, h.Service, h.Environment),
+				fmt.Sprintf("owner=%s;teams=%s;service=%s;env=%s",
+					h.OwnerEmail, teamsList, h.Service, h.Environment))
+		} else {
+			add("cmdb",
+				fmt.Sprintf("CMDB record for %s with owner %s, team %s, service %s, environment %s",
+					h.Hostname, h.OwnerName, h.Team, h.Service, h.Environment),
+				fmt.Sprintf("owner=%s;team=%s;service=%s;env=%s",
+					h.OwnerEmail, h.Team, h.Service, h.Environment))
+		}
 		if h.OwnerEmail != "" {
 			if p, ok := w.People[strings.ToLower(h.OwnerEmail)]; ok {
 				add("directory",

@@ -16,12 +16,12 @@
       {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
       <div class="panel">
         <dl class="kv">
-          <dt>Team</dt><dd>{{if .Host.Team}}{{.Host.Team}}{{else}}<span class="muted">unknown</span>{{end}}</dd>
+          <dt>Team(s)</dt><dd>{{if .Host.Teams}}{{joinStrings .Host.Teams ", "}}{{else if .Host.Team}}{{.Host.Team}}{{else}}<span class="muted">unknown</span>{{end}}</dd>
           <dt>CMDB owner</dt><dd>{{if .Host.OwnerName}}{{.Host.OwnerName}} ({{.Host.OwnerEmail}}){{else}}<span class="badge review">no owner</span>{{end}}</dd>
           <dt>Environment</dt><dd>{{.Host.Environment}}</dd>
         </dl>
       </div>
-      {{if eq .User.Role "security"}}
+      {{if .CanEdit}}
       <div class="panel" id="edit">
         <h2>Edit resource</h2>
         <form class="form-grid" method="post" action="/resources/server/{{.Host.Hostname}}" data-busy="Saving…">
@@ -29,9 +29,16 @@
           <label>IP
             <input type="text" name="ip" value="{{.Host.IP}}">
           </label>
-          <label>Team
-            <input type="text" name="team" value="{{.Host.Team}}" placeholder="HR Systems">
-          </label>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            <span style="font-size:12px;color:var(--text-secondary)">Teams</span>
+            <div class="row wrap" style="gap:10px;min-height:34px">
+              {{range .Teams}}
+              <label style="flex-direction:row;align-items:center;gap:5px;font-size:12px;color:var(--text-primary)">
+                <input type="checkbox" name="team" value="{{.}}" {{if hasString $.Host.Teams .}}checked{{end}}> {{.}}
+              </label>
+              {{end}}
+            </div>
+          </div>
           <label>Service
             <input type="text" name="service" value="{{.Host.Service}}">
           </label>

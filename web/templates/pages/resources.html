@@ -28,7 +28,7 @@
               <td>{{.Tag}}</td>
               <td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td>
               <td>{{if .Service}}{{.Service}}{{else}}<span class="muted">—</span>{{end}}</td>
-              <td>{{if eq $.User.Role "security"}}<a href="/resources/container/{{.Reference}}#edit">Edit</a>{{else}}<a href="/resources/container/{{.Reference}}">Open</a>{{end}}</td>
+              <td>{{if canEditImage $.User .}}<a href="/resources/container/{{.Reference}}#edit">Edit</a>{{else}}<a href="/resources/container/{{.Reference}}">Open</a>{{end}}</td>
             </tr>
           {{else}}
             <tr><td colspan="5" class="empty">No tracked images yet. Scan or upload a report on Scans &amp; reports.</td></tr>
@@ -45,11 +45,11 @@
             <tr class="clickable" data-href="/resources/server/{{.Hostname}}" onclick="window.location=this.dataset.href">
               <td><strong>{{.Hostname}}</strong></td>
               <td class="mono">{{.IP}}</td>
-              <td>{{if .Team}}{{.Team}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td>{{if .Teams}}{{joinStrings .Teams ", "}}{{else if .Team}}{{.Team}}{{else}}<span class="muted">—</span>{{end}}</td>
               <td>{{.Service}}</td>
               <td>{{.Environment}}</td>
               <td>{{if .OwnerName}}{{.OwnerName}} <span class="muted">{{.OwnerEmail}}</span>{{else}}<span class="badge review">no owner</span>{{end}}</td>
-              <td>{{if eq $.User.Role "security"}}<a href="/resources/server/{{.Hostname}}#edit">Edit</a>{{else}}<a href="/resources/server/{{.Hostname}}">Open</a>{{end}}</td>
+              <td>{{if canEditHost $.User .}}<a href="/resources/server/{{.Hostname}}#edit">Edit</a>{{else}}<a href="/resources/server/{{.Hostname}}">Open</a>{{end}}</td>
             </tr>
           {{else}}
             <tr><td colspan="7" class="empty">No servers loaded.</td></tr>

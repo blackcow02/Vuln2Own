@@ -28,9 +28,10 @@ type ModelCallStats struct {
 
 // HostInfo is a server from the CMDB world.
 type HostInfo struct {
-	Hostname    string `json:"hostname"`
-	IP          string `json:"ip"`
-	Team        string `json:"team"`
+	Hostname    string   `json:"hostname"`
+	IP          string   `json:"ip"`
+	Team        string   `json:"team"` // primary team (first of Teams)
+	Teams       []string `json:"teams,omitempty"`
 	Service     string `json:"service"`
 	Environment string `json:"environment"`
 	OwnerName   string `json:"owner_name"`

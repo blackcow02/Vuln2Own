@@ -40,6 +40,9 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"fmtTimePtr":    fmtTimePtr,
 		"sevClass":      sevClass,
 		"statusLabel":   statusLabel,
+		"statusClass":   statusClass,
+		"canEditHost":   canEditHost,
+		"canEditImage":  canEditImage,
 		"daysLabel":     daysLabel,
 		"joinInts":      joinInts,
 		"pct":           pct,
@@ -48,6 +51,8 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"packageOf":     packageOf,
 		"nextDir":       nextDir,
 		"sortIndicator": sortIndicator,
+		"joinStrings":   strings.Join,
+		"hasString":     hasString,
 	}
 	t, err := template.New("root").Funcs(funcs).ParseFS(webassets.Assets,
 		"templates/layout.html",
@@ -182,6 +187,26 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
+}
+
+func canEditHost(u core.User, h core.HostInfo) bool {
+	if u.Role == core.RoleSecurity {
+		return true
+	}
+	return hasString(h.Teams, u.Team) || (h.Team != "" && h.Team == u.Team)
+}
+
+func canEditImage(u core.User, img core.Image) bool {
+	return u.Role == core.RoleSecurity || hasString(img.Teams, u.Team)
+}
+
+func hasString(list []string, want string) bool {
+	for _, v := range list {
+		if v == want {
+			return true
+		}
+	}
+	return false
 }
 
 func nextDir(sortKey, dir, key string) string {
@@ -980,6 +1005,8 @@ func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
 type resourceServerData struct {
 	baseData
 	Host    core.HostInfo
+	Teams   []string
+	CanEdit bool
 	Cases   []core.Case
 	Message string
 	Error   string
@@ -1013,9 +1040,18 @@ func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName
 	}
 	cases, _ := h.svc.ListCases(r.Context(), filter)
 	q := r.URL.Query()
+	teams := h.teams(r.Context(), sess)
+	for _, t := range host.Teams {
+		if t != "" && !hasString(teams, t) {
+			teams = append(teams, t)
+		}
+	}
+	sort.Strings(teams)
 	h.render(w, http.StatusOK, "resource_server.html", resourceServerData{
 		baseData: h.base(sess, host.Hostname, "resources"),
 		Host:     *host,
+		Teams:    teams,
+		CanEdit:  canEditHost(sess.User, *host),
 		Cases:    cases,
 		Message:  q.Get("msg"),
 		Error:    q.Get("error"),
@@ -1028,6 +1064,7 @@ type resourceContainerData struct {
 	Reports   core.ImageReports
 	Cases     []core.Case
 	Schedules []core.ScanSchedule
+	CanEdit   bool
 	Message   string
 	Error     string
 }
@@ -1070,6 +1107,7 @@ func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawR
 			}
 		}
 	}
+	data.CanEdit = canEditImage(sess.User, data.Image)
 	q := r.URL.Query()
 	data.Message = q.Get("msg")
 	data.Error = q.Get("error")
@@ -1086,10 +1124,30 @@ func (h *Handler) resourceServerEdit(w http.ResponseWriter, r *http.Request, raw
 	}
 	name, _ := url.PathUnescape(rawName)
 	dest := "/resources/server/" + url.PathEscape(name)
+	hosts, err := h.svc.ListHosts(r.Context())
+	if err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	var current *core.HostInfo
+	for i := range hosts {
+		if hosts[i].Hostname == name {
+			current = &hosts[i]
+			break
+		}
+	}
+	if current == nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape("resource not found"), http.StatusSeeOther)
+		return
+	}
+	if !canEditHost(sess.User, *current) {
+		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
+		return
+	}
 	updated, err := h.svc.UpdateHost(r.Context(), core.HostInfo{
 		Hostname:    name,
 		IP:          r.FormValue("ip"),
-		Team:        r.FormValue("team"),
+		Teams:       r.Form["team"],
 		Service:     r.FormValue("service"),
 		Environment: r.FormValue("environment"),
 		OwnerName:   r.FormValue("owner_name"),
@@ -1119,14 +1177,20 @@ func (h *Handler) resourceContainerEdit(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var id int64
+	var target core.Image
 	for _, img := range images {
 		if img.Reference == ref {
 			id = img.ID
+			target = img
 			break
 		}
 	}
 	if id == 0 {
 		http.Redirect(w, r, dest+"?error="+url.QueryEscape("image not found"), http.StatusSeeOther)
+		return
+	}
+	if !canEditImage(sess.User, target) {
+		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
 		return
 	}
 	if err := h.svc.UpdateImageService(r.Context(), id, r.FormValue("service")); err != nil {

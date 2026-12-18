@@ -82,7 +82,7 @@ func (a *App) syncHosts(ctx context.Context) error {
 	for _, h := range existing {
 		have[h.Hostname] = true
 		a.world.SetHost(evidence.Host{
-			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Service: h.Service,
+			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Teams: h.Teams, Service: h.Service,
 			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
 		})
 	}
@@ -90,8 +90,12 @@ func (a *App) syncHosts(ctx context.Context) error {
 		if have[h.Hostname] {
 			continue
 		}
+		teams := h.Teams
+		if len(teams) == 0 && h.Team != "" {
+			teams = []string{h.Team}
+		}
 		if err := a.store.UpsertHost(ctx, core.HostInfo{
-			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Service: h.Service,
+			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Teams: teams, Service: h.Service,
 			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
 		}); err != nil {
 			return err
@@ -127,12 +131,24 @@ func (a *App) UploadReport(ctx context.Context, r core.ReportUpload) (core.Repor
 	return a.scan.UploadReport(ctx, r)
 }
 
-// ListImages returns tracked images.
+// ListImages returns tracked images, enriched with the team from the image
+// labels world so associated teams can edit their resources.
 func (a *App) ListImages(ctx context.Context) ([]core.Image, error) {
 	if a.scan == nil {
 		return nil, core.ErrUnavailable
 	}
-	return a.scan.ListImages(ctx)
+	images, err := a.scan.ListImages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if a.world != nil {
+		for i := range images {
+			if lbl, ok := a.world.Images[images[i].Reference]; ok && lbl.Team != "" {
+				images[i].Teams = []string{lbl.Team}
+			}
+		}
+	}
+	return images, nil
 }
 
 // GetImageReports returns report history, diffs and scanner agreement.
@@ -500,6 +516,25 @@ func (a *App) UpdateHost(ctx context.Context, h core.HostInfo) (core.HostInfo, e
 	if h.Hostname == "" {
 		return core.HostInfo{}, fmt.Errorf("%w: hostname is required", core.ErrInvalid)
 	}
+	// Normalise the assigned teams list (dedupe, trim); Team stays the first.
+	seenTeams := map[string]bool{}
+	teams := make([]string, 0, len(h.Teams)+1)
+	for _, t := range h.Teams {
+		t = strings.TrimSpace(t)
+		if t == "" || seenTeams[t] {
+			continue
+		}
+		seenTeams[t] = true
+		teams = append(teams, t)
+	}
+	if len(teams) == 0 && h.Team != "" {
+		teams = append(teams, h.Team)
+	}
+	h.Teams = teams
+	h.Team = ""
+	if len(teams) > 0 {
+		h.Team = teams[0]
+	}
 	if _, err := a.store.GetHost(ctx, h.Hostname); err != nil {
 		return core.HostInfo{}, err
 	}
@@ -521,7 +556,7 @@ func (a *App) UpdateHost(ctx context.Context, h core.HostInfo) (core.HostInfo, e
 	}
 	if a.world != nil {
 		a.world.SetHost(evidence.Host{
-			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Service: h.Service,
+			Hostname: h.Hostname, IP: h.IP, Team: h.Team, Teams: h.Teams, Service: h.Service,
 			Environment: h.Environment, OwnerName: h.OwnerName, OwnerEmail: h.OwnerEmail,
 		})
 	}

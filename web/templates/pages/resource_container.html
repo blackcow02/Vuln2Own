@@ -15,7 +15,7 @@
       {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
       {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
 
-      {{if eq .User.Role "security"}}
+      {{if .CanEdit}}
       <div class="panel" id="edit">
         <h2>Edit resource</h2>
         <form class="form-grid" method="post" action="/resources/container/{{.Image.Reference}}/edit" data-busy="Saving…">

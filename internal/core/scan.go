@@ -4,12 +4,13 @@ import "time"
 
 // Image is a tracked container image.
 type Image struct {
-	ID                int64  `json:"id"`
-	Reference         string `json:"reference"`
-	Tag               string `json:"tag"`
-	PinnedDigest      string `json:"pinned_digest,omitempty"`
-	LastScannedDigest string `json:"last_scanned_digest,omitempty"`
-	Service           string `json:"service,omitempty"`
+	ID                int64    `json:"id"`
+	Reference         string   `json:"reference"`
+	Tag               string   `json:"tag"`
+	PinnedDigest      string   `json:"pinned_digest,omitempty"`
+	LastScannedDigest string   `json:"last_scanned_digest,omitempty"`
+	Service           string   `json:"service,omitempty"`
+	Teams             []string `json:"teams,omitempty"`
 }
 
 // ReportDiff is the difference between consecutive reports from the same

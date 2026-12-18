@@ -130,3 +130,46 @@ func TestUpdateUserTheme(t *testing.T) {
 		t.Fatalf("invalid theme err = %v, want ErrInvalid", err)
 	}
 }
+
+func TestUpdateHostMultipleTeamsAndEvidence(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	world, err := evidence.LoadWorld(filepath.Join("..", "..", "data", "synthetic"))
+	if err != nil {
+		t.Fatalf("load world: %v", err)
+	}
+	a, err := New(st, Options{World: world})
+	if err != nil {
+		t.Fatalf("new app: %v", err)
+	}
+	updated, err := a.UpdateHost(ctx, core.HostInfo{
+		Hostname: "hr-app-02", IP: "10.20.4.12",
+		Teams:   []string{"HR Systems", "Platform", "HR Systems"},
+		Service: "hr-portal", Environment: "prod",
+		OwnerName: "D. Novak", OwnerEmail: "dnovak@demo.com",
+	})
+	if err != nil {
+		t.Fatalf("update host: %v", err)
+	}
+	if updated.Team != "HR Systems" || len(updated.Teams) != 2 || updated.Teams[1] != "Platform" {
+		t.Fatalf("teams = %v (primary %q)", updated.Teams, updated.Team)
+	}
+	rec, _ := st.GetHost(ctx, "hr-app-02")
+	if len(rec.Teams) != 2 || rec.Teams[1] != "Platform" {
+		t.Fatalf("stored teams = %v", rec.Teams)
+	}
+	ev := world.Gather(evidence.CaseFacts{Asset: "hr-app-02"})
+	found := false
+	for _, e := range ev {
+		if e.Kind == "cmdb" && e.Value == "owner=dnovak@demo.com;teams=HR Systems, Platform;service=hr-portal;env=prod" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("multi-team evidence missing: %+v", ev)
+	}
+}
