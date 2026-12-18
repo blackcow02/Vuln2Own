@@ -138,6 +138,7 @@ type CaseFilter struct {
 	Source     string `json:"source,omitempty"`
 	Resource   string `json:"resource,omitempty"`
 	Team       string `json:"team,omitempty"`
+	Unowned    bool   `json:"unowned,omitempty"` // cases with no team assigned
 	Confidence string `json:"confidence,omitempty"`
 	Query      string `json:"q,omitempty"`
 	Sort       string `json:"sort,omitempty"` // column key: severity|id|resource|team|priority|kev|epss|status

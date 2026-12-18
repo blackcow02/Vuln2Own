@@ -749,8 +749,14 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 	if filter.Status == "" {
 		filter.Status = "current"
 	}
+	rawTeam := filter.Team
+	if filter.Team == "__unowned__" {
+		filter.Team = ""
+		filter.Unowned = true
+	}
 	if sess.User.Role != core.RoleSecurity {
 		filter.Team = sess.User.Team
+		filter.Unowned = false
 	}
 	view := q.Get("view")
 	if view != "cards" {
@@ -780,7 +786,7 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 	vals := url.Values{}
 	for k, v := range map[string]string{
 		"status": filter.Status, "severity": filter.Severity, "source": filter.Source,
-		"resource": filter.Resource, "team": filter.Team, "confidence": filter.Confidence, "q": filter.Query,
+		"resource": filter.Resource, "team": rawTeam, "confidence": filter.Confidence, "q": filter.Query,
 	} {
 		if v != "" {
 			vals.Set(k, v)

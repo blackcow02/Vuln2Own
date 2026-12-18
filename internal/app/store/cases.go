@@ -69,6 +69,9 @@ func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Cas
 		conds = append(conds, `cases.team = ?`)
 		args = append(args, f.Team)
 	}
+	if f.Unowned {
+		conds = append(conds, `cases.team = ''`)
+	}
 	if f.Confidence != "" {
 		conds = append(conds, `cases.confidence = ?`)
 		args = append(args, f.Confidence)

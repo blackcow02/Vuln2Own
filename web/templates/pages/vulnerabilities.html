@@ -46,7 +46,8 @@
           <label>Team
             <select name="team">
               <option value="">Any</option>
-              {{range .Teams}}<option value="{{.}}" {{if eq . $.Filter.Team}}selected{{end}}>{{.}}</option>{{end}}
+              <option value="__unowned__" {{if .Filter.Unowned}}selected{{end}}>No owner found</option>
+              {{range .Teams}}<option value="{{.}}" {{if and (not $.Filter.Unowned) (eq . $.Filter.Team)}}selected{{end}}>{{.}}</option>{{end}}
             </select>
           </label>
           <label>Confidence
