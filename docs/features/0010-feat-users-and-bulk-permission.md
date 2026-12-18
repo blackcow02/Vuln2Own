@@ -12,6 +12,13 @@
 - [x] Deactivated users cannot sign in and existing sessions are rejected; last active security user cannot be deactivated; cannot deactivate yourself
 - [x] Sidebar Users link for IT Security; tests for creation, bulk permission, deactivation and page render
 
+## Bulk actions
+
+The Vulnerabilities bulk bar has an **Action** dropdown: `Reassign team`
+(security role or `can_bulk_assign`), `Mark fixed (awaiting re-test)` and
+`Undo mark fixed` (security or the case's own team engineer; resolved and
+already-in-state cases are skipped). `POST /vulnerabilities/bulk-action`.
+
 ## Notes
 
 Security-role users always have bulk assign; the flag grants it to engineers.

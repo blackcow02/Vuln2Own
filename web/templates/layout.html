@@ -94,11 +94,18 @@ function updateBulkBar() {
     all.checked = n > 0 && n === boxes.length;
     all.indeterminate = n > 0 && n < boxes.length;
   }
+  var action = document.getElementById('bulk-action');
+  var ownerLabel = document.getElementById('bulk-owner-label');
+  if (action && ownerLabel) {
+    ownerLabel.style.display = action.value === 'reassign' ? '' : 'none';
+  }
 }
 document.addEventListener('change', function (e) {
   if (e.target.id === 'select-all') {
     var on = e.target.checked;
     document.querySelectorAll('#vuln-results input[name="case_id"]').forEach(function (b) { b.checked = on; });
+    updateBulkBar();
+  } else if (e.target.id === 'bulk-action') {
     updateBulkBar();
   } else if (e.target.matches && e.target.matches('#vuln-results input[name="case_id"]')) {
     updateBulkBar();

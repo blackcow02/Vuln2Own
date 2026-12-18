@@ -279,6 +279,23 @@ func TestUsersManagementAndBulkPermission(t *testing.T) {
 		t.Fatalf("bulk assign without permission = %d, want 403", rec.Code)
 	}
 
+	// An engineer can bulk mark fixed for their own team's cases.
+	if rec := post("/vulnerabilities/bulk-action", plainSess, url.Values{"action": {"mark_fixed"}, "case_id": {"c1"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("bulk mark fixed = %d, want 303", rec.Code)
+	}
+	c, err = st.GetCaseRow(ctx, "c1")
+	if err != nil || c.Status != "fixed_awaiting_scan" {
+		t.Fatalf("case status = %q, err=%v", c.Status, err)
+	}
+	// And undo it.
+	if rec := post("/vulnerabilities/bulk-action", plainSess, url.Values{"action": {"unmark_fixed"}, "case_id": {"c1"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("bulk undo mark fixed = %d, want 303", rec.Code)
+	}
+	c, _ = st.GetCaseRow(ctx, "c1")
+	if c.Status != "open" {
+		t.Fatalf("case status after undo = %q", c.Status)
+	}
+
 	// Deactivating a user blocks sign-in.
 	u, err := st.GetUserByEmail(ctx, "bulk@demo.com")
 	if err != nil {

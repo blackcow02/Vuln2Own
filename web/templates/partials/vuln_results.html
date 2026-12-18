@@ -8,12 +8,11 @@
   <div class="panel empty">No cases match these filters.</div>
   {{end}}
 {{else}}
-  {{$isSecurity := .CanBulkAssign}}
-  <div class="table-wrap">
+    <div class="table-wrap">
     <table data-nosort="true">
       <thead>
         <tr>
-          {{if $isSecurity}}<th style="width:28px"><input type="checkbox" id="select-all" aria-label="Select all"></th>{{end}}
+          <th style="width:28px"><input type="checkbox" id="select-all" aria-label="Select all"></th>
           {{$sevURL := printf "/vulnerabilities?%s&view=%s&sort=severity&dir=%s" .Query .View (nextDir .Sort .Dir "severity")}}
           {{$idURL := printf "/vulnerabilities?%s&view=%s&sort=id&dir=%s" .Query .View (nextDir .Sort .Dir "id")}}
           {{$resURL := printf "/vulnerabilities?%s&view=%s&sort=resource&dir=%s" .Query .View (nextDir .Sort .Dir "resource")}}
@@ -35,7 +34,7 @@
       <tbody>
       {{range .Cases}}
         <tr class="clickable" hx-get="/cases/{{.ID}}" hx-target="#drawer" hx-swap="innerHTML">
-          {{if $isSecurity}}<td onclick="event.stopPropagation()"><input type="checkbox" name="case_id" value="{{.ID}}" form="bulk-form" aria-label="Select {{.ID}}"></td>{{end}}
+          <td onclick="event.stopPropagation()"><input type="checkbox" name="case_id" value="{{.ID}}" form="bulk-form" aria-label="Select {{.ID}}"></td>
           <td><span class="badge {{sevClass .Severity}}">{{.Severity}}</span></td>
           <td><strong>{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</strong><div class="muted">{{packageOf .Title .Resource}}</div><div class="muted mono">{{.ID}}</div></td>
           <td>{{.Resource}}{{if .Service}}<div class="muted">{{.Service}}</div>{{end}}</td>
@@ -46,7 +45,7 @@
           <td>{{statusLabel .Status}}</td>
         </tr>
       {{else}}
-        <tr><td colspan="{{if $isSecurity}}9{{else}}8{{end}}" class="empty">No cases match these filters.</td></tr>
+        <tr><td colspan="9" class="empty">No cases match these filters.</td></tr>
       {{end}}
       </tbody>
     </table>

@@ -351,8 +351,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/vulnerabilities" && method == http.MethodGet:
 		h.vulnerabilities(w, r)
 		return
+	case path == "/vulnerabilities/bulk-action" && method == http.MethodPost:
+		h.bulkAction(w, r)
+		return
 	case path == "/vulnerabilities/bulk-owner" && method == http.MethodPost:
-		h.bulkReassign(w, r)
+		h.bulkAction(w, r)
 		return
 	case strings.HasPrefix(path, "/cases/") && method == http.MethodGet:
 		h.caseFragment(w, r, strings.TrimPrefix(path, "/cases/"))
@@ -751,13 +754,9 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 }
 
 // bulkReassign moves every selected case to one team.
-func (h *Handler) bulkReassign(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 	sess, ok := h.requireUser(w, r)
 	if !ok {
-		return
-	}
-	if sess.User.Role != core.RoleSecurity && !sess.User.CanBulkAssign {
-		http.Error(w, "forbidden: bulk assign permission required", http.StatusForbidden)
 		return
 	}
 	if !h.requireCSRF(w, r, sess) {
@@ -766,6 +765,10 @@ func (h *Handler) bulkReassign(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
+	}
+	action := strings.ToLower(strings.TrimSpace(r.FormValue("action")))
+	if action == "" {
+		action = "reassign" // legacy bulk-owner posts
 	}
 	owner := strings.TrimSpace(r.FormValue("owner"))
 	note := strings.TrimSpace(r.FormValue("note"))
@@ -779,15 +782,58 @@ func (h *Handler) bulkReassign(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(base, "?") {
 		sep = "&"
 	}
-	if owner == "" || len(ids) == 0 {
-		http.Redirect(w, r, base+sep+"error="+url.QueryEscape("select at least one case and a team"), http.StatusSeeOther)
+	fail := func(msg string) {
+		http.Redirect(w, r, base+sep+"error="+url.QueryEscape(msg), http.StatusSeeOther)
+	}
+	if len(ids) == 0 {
+		fail("select at least one case")
 		return
 	}
-	for _, id := range ids {
-		if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
-			http.Redirect(w, r, base+sep+"error="+url.QueryEscape("bulk reassign: "+err.Error()), http.StatusSeeOther)
+	switch action {
+	case "reassign":
+		if sess.User.Role != core.RoleSecurity && !sess.User.CanBulkAssign {
+			http.Error(w, "forbidden: bulk assign permission required", http.StatusForbidden)
 			return
 		}
+		if owner == "" {
+			fail("choose a team to assign to")
+			return
+		}
+		for _, id := range ids {
+			if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
+				fail("bulk reassign: " + err.Error())
+				return
+			}
+		}
+	case "mark_fixed", "unmark_fixed":
+		fixed := action == "mark_fixed"
+		for _, id := range ids {
+			existing, err := h.svc.GetCase(r.Context(), id)
+			if err != nil {
+				fail(err.Error())
+				return
+			}
+			if sess.User.Role != core.RoleSecurity && existing.Team != sess.User.Team {
+				fail("this case belongs to another team")
+				return
+			}
+			if existing.Status == "resolved" {
+				continue
+			}
+			if fixed && existing.Status == "fixed_awaiting_scan" {
+				continue
+			}
+			if !fixed && existing.Status != "fixed_awaiting_scan" {
+				continue
+			}
+			if _, err := h.svc.MarkFixed(r.Context(), id, fixed, sess.User.ID); err != nil {
+				fail("bulk mark fixed: " + err.Error())
+				return
+			}
+		}
+	default:
+		fail("unknown bulk action")
+		return
 	}
 	http.Redirect(w, r, base, http.StatusSeeOther)
 }
