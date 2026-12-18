@@ -14,11 +14,11 @@
       </div>
 
       <div class="tiles">
-        <div class="tile"><div class="label">{{icon "shield-alert"}} Critical</div><div class="value">{{index .SeverityCounts "critical"}}</div><div class="sub">current cases</div></div>
-        <div class="tile"><div class="label">High</div><div class="value">{{index .SeverityCounts "high"}}</div><div class="sub">current cases</div></div>
-        <div class="tile"><div class="label">Medium</div><div class="value">{{index .SeverityCounts "medium"}}</div><div class="sub">current cases</div></div>
-        <div class="tile"><div class="label">Low</div><div class="value">{{index .SeverityCounts "low"}}</div><div class="sub">current cases</div></div>
-        <div class="tile"><div class="label">{{icon "shield-alert"}} KEV</div><div class="value">{{.KEV}}</div><div class="sub">actively exploited</div></div>
+        <a class="tile" style="text-decoration:none;color:inherit" href="/vulnerabilities?severity=critical&status=current"><div class="label">{{icon "shield-alert"}} Critical</div><div class="value">{{index .SeverityCounts "critical"}}</div><div class="sub">current cases</div></a>
+        <a class="tile" style="text-decoration:none;color:inherit" href="/vulnerabilities?severity=high&status=current"><div class="label">High</div><div class="value">{{index .SeverityCounts "high"}}</div><div class="sub">current cases</div></a>
+        <a class="tile" style="text-decoration:none;color:inherit" href="/vulnerabilities?severity=medium&status=current"><div class="label">Medium</div><div class="value">{{index .SeverityCounts "medium"}}</div><div class="sub">current cases</div></a>
+        <a class="tile" style="text-decoration:none;color:inherit" href="/vulnerabilities?severity=low&status=current"><div class="label">Low</div><div class="value">{{index .SeverityCounts "low"}}</div><div class="sub">current cases</div></a>
+        <a class="tile" style="text-decoration:none;color:inherit" href="/vulnerabilities?kev=1&status=current"><div class="label">{{icon "shield-alert"}} KEV</div><div class="value">{{.KEV}}</div><div class="sub">actively exploited</div></a>
         <a class="tile" style="text-decoration:none;color:inherit" href="/vulnerabilities?team=__unowned__&status=current"><div class="label">{{icon "users"}} No owner found</div><div class="value">{{.NoOwner}}</div><div class="sub">click to review and reassign →</div></a>
         <div class="tile"><div class="label">{{icon "activity"}} Nexus routing</div><div class="value">{{.Stats.Total}}</div><div class="sub">{{if .Stats.Total}}{{pct .Stats.NexusAuto .Stats.Total}}% routed by Nexus Auto{{else}}no model calls yet{{end}}</div></div>
         <div class="tile"><div class="label">{{icon "alert-triangle"}} Needs review</div><div class="value">{{.NeedsReview}}</div><div class="sub">cases with a failed judgment</div></div>
@@ -31,7 +31,7 @@
           <thead><tr><th>Team</th><th>Open cases</th></tr></thead>
           <tbody>
           {{range .TeamCounts}}
-            <tr><td>{{if eq .Team "Unassigned"}}<a href="/vulnerabilities?team=__unowned__&status=current">{{.Team}}</a>{{else}}{{.Team}}{{end}}</td><td>{{.Count}}</td></tr>
+            <tr><td>{{if eq .Team "Unassigned"}}<a href="/vulnerabilities?team=__unowned__&status=current">{{.Team}}</a>{{else}}<a href="/vulnerabilities?team={{urlquery .Team}}&status=current">{{.Team}}</a>{{end}}</td><td>{{.Count}}</td></tr>
           {{end}}
           </tbody>
         </table>

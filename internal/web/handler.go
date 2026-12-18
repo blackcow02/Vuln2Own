@@ -745,6 +745,7 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Team:       q.Get("team"),
 		Confidence: q.Get("confidence"),
 		Query:      q.Get("q"),
+		KEV:        q.Get("kev") == "1",
 	}
 	if filter.Status == "" {
 		filter.Status = "current"
@@ -791,6 +792,9 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		if v != "" {
 			vals.Set(k, v)
 		}
+	}
+	if filter.KEV {
+		vals.Set("kev", "1")
 	}
 	data := vulnData{
 		baseData:      h.base(sess, "Vulnerabilities", "vulnerabilities"),
