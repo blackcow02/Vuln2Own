@@ -2089,8 +2089,16 @@ func (h *Handler) mergeUndo(w http.ResponseWriter, r *http.Request, id string) {
 type usersData struct {
 	baseData
 	Users     []core.User
+	Total     int
 	Teams     []string
 	Timezones []string
+	Q         string
+	Team      string
+	Role      string
+	Status    string
+	Sort      string
+	Dir       string
+	Query     string
 	Message   string
 	Error     string
 }
@@ -2100,21 +2108,100 @@ func (h *Handler) usersPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	users, err := h.svc.ListUsers(r.Context())
+	ctx := r.Context()
+	all, err := h.svc.ListUsers(ctx)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	tzs := append([]string{}, commonTimezones...)
 	q := r.URL.Query()
-	h.render(w, http.StatusOK, "users.html", usersData{
+	data := usersData{
 		baseData:  h.base(sess, "Users", "users"),
-		Users:     users,
-		Teams:     h.teams(r.Context(), sess),
-		Timezones: tzs,
+		Total:     len(all),
+		Teams:     h.teams(ctx, sess),
+		Timezones: append([]string{}, commonTimezones...),
+		Q:         strings.TrimSpace(q.Get("q")),
+		Team:      strings.TrimSpace(q.Get("team")),
+		Role:      strings.TrimSpace(q.Get("role")),
+		Status:    strings.TrimSpace(q.Get("status")),
 		Message:   q.Get("msg"),
 		Error:     q.Get("error"),
+	}
+	sortKey := strings.ToLower(strings.TrimSpace(q.Get("sort")))
+	switch sortKey {
+	case "name", "email", "team", "role", "bulk", "status":
+	default:
+		sortKey = "name"
+	}
+	dir := strings.ToLower(strings.TrimSpace(q.Get("dir")))
+	if dir != "desc" {
+		dir = "asc"
+	}
+	data.Sort = sortKey
+	data.Dir = dir
+
+	needle := strings.ToLower(data.Q)
+	filtered := make([]core.User, 0, len(all))
+	for _, u := range all {
+		if data.Team != "" && u.Team != data.Team {
+			continue
+		}
+		if data.Role != "" && string(u.Role) != data.Role {
+			continue
+		}
+		if data.Status == "active" && !u.Active {
+			continue
+		}
+		if data.Status == "inactive" && u.Active {
+			continue
+		}
+		if needle != "" {
+			hay := strings.ToLower(u.Name + " " + u.Email + " " + u.Team + " " + string(u.Role))
+			if !strings.Contains(hay, needle) {
+				continue
+			}
+		}
+		filtered = append(filtered, u)
+	}
+	keyOf := func(u core.User) string {
+		switch sortKey {
+		case "email":
+			return strings.ToLower(u.Email)
+		case "team":
+			return strings.ToLower(u.Team)
+		case "role":
+			return strings.ToLower(string(u.Role))
+		case "bulk":
+			if u.Role == core.RoleSecurity || u.CanBulkAssign {
+				return "1"
+			}
+			return "0"
+		case "status":
+			if u.Active {
+				return "1"
+			}
+			return "0"
+		default:
+			return strings.ToLower(u.Name)
+		}
+	}
+	sort.SliceStable(filtered, func(i, j int) bool {
+		av, bv := keyOf(filtered[i]), keyOf(filtered[j])
+		if dir == "desc" {
+			return av > bv
+		}
+		return av < bv
 	})
+	data.Users = filtered
+
+	vals := url.Values{}
+	for k, v := range map[string]string{"q": data.Q, "team": data.Team, "role": data.Role, "status": data.Status} {
+		if v != "" {
+			vals.Set(k, v)
+		}
+	}
+	data.Query = vals.Encode()
+	h.render(w, http.StatusOK, "users.html", data)
 }
 
 func (h *Handler) userCreate(w http.ResponseWriter, r *http.Request) {

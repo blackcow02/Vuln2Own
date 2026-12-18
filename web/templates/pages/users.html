@@ -14,6 +14,39 @@
       {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
       {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
 
+      <div class="panel filter-panel">
+        <form class="filters" method="get" action="/users">
+          {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{.Dir}}">{{end}}
+          <label class="grow">Search
+            <input type="search" name="q" value="{{.Q}}" placeholder="name, email, team" style="width:100%">
+          </label>
+          <label>Team
+            <select name="team">
+              <option value="">Any</option>
+              {{range .Teams}}<option value="{{.}}" {{if eq . $.Team}}selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </label>
+          <label>Role
+            <select name="role">
+              <option value="">Any</option>
+              <option value="security" {{if eq .Role "security"}}selected{{end}}>security</option>
+              <option value="engineer" {{if eq .Role "engineer"}}selected{{end}}>engineer</option>
+            </select>
+          </label>
+          <label>Status
+            <select name="status">
+              <option value="">Any</option>
+              <option value="active" {{if eq .Status "active"}}selected{{end}}>active</option>
+              <option value="inactive" {{if eq .Status "inactive"}}selected{{end}}>inactive</option>
+            </select>
+          </label>
+          <div class="filter-actions">
+            <button type="submit">{{icon "filter"}} Apply</button>
+            <a class="btn" href="/users">Reset</a>
+          </div>
+        </form>
+      </div>
+
       <div class="panel">
         <h2>Add user</h2>
         <form class="form-grid" method="post" action="/users" data-busy="Adding…">
@@ -52,10 +85,26 @@
       </div>
 
       <div class="panel">
-        <h2>Accounts ({{len .Users}})</h2>
+        <h2>Accounts ({{len .Users}}{{if ne (len .Users) .Total}} of {{.Total}}{{end}})</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Email</th><th>Team</th><th>Role</th><th>Bulk assign</th><th>Status</th><th></th></tr></thead>
+            <thead>
+            <tr>
+              {{$nameURL := printf "/users?%s&sort=name&dir=%s" .Query (nextDir .Sort .Dir "name")}}
+              {{$emailURL := printf "/users?%s&sort=email&dir=%s" .Query (nextDir .Sort .Dir "email")}}
+              {{$teamURL := printf "/users?%s&sort=team&dir=%s" .Query (nextDir .Sort .Dir "team")}}
+              {{$roleURL := printf "/users?%s&sort=role&dir=%s" .Query (nextDir .Sort .Dir "role")}}
+              {{$bulkURL := printf "/users?%s&sort=bulk&dir=%s" .Query (nextDir .Sort .Dir "bulk")}}
+              {{$statusURL := printf "/users?%s&sort=status&dir=%s" .Query (nextDir .Sort .Dir "status")}}
+              <th><a class="sort-link" href="{{$nameURL}}">Name {{sortIndicator .Sort .Dir "name"}}</a></th>
+              <th><a class="sort-link" href="{{$emailURL}}">Email {{sortIndicator .Sort .Dir "email"}}</a></th>
+              <th><a class="sort-link" href="{{$teamURL}}">Team {{sortIndicator .Sort .Dir "team"}}</a></th>
+              <th><a class="sort-link" href="{{$roleURL}}">Role {{sortIndicator .Sort .Dir "role"}}</a></th>
+              <th><a class="sort-link" href="{{$bulkURL}}">Bulk assign {{sortIndicator .Sort .Dir "bulk"}}</a></th>
+              <th><a class="sort-link" href="{{$statusURL}}">Status {{sortIndicator .Sort .Dir "status"}}</a></th>
+              <th></th>
+            </tr>
+          </thead>
             <tbody>
             {{range .Users}}
               <tr>
@@ -97,6 +146,8 @@
                   {{else}}<span class="muted">—</span>{{end}}
                 </td>
               </tr>
+            {{else}}
+              <tr><td colspan="7" class="empty">No users match these filters.</td></tr>
             {{end}}
             </tbody>
           </table>

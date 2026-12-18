@@ -78,7 +78,7 @@ func (s *Store) CreateUser(ctx context.Context, rec UserRecord) (int64, error) {
 
 // ListUsers returns all users ordered by id.
 func (s *Store) ListUsers(ctx context.Context) ([]core.User, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, email, name, team, role, timezone, theme, can_bulk_assign, active FROM users ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, email, name, team, role, timezone, theme, can_bulk_assign, active FROM users ORDER BY LOWER(name), LOWER(email)`)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
