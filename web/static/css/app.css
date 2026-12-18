@@ -165,9 +165,27 @@ tbody tr.clickable:hover { background: var(--surface-2); }
 /* SSE wall */
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 12px; }
 .wall .case-card { cursor: pointer; }
-.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0; }
 .filters label { font-size: 11px; }
-.filters input, .filters select { height: 32px; }
+.filters input, .filters select { height: 34px; }
+.filter-panel { padding: 12px 14px; margin-bottom: 12px; }
+.filter-actions { display: flex; gap: 6px; align-items: center; }
+.bulk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  background: var(--accent-soft); border: 1px solid rgba(57,135,229,0.45);
+  border-radius: var(--radius); padding: 9px 12px; margin-bottom: 12px;
+}
+.bulk-bar.hidden { display: none !important; }
+.bulk-bar label { flex-direction: row; align-items: center; gap: 6px; font-size: 12px; }
+.bulk-bar select, .bulk-bar input[type="text"] { height: 32px; }
+.bulk-bar input[type="text"] { width: 180px; }
+.bulk-count { font-size: 13px; color: var(--text-primary); }
+.btn-link {
+  background: none; border: none; color: var(--accent); height: auto; padding: 0 4px;
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.btn-link:hover { text-decoration: underline; background: none; }
+input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
 .copy-btn { height: 28px; padding: 0 8px; font-size: 12px; }
 .pill-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .pill-tabs a { padding: 6px 12px; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 5px; }

@@ -31,7 +31,38 @@ document.addEventListener('cases-refresh', function () {
       el.innerHTML = html;
       // The new rows carry hx-get attributes; tell htmx to bind them.
       if (window.htmx && htmx.process) htmx.process(el);
+      updateBulkBar();
     });
+});
+function updateBulkBar() {
+  var form = document.getElementById('bulk-form');
+  if (!form) return;
+  var boxes = document.querySelectorAll('#vuln-results input[name="case_id"]');
+  var n = 0;
+  boxes.forEach(function (b) { if (b.checked) n++; });
+  var count = document.getElementById('bulk-count');
+  if (count) count.textContent = n;
+  form.classList.toggle('hidden', n === 0);
+  var all = document.getElementById('select-all');
+  if (all) {
+    all.checked = n > 0 && n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+  }
+}
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'select-all') {
+    var on = e.target.checked;
+    document.querySelectorAll('#vuln-results input[name="case_id"]').forEach(function (b) { b.checked = on; });
+    updateBulkBar();
+  } else if (e.target.matches && e.target.matches('#vuln-results input[name="case_id"]')) {
+    updateBulkBar();
+  }
+});
+document.addEventListener('click', function (e) {
+  if (e.target && e.target.id === 'bulk-clear') {
+    document.querySelectorAll('#vuln-results input[name="case_id"]').forEach(function (b) { b.checked = false; });
+    updateBulkBar();
+  }
 });
 </script>
 </body>
