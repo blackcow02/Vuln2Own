@@ -18,8 +18,9 @@
     <form method="post" action="/login">
       <input type="hidden" name="email" value="{{.Email}}">
       <input type="hidden" name="password" value="{{$.DemoPassword}}">
-      <button type="submit" class="quick">
-        <strong>{{.Name}}</strong> · {{.Email}} · {{.Team}}{{if eq .Role "security"}} · sees every team{{else}} engineer{{end}}
+      <button type="submit" class="quick quick-user">
+        <strong>{{.Name}}</strong>
+        <span class="quick-sub">{{.Team}} · {{.Email}}{{if eq .Role "security"}} · sees every team{{else}} · engineer{{end}}</span>
       </button>
     </form>
     {{end}}

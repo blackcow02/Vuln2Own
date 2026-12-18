@@ -146,6 +146,8 @@ button.quick {
   min-height: 44px; text-align: left; padding: 8px 12px; font-weight: 400; width: 100%;
   background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
 }
+button.quick-user { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.quick-sub { font-size: 11px; color: var(--text-muted); }
 
 /* app shell */
 .shell { display: flex; min-height: 100vh; }
