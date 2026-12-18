@@ -32,6 +32,10 @@ type Service interface {
 	InstallScanner(ctx context.Context, name string) error
 	SetupStatus(ctx context.Context) (SetupStatus, error)
 	DismissSetup(ctx context.Context) error
+	ListUsers(ctx context.Context) ([]User, error)
+	CreateUser(ctx context.Context, req CreateUserRequest) (User, error)
+	SetUserActive(ctx context.Context, userID int64, active bool) error
+	SetUserCanBulkAssign(ctx context.Context, userID int64, allow bool) error
 	ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64, mode string) (ImportSummary, error)
 	ConfirmImport(ctx context.Context, id string) (ImportSummary, error)
 	ListImports(ctx context.Context) ([]ImportSummary, error)

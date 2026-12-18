@@ -42,12 +42,25 @@ const (
 
 // User is a signed-in account.
 type User struct {
-	ID       int64  `json:"id"`
-	Email    string `json:"email"`
-	Name     string `json:"name"`
-	Team     string `json:"team"`
-	Role     Role   `json:"role"`
-	Timezone string `json:"timezone"`
+	ID            int64  `json:"id"`
+	Email         string `json:"email"`
+	Name          string `json:"name"`
+	Team          string `json:"team"`
+	Role          Role   `json:"role"`
+	Timezone      string `json:"timezone"`
+	CanBulkAssign bool   `json:"can_bulk_assign"`
+	Active        bool   `json:"active"`
+}
+
+// CreateUserRequest is the input for creating a user in Settings.
+type CreateUserRequest struct {
+	Email         string `json:"email"`
+	Name          string `json:"name"`
+	Team          string `json:"team"`
+	Role          Role   `json:"role"`
+	Timezone      string `json:"timezone"`
+	Password      string `json:"password"`
+	CanBulkAssign bool   `json:"can_bulk_assign"`
 }
 
 // Finding is the common shape every parser writes.

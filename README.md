@@ -30,9 +30,12 @@ Closed Models).
   reachability, fix) with strict JSON validation and a `needs_review` flag on
   failures.
 - **Team digests:** one message per team, ready to copy.
-- **UI:** server-rendered htmx pages (Overview, My team, Vulnerabilities,
-  Resources, Scans & reports, Triage runs with a live SSE wall, Teams,
-  Settings) with role-scoped demo accounts.
+- **UI:** server-rendered htmx pages (Overview, My team, Vulnerabilities with
+  filters and bulk assign, Resources, Scans & reports, Triage runs with a live
+  SSE wall, Teams, Users, Settings) with role-scoped demo accounts.
+- **Users:** IT Security can add accounts and deactivate/reactivate them on the
+  Users page; bulk assign is allowed for the security role or accounts with the
+  `can_bulk_assign` flag.
 
 ## Architecture
 

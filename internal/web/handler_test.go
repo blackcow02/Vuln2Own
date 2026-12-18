@@ -2,6 +2,8 @@ package web
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -219,5 +221,82 @@ func TestCaseActionsTriggerGridRefresh(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "reassigned from HR Systems to Data") {
 		t.Fatalf("drawer missing reassign history note")
+	}
+}
+
+func TestUsersManagementAndBulkPermission(t *testing.T) {
+	h, st := newTestHandler(t)
+	ctx := context.Background()
+	sec, err := h.auth.Login(ctx, "security@demo.com", auth.DemoPassword)
+	if err != nil {
+		t.Fatalf("security login: %v", err)
+	}
+	post := func(path string, sess auth.Session, vals url.Values) *httptest.ResponseRecorder {
+		vals.Set("csrf_token", sess.CSRFToken)
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(vals.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: sess.Token})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if rec := post("/users", sec, url.Values{
+		"email": {"bulk@demo.com"}, "name": {"B. Ulk"}, "team": {"Data"},
+		"role": {"engineer"}, "timezone": {"UTC"}, "password": {"secret1"}, "can_bulk_assign": {"true"},
+	}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("create bulk user = %d", rec.Code)
+	}
+	if rec := post("/users", sec, url.Values{
+		"email": {"plain@demo.com"}, "name": {"P. Lain"}, "team": {"Data"},
+		"role": {"engineer"}, "timezone": {"UTC"}, "password": {"secret1"},
+	}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("create plain user = %d", rec.Code)
+	}
+	if err := st.CreateCase(ctx, core.Case{ID: "c1", Title: "x", Status: "open", Severity: core.SeverityHigh, Resource: "hr-app-02"}); err != nil {
+		t.Fatalf("create case: %v", err)
+	}
+
+	// Engineer with can_bulk_assign can bulk assign.
+	bulkSess, err := h.auth.Login(ctx, "bulk@demo.com", "secret1")
+	if err != nil {
+		t.Fatalf("bulk login: %v", err)
+	}
+	if rec := post("/vulnerabilities/bulk-owner", bulkSess, url.Values{"owner": {"Data"}, "case_id": {"c1"}, "return": {"view=table"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("bulk assign with permission = %d, want 303", rec.Code)
+	}
+	c, err := st.GetCaseRow(ctx, "c1")
+	if err != nil || c.Team != "Data" {
+		t.Fatalf("case team = %q, err=%v", c.Team, err)
+	}
+
+	// Engineer without the permission is forbidden.
+	plainSess, err := h.auth.Login(ctx, "plain@demo.com", "secret1")
+	if err != nil {
+		t.Fatalf("plain login: %v", err)
+	}
+	if rec := post("/vulnerabilities/bulk-owner", plainSess, url.Values{"owner": {"Payments"}, "case_id": {"c1"}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("bulk assign without permission = %d, want 403", rec.Code)
+	}
+
+	// Deactivating a user blocks sign-in.
+	u, err := st.GetUserByEmail(ctx, "bulk@demo.com")
+	if err != nil {
+		t.Fatalf("get bulk user: %v", err)
+	}
+	if rec := post(fmt.Sprintf("/users/%d/active", u.ID), sec, url.Values{"active": {"false"}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("deactivate = %d", rec.Code)
+	}
+	if _, err := h.auth.Login(ctx, "bulk@demo.com", "secret1"); !errors.Is(err, core.ErrUnauthorized) {
+		t.Fatalf("deactivated login err = %v, want ErrUnauthorized", err)
+	}
+
+	// Users page renders for security.
+	req := httptest.NewRequest(http.MethodGet, "/users", nil)
+	req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: sec.Token})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Add user") {
+		t.Fatalf("GET /users = %d", rec.Code)
 	}
 }

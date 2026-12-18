@@ -26,8 +26,12 @@ htmx sends on every mutating request. No SSO or sign-up this week; SSO goes on
 the future-work list.
 
 Permissions: IT Security sees all teams, uploads reports, starts scans and
-triage runs, reassigns any owner, and edits Settings. Engineers see their own
-team only, can mark cases fixed, and can reassign within their own team.
+triage runs, reassigns any owner, edits Settings, and manages users. Engineers
+see their own team only, can mark cases fixed, and can reassign within their
+own team. The security role always has bulk assign; other users get bulk
+assign only when the `users.can_bulk_assign` flag is granted. IT Security can
+add users and deactivate/reactivate them on the Users page; deactivated users
+cannot sign in and their existing sessions stop working.
 
 Safety: there is no replay mode (ADR 0015) — every app route requires sign-in
 and live runs and live scans are rate limited. Uploads are capped and must

@@ -40,8 +40,8 @@ func TestMigrationsIdempotent(t *testing.T) {
 	if err := st.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
 		t.Fatalf("count migrations: %v", err)
 	}
-	if n != 5 {
-		t.Fatalf("migrations applied = %d, want 5", n)
+	if n != 6 {
+		t.Fatalf("migrations applied = %d, want 6", n)
 	}
 	for _, table := range []string{"users", "sessions", "settings", "scan_schedules", "cases", "model_calls"} {
 		var name string
@@ -59,9 +59,8 @@ func TestUsers(t *testing.T) {
 	ctx := context.Background()
 
 	id, err := st.CreateUser(ctx, UserRecord{
-		User:         core.User{Email: "a@demo.com", Name: "A", Team: "Data", Role: core.RoleEngineer, Timezone: "UTC"},
+		User:         core.User{Email: "a@demo.com", Name: "A", Team: "Data", Role: core.RoleEngineer, Timezone: "UTC", Active: true},
 		PasswordHash: "hash",
-		Active:       true,
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -90,9 +89,8 @@ func TestSessions(t *testing.T) {
 	ctx := context.Background()
 
 	uid, err := st.CreateUser(ctx, UserRecord{
-		User:         core.User{Email: "a@demo.com", Name: "A", Team: "Data", Role: core.RoleEngineer, Timezone: "UTC"},
+		User:         core.User{Email: "a@demo.com", Name: "A", Team: "Data", Role: core.RoleEngineer, Timezone: "UTC", Active: true},
 		PasswordHash: "hash",
-		Active:       true,
 	})
 	if err != nil {
 		t.Fatalf("create user: %v", err)

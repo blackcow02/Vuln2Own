@@ -1,0 +1,109 @@
+{{define "users.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Users</h1>
+          <p class="muted">Accounts that can sign in. Deactivated users cannot sign in; their existing sessions stop working.</p>
+        </div>
+      </div>
+      {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+      {{if .Message}}<p class="ok">{{.Message}}</p>{{end}}
+
+      <div class="panel">
+        <h2>Add user</h2>
+        <form class="form-grid" method="post" action="/users" data-busy="Adding…">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label>Email
+            <input type="email" name="email" placeholder="jdoe@demo.com" required>
+          </label>
+          <label>Name
+            <input type="text" name="name" placeholder="J. Doe" required>
+          </label>
+          <label>Team
+            <input type="text" name="team" list="teams-list" placeholder="HR Systems" required>
+            <datalist id="teams-list">
+              <option value="IT Security"></option>
+              {{range .Teams}}<option value="{{.}}"></option>{{end}}
+            </datalist>
+          </label>
+          <label>Role
+            <select name="role">
+              <option value="engineer">engineer</option>
+              <option value="security">security</option>
+            </select>
+          </label>
+          <label>Timezone
+            <select name="timezone">{{range .Timezones}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+          </label>
+          <label>Password
+            <input type="password" name="password" placeholder="at least 6 characters" required minlength="6" autocomplete="new-password">
+          </label>
+          <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:8px">
+            <input type="checkbox" name="can_bulk_assign" value="true"> Can bulk assign
+          </label>
+          <button type="submit" class="primary">{{icon "plus"}} Add user</button>
+        </form>
+        <p class="muted" style="margin-top:8px">Security-role users can always bulk assign and manage users/settings. The checkbox grants bulk assign to an engineer.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Accounts ({{len .Users}})</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Team</th><th>Role</th><th>Bulk assign</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {{range .Users}}
+              <tr>
+                <td><strong>{{.Name}}</strong>{{if eq .ID $.User.ID}} <span class="muted">(you)</span>{{end}}</td>
+                <td>{{.Email}}</td>
+                <td>{{.Team}}</td>
+                <td>{{if eq .Role "security"}}<span class="badge manual">security</span>{{else}}<span class="badge">engineer</span>{{end}}</td>
+                <td>
+                  {{if eq .Role "security"}}<span class="badge resolved">security role</span>
+                  {{else if .CanBulkAssign}}
+                    <span class="badge resolved">allowed</span>
+                    <form class="inline" method="post" action="/users/{{.ID}}/bulk-assign">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                      <input type="hidden" name="allow" value="false">
+                      <button type="submit" style="height:26px;font-size:12px">Revoke</button>
+                    </form>
+                  {{else}}
+                    <span class="badge">no</span>
+                    <form class="inline" method="post" action="/users/{{.ID}}/bulk-assign">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                      <input type="hidden" name="allow" value="true">
+                      <button type="submit" style="height:26px;font-size:12px">Allow</button>
+                    </form>
+                  {{end}}
+                </td>
+                <td>{{if .Active}}<span class="badge resolved">active</span>{{else}}<span class="badge critical">inactive</span>{{end}}</td>
+                <td>
+                  {{if ne .ID $.User.ID}}
+                  <form class="inline" method="post" action="/users/{{.ID}}/active" data-busy="{{if .Active}}Deactivating…{{else}}Activating…{{end}}">
+                    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                    {{if .Active}}
+                    <input type="hidden" name="active" value="false">
+                    <button type="submit" class="danger" style="height:26px;font-size:12px">Deactivate</button>
+                    {{else}}
+                    <input type="hidden" name="active" value="true">
+                    <button type="submit" style="height:26px;font-size:12px">Activate</button>
+                    {{end}}
+                  </form>
+                  {{else}}<span class="muted">—</span>{{end}}
+                </td>
+              </tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}

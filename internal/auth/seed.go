@@ -47,14 +47,15 @@ func Seed(ctx context.Context, st *store.Store, password string) error {
 		}
 		_, err = st.CreateUser(ctx, store.UserRecord{
 			User: core.User{
-				Email:    u.Email,
-				Name:     u.Name,
-				Team:     u.Team,
-				Role:     u.Role,
-				Timezone: u.Timezone,
+				Email:         u.Email,
+				Name:          u.Name,
+				Team:          u.Team,
+				Role:          u.Role,
+				Timezone:      u.Timezone,
+				CanBulkAssign: u.Role == core.RoleSecurity,
+				Active:        true,
 			},
 			PasswordHash: hash,
-			Active:       true,
 		})
 		if err != nil {
 			return fmt.Errorf("seed %s: %w", u.Email, err)

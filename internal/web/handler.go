@@ -412,6 +412,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/settings/timezone" && method == http.MethodPost:
 		h.settingsTimezone(w, r)
 		return
+	case path == "/users" && method == http.MethodGet:
+		h.usersPage(w, r)
+		return
+	case path == "/users" && method == http.MethodPost:
+		h.userCreate(w, r)
+		return
+	case strings.HasPrefix(path, "/users/") && strings.HasSuffix(path, "/active") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/users/"), "/active")
+		h.userActive(w, r, id)
+		return
+	case strings.HasPrefix(path, "/users/") && strings.HasSuffix(path, "/bulk-assign") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/users/"), "/bulk-assign")
+		h.userBulkAssign(w, r, id)
+		return
 	default:
 		http.NotFound(w, r)
 	}
@@ -606,13 +620,14 @@ func (h *Handler) myTeam(w http.ResponseWriter, r *http.Request) {
 
 type vulnData struct {
 	baseData
-	Cases      []core.Case
-	Filter     core.CaseFilter
-	View       string
-	Teams      []string
-	Severities []string
-	Query      string
-	Error      string
+	Cases         []core.Case
+	Filter        core.CaseFilter
+	View          string
+	Teams         []string
+	Severities    []string
+	Query         string
+	CanBulkAssign bool
+	Error         string
 }
 
 func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
@@ -656,14 +671,15 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := vulnData{
-		baseData:   h.base(sess, "Vulnerabilities", "vulnerabilities"),
-		Cases:      cases,
-		Filter:     filter,
-		View:       view,
-		Teams:      h.teams(r.Context(), sess),
-		Severities: []string{"critical", "high", "medium", "low"},
-		Query:      vals.Encode(),
-		Error:      q.Get("error"),
+		baseData:      h.base(sess, "Vulnerabilities", "vulnerabilities"),
+		Cases:         cases,
+		Filter:        filter,
+		View:          view,
+		Teams:         h.teams(r.Context(), sess),
+		Severities:    []string{"critical", "high", "medium", "low"},
+		Query:         vals.Encode(),
+		CanBulkAssign: sess.User.Role == core.RoleSecurity || sess.User.CanBulkAssign,
+		Error:         q.Get("error"),
 	}
 	// htmx filter/view requests swap only the results fragment; full page
 	// loads (and direct links) render the whole page.
@@ -676,8 +692,12 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 
 // bulkReassign moves every selected case to one team.
 func (h *Handler) bulkReassign(w http.ResponseWriter, r *http.Request) {
-	sess, ok := h.requireSecurity(w, r)
+	sess, ok := h.requireUser(w, r)
 	if !ok {
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && !sess.User.CanBulkAssign {
+		http.Error(w, "forbidden: bulk assign permission required", http.StatusForbidden)
 		return
 	}
 	if !h.requireCSRF(w, r, sess) {
@@ -1607,4 +1627,116 @@ func (h *Handler) mergeUndo(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 	http.Redirect(w, r, "/scans?msg=Merge+undone", http.StatusSeeOther)
+}
+
+// ---------- users ----------
+
+type usersData struct {
+	baseData
+	Users     []core.User
+	Teams     []string
+	Timezones []string
+	Message   string
+	Error     string
+}
+
+func (h *Handler) usersPage(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	users, err := h.svc.ListUsers(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	tzs := append([]string{}, commonTimezones...)
+	q := r.URL.Query()
+	h.render(w, http.StatusOK, "users.html", usersData{
+		baseData:  h.base(sess, "Users", "users"),
+		Users:     users,
+		Teams:     h.teams(r.Context(), sess),
+		Timezones: tzs,
+		Message:   q.Get("msg"),
+		Error:     q.Get("error"),
+	})
+}
+
+func (h *Handler) userCreate(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	req := core.CreateUserRequest{
+		Email:         r.FormValue("email"),
+		Name:          r.FormValue("name"),
+		Team:          r.FormValue("team"),
+		Role:          core.Role(strings.TrimSpace(r.FormValue("role"))),
+		Timezone:      r.FormValue("timezone"),
+		Password:      r.FormValue("password"),
+		CanBulkAssign: r.FormValue("can_bulk_assign") == "true" || r.FormValue("can_bulk_assign") == "on",
+	}
+	user, err := h.svc.CreateUser(r.Context(), req)
+	if err != nil {
+		http.Redirect(w, r, "/users?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/users?msg="+url.QueryEscape("Added user "+user.Email), http.StatusSeeOther)
+}
+
+func (h *Handler) userActive(w http.ResponseWriter, r *http.Request, idStr string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		http.Redirect(w, r, "/users?error="+url.QueryEscape("bad user id"), http.StatusSeeOther)
+		return
+	}
+	if id == sess.User.ID {
+		http.Redirect(w, r, "/users?error="+url.QueryEscape("you cannot activate or deactivate your own account"), http.StatusSeeOther)
+		return
+	}
+	active := r.FormValue("active") == "true"
+	if err := h.svc.SetUserActive(r.Context(), id, active); err != nil {
+		http.Redirect(w, r, "/users?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	msg := "User deactivated"
+	if active {
+		msg = "User activated"
+	}
+	http.Redirect(w, r, "/users?msg="+url.QueryEscape(msg), http.StatusSeeOther)
+}
+
+func (h *Handler) userBulkAssign(w http.ResponseWriter, r *http.Request, idStr string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		http.Redirect(w, r, "/users?error="+url.QueryEscape("bad user id"), http.StatusSeeOther)
+		return
+	}
+	allow := r.FormValue("allow") == "true"
+	if err := h.svc.SetUserCanBulkAssign(r.Context(), id, allow); err != nil {
+		http.Redirect(w, r, "/users?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	msg := "Bulk assign permission revoked"
+	if allow {
+		msg = "Bulk assign permission granted"
+	}
+	http.Redirect(w, r, "/users?msg="+url.QueryEscape(msg), http.StatusSeeOther)
 }

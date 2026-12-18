@@ -67,7 +67,7 @@
         </form>
       </div>
 
-      {{if eq .User.Role "security"}}
+      {{if .CanBulkAssign}}
       <form id="bulk-form" method="post" action="/vulnerabilities/bulk-owner" class="bulk-bar hidden">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <input type="hidden" name="return" value="{{.Query}}&view={{.View}}">

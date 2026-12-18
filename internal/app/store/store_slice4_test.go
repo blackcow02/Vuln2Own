@@ -170,9 +170,8 @@ func TestFindingEvents(t *testing.T) {
 	ctx := context.Background()
 
 	uid, err := st.CreateUser(ctx, UserRecord{
-		User:         core.User{Email: "a@demo.com", Name: "Alice", Team: "Data", Role: core.RoleEngineer, Timezone: "UTC"},
+		User:         core.User{Email: "a@demo.com", Name: "Alice", Team: "Data", Role: core.RoleEngineer, Timezone: "UTC", Active: true},
 		PasswordHash: "hash",
-		Active:       true,
 	})
 	if err != nil {
 		t.Fatalf("create user: %v", err)

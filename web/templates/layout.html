@@ -82,6 +82,7 @@ document.addEventListener('click', function (e) {
   <a class="nav-link {{if eq .Active "scans"}}active{{end}}" href="/scans">{{icon "scan-line"}} Scans &amp; reports</a>
   <a class="nav-link {{if eq .Active "triage"}}active{{end}}" href="/triage">{{icon "activity"}} Triage runs</a>
   <a class="nav-link {{if eq .Active "teams"}}active{{end}}" href="/teams">{{icon "users"}} Teams</a>
+  <a class="nav-link {{if eq .Active "users"}}active{{end}}" href="/users">{{icon "users"}} Users</a>
   <a class="nav-link {{if eq .Active "settings"}}active{{end}}" href="/settings">{{icon "settings"}} Settings</a>
   <a class="nav-link {{if eq .Active "setup"}}active{{end}}" href="/setup">{{icon "circle-check"}} Setup</a>
   {{end}}

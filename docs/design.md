@@ -326,7 +326,12 @@ Security-only pages redirect engineers to `/my-team`. A **Setup** wizard
 (`/setup`) opens after the first IT Security sign-in until dismissed or until
 the model key and at least one scanner are ready; it shows the Fireworks key
 status, scanner status/install buttons, and data links. Dismissal is stored in
-`settings` (`setup.dismissed`).
+`settings` (`setup.dismissed`). A **Users** page (`/users`, IT Security) lists
+accounts, adds users (email, name, team, role, timezone, password,
+`can_bulk_assign`), toggles `can_bulk_assign`, and activates/deactivates
+accounts; deactivated users cannot sign in and existing sessions are rejected.
+The Vulnerabilities bulk-assign bar is shown to users with the security role or
+`can_bulk_assign`; the server enforces the same check.
 
 ## 10. API surface
 

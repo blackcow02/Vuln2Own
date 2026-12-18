@@ -8,7 +8,7 @@
   <div class="panel empty">No cases match these filters.</div>
   {{end}}
 {{else}}
-  {{$isSecurity := eq .User.Role "security"}}
+  {{$isSecurity := .CanBulkAssign}}
   <div class="table-wrap">
     <table>
       <thead>
