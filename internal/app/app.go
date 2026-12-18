@@ -280,14 +280,27 @@ func (a *App) ReassignOwner(ctx context.Context, id, owner, note string, actorUs
 	if prevLabel == "" {
 		prevLabel = "unassigned"
 	}
-	historyNote := fmt.Sprintf("reassigned from %s to %s", prevLabel, owner)
-	if prev == owner {
+	var historyNote string
+	switch {
+	case owner == "":
+		if prev == "" {
+			historyNote = "owner cleared (was already unassigned)"
+		} else {
+			historyNote = fmt.Sprintf("unassigned (was %s)", prevLabel)
+		}
+	case prev == owner:
 		historyNote = fmt.Sprintf("owner confirmed as %s", owner)
+	default:
+		historyNote = fmt.Sprintf("reassigned from %s to %s", prevLabel, owner)
 	}
 	if n := strings.TrimSpace(note); n != "" {
 		historyNote += " — " + n
 	}
-	if err := a.store.UpdateCaseOwner(ctx, id, owner, "manual"); err != nil {
+	confidence := "manual"
+	if owner == "" {
+		confidence = ""
+	}
+	if err := a.store.UpdateCaseOwner(ctx, id, owner, confidence); err != nil {
 		return core.CaseDetail{}, err
 	}
 	if err := a.store.AddFindingEvent(ctx, store.FindingEvent{

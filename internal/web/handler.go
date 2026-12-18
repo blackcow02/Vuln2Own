@@ -869,10 +869,6 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "forbidden: bulk assign permission required", http.StatusForbidden)
 			return
 		}
-		if owner == "" {
-			fail("choose a team to assign to")
-			return
-		}
 		for _, id := range ids {
 			if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
 				fail("bulk reassign: " + err.Error())
@@ -962,10 +958,6 @@ func (h *Handler) caseReassign(w http.ResponseWriter, r *http.Request, id string
 	}
 	owner := strings.TrimSpace(r.FormValue("owner"))
 	note := strings.TrimSpace(r.FormValue("note"))
-	if owner == "" {
-		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": "Owner is required."})
-		return
-	}
 	detail, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID)
 	if err != nil {
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})

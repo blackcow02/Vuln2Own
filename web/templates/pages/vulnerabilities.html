@@ -85,7 +85,7 @@
         </label>
         {{if .CanBulkAssign}}
         <label id="bulk-owner-label">Assign to
-          <select name="owner">{{range .Teams}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+          <select name="owner"><option value="">Unassign</option>{{range .Teams}}<option value="{{.}}">{{.}}</option>{{end}}</select>
         </label>
         {{end}}
         <input type="text" name="note" placeholder="note (optional)">

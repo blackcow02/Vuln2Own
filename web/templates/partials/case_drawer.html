@@ -87,6 +87,7 @@
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label>Reassign owner
         <select name="owner">
+          <option value="" {{if eq .Detail.Team ""}}selected{{end}}>Unassigned</option>
           {{range .Teams}}<option value="{{.}}" {{if eq . $.Detail.Team}}selected{{end}}>{{.}}</option>{{end}}
         </select>
       </label>
