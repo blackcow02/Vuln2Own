@@ -1,0 +1,27 @@
+{{define "schedule_help_button"}}
+<button type="button" class="icon-btn" title="How do schedules work?" aria-label="Schedule help" onclick="document.getElementById('schedule-help-dialog').showModal()">{{icon "circle-help"}}</button>
+{{end}}
+
+{{define "schedule_help_dialog"}}
+<dialog id="schedule-help-dialog" class="help-dialog">
+  <div class="row spread">
+    <h2>How scan schedules work</h2>
+    <button type="button" class="icon-btn" aria-label="Close" onclick="this.closest('dialog').close()">{{icon "x"}}</button>
+  </div>
+  <p class="secondary">A schedule rescans one tracked image automatically. Each run uses Trivy (and Docker Scout if available) with the registry digest pre-check, so unchanged images are skipped without pulling.</p>
+  <table>
+    <thead><tr><th>Cadence</th><th>Days value</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">daily</span></td><td class="muted">leave blank</td><td>every day at the chosen time</td></tr>
+      <tr><td><span class="mono">weekly</span></td><td><span class="mono">0</span>=Sun … <span class="mono">6</span>=Sat, comma-separated</td><td>e.g. <span class="mono">1,4</span> = Monday and Thursday</td></tr>
+      <tr><td><span class="mono">monthly</span></td><td><span class="mono">1</span>–<span class="mono">31</span>, and <span class="mono">-1</span> = last day of month</td><td>e.g. <span class="mono">1,15,-1</span> = 1st, 15th and last day; months without a day are skipped</td></tr>
+    </tbody>
+  </table>
+  <p class="secondary"><strong>Time</strong> is 24-hour <span class="mono">HH:MM</span> in <strong>UTC</strong> (e.g. <span class="mono">02:00</span>, <span class="mono">14:30</span>). Lists show last/next run in your timezone (Settings → Your timezone).</p>
+  <p class="muted">Examples: daily at 02:00 UTC · weekly on 1,4 at 06:30 UTC · monthly on 1,15 at 00:00 UTC · monthly on -1 at 23:00 UTC.</p>
+  <p class="muted">The scheduler checks every 30 seconds while Vuln2Own is running. Runs missed while the app was down are skipped (not backfilled). The next run is always strictly after the current time.</p>
+  <div class="row" style="justify-content:flex-end;margin-top:12px">
+    <button type="button" onclick="this.closest('dialog').close()">Got it</button>
+  </div>
+</dialog>
+{{end}}

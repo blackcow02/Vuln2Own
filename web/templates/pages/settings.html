@@ -31,7 +31,11 @@
       </div>
 
       <div class="panel">
-        <h2>Default scan schedule</h2>
+        <div class="row spread">
+          <h2>Default scan schedule</h2>
+          {{template "schedule_help_button" .}}
+        </div>
+        {{template "schedule_help_dialog" .}}
         <form class="form-grid" method="post" action="/settings/schedule">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label>Cadence
