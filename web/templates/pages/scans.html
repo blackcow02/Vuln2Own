@@ -85,7 +85,7 @@
         </form>
         <div class="table-wrap" style="margin-top:12px">
           <table>
-            <thead><tr><th>Image</th><th>Cadence</th><th>Days</th><th>Time UTC</th><th>Enabled</th><th>Last run</th><th>Next run</th><th>Error</th><th></th></tr></thead>
+            <thead><tr><th>Image</th><th>Cadence</th><th>Days</th><th>Time UTC</th><th>Enabled</th><th>Last run</th><th>Next run</th><th>Last Run Message</th><th></th></tr></thead>
             <tbody>
             {{range .Schedules}}
               <tr>
@@ -96,7 +96,7 @@
                 <td>{{if .Enabled}}yes{{else}}no{{end}}</td>
                 <td>{{fmtTimePtr .LastRunAt $.Timezone}}</td>
                 <td>{{fmtTimePtr .NextRunAt $.Timezone}}</td>
-                <td>{{if .LastError}}<span class="error">{{.LastError}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+                <td>{{if .LastError}}{{.LastError}}{{else}}<span class="muted">—</span>{{end}}</td>
                 <td>
                   <div class="row" style="gap:6px">
                     <form class="inline" method="post" action="/scans/schedules/{{.ID}}/enable">

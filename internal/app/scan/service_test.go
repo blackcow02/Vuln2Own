@@ -323,8 +323,8 @@ func TestSchedulesAndScheduler(t *testing.T) {
 	if after.LastRunAt == nil || !after.LastRunAt.Equal(clock) || after.NextRunAt == nil || !after.NextRunAt.After(clock) {
 		t.Fatalf("schedule after run: %+v", after)
 	}
-	if after.LastError != "" {
-		t.Fatalf("last error = %q", after.LastError)
+	if !strings.Contains(after.LastError, "scanned") {
+		t.Fatalf("last run message = %q, want a scan result message", after.LastError)
 	}
 
 	// Missed runs are skipped, not executed.

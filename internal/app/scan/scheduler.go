@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/store"
@@ -95,7 +96,7 @@ func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 			scanners = append(scanners, "scout")
 		}
 		s.svc.activity(ctx, "scheduled_scan", rec.Image, fmt.Sprintf("schedule %d (%s %s UTC)", rec.ID, rec.Cadence, rec.TimeOfDay), "")
-		_, scanErr := s.svc.ScanImage(ctx, rec.Image, ScanOptions{Scanners: scanners, CheckDigest: true})
+		outcome, scanErr := s.svc.ScanImage(ctx, rec.Image, ScanOptions{Scanners: scanners, CheckDigest: true})
 		if scanErr != nil {
 			s.svc.activity(ctx, "scan_failed", rec.Image, "scheduled scan: "+scanErr.Error(), "")
 		}
@@ -112,6 +113,14 @@ func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 		if scanErr != nil {
 			lastErr = scanErr.Error()
 			s.logf("scheduled scan %s: %v", rec.Image, scanErr)
+		} else {
+			lastErr = outcome.Status
+			if len(outcome.Reports) > 0 {
+				lastErr = fmt.Sprintf("%d report(s) %s", len(outcome.Reports), outcome.Status)
+			}
+			if len(outcome.Skipped) > 0 {
+				lastErr += " — " + strings.Join(outcome.Skipped, "; ")
+			}
 		}
 		if err := s.store.RecordScheduleRun(ctx, rec.ID, now, next, lastErr); err != nil {
 			return ran, err

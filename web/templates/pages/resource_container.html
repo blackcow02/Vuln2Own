@@ -104,7 +104,7 @@
       <div class="panel">
         <h2>Scan schedule</h2>
         {{range .Schedules}}
-        <p class="secondary">{{.Cadence}} · {{daysLabel .Cadence .Days}} at {{.TimeOfDay}} UTC · {{if .Enabled}}enabled{{else}}disabled{{end}} · next run {{fmtTimePtr .NextRunAt $.Timezone}}{{if .LastError}} · <span class="error">{{.LastError}}</span>{{end}}</p>
+        <p class="secondary">{{.Cadence}} · {{daysLabel .Cadence .Days}} at {{.TimeOfDay}} UTC · {{if .Enabled}}enabled{{else}}disabled{{end}} · next run {{fmtTimePtr .NextRunAt $.Timezone}}{{if .LastError}} · last run: {{.LastError}}{{end}}</p>
         {{else}}
         <p class="muted">No schedule for this image. <a href="/scans">Add one on Scans &amp; reports</a>.</p>
         {{end}}
