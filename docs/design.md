@@ -247,7 +247,12 @@ downloads it during the scan. The Scans page shows per-scanner status with
 Install buttons and disables options that are not ready; API routes
 `GET /api/v1/scanners` and `POST /api/v1/scanners/{name}/install`. Manual
 install hints and `scripts/install-scanners.sh` cover users who prefer a
-system install.
+system install. The scanner panel is a polling htmx fragment (`/scans/scanners/status`,
+`/setup/scanners/status`, every 2s while the Trivy DB is warming or refreshing)
+showing a spinner and indeterminate progress bar; Trivy DB freshness is read
+from `db/metadata.json` `NextUpdate` — startup and a 6-hour ticker refresh it
+in the background, and scans only use `--skip-db-update` when the DB is present
+and not stale.
 
 ## 8. Model calls via Nexus
 

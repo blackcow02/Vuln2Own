@@ -1,0 +1,38 @@
+{{define "scanner_status"}}
+<div id="scanner-status" {{if .Poll}}hx-get="{{.StatusURL}}" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+  {{range .Scanners}}
+  <div class="evidence-item">
+    <div class="row spread">
+      <span>
+        <strong>{{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</strong>
+        {{if .Ready}}<span class="badge resolved">ready</span>
+        {{else if .Available}}<span class="badge review">needs setup</span>
+        {{else}}<span class="badge critical">not installed</span>{{end}}
+        {{if and (eq .Name "trivy") .Available .Warming}}
+          <span class="badge awaiting"><span class="spinner"></span> {{if .DBReady}}refreshing DB…{{else}}warming DB…{{end}}</span>
+        {{else if and (eq .Name "trivy") .Available (not .DBReady)}}
+          <span class="badge awaiting">DB not warmed</span>
+        {{end}}
+      </span>
+      {{if not .Available}}
+      <form class="inline" method="post" action="/scans/scanners/install">
+        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+        <input type="hidden" name="name" value="{{.Name}}">
+        {{if eq $.Return "setup"}}<input type="hidden" name="return" value="setup">{{end}}
+        <button type="submit" class="primary" style="height:28px">{{icon "upload"}} Install {{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</button>
+      </form>
+      {{end}}
+    </div>
+    {{if .Path}}<div class="muted mono">{{.Path}}</div>{{end}}
+    {{if .Reason}}<div class="secondary">{{if .Warming}}<span class="spinner"></span> {{end}}{{.Reason}}</div>{{end}}
+    <div class="muted">{{.Hint}}</div>
+    {{if and (eq .Name "scout") .Available (not .Ready)}}<div><a href="/settings">Add Docker Hub credentials in Settings →</a></div>{{end}}
+  </div>
+  {{end}}
+  {{if .Warming}}
+  <div class="warm-bar"><span></span></div>
+  <p class="muted">Downloading the Trivy vulnerability database (about 150 MB). This page updates automatically.</p>
+  {{end}}
+  <p class="muted">Uploading a report always works without any scanner installed.</p>
+</div>
+{{end}}

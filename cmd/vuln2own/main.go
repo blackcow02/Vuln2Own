@@ -90,6 +90,19 @@ func main() {
 	caps := scanSvc.Capabilities()
 	log.Printf("scanners: trivy=%v scout=%v (bin dir: %s)", caps.Trivy, caps.Scout, scan.DefaultBinDir())
 	go scanSvc.WarmTrivyDB(ctx)
+	go func() {
+		// Refresh the Trivy DB when it is past its NextUpdate time.
+		ticker := time.NewTicker(6 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				scanSvc.WarmTrivyDB(ctx)
+			}
+		}
+	}()
 	scheduler := scan.NewScheduler(scanSvc, st, 30*time.Second)
 	go scheduler.Run(ctx)
 

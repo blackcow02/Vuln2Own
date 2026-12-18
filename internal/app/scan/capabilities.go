@@ -3,6 +3,7 @@ package scan
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -104,12 +105,42 @@ func trivyDBPresent(configuredCacheDir string) bool {
 	return err == nil && !info.IsDir() && info.Size() > 0
 }
 
+// trivyDBStale reports whether the cached Trivy DB is past its NextUpdate
+// time (from Trivy's db/metadata.json). A missing or unreadable metadata file
+// counts as stale so Trivy can refresh it.
+func trivyDBStale(configuredCacheDir string) bool {
+	dir := trivyCacheDir(configuredCacheDir)
+	if dir == "" {
+		return true
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "db", "metadata.json"))
+	if err != nil {
+		return true
+	}
+	var meta struct {
+		NextUpdate string `json:"NextUpdate"`
+	}
+	if err := json.Unmarshal(data, &meta); err != nil || meta.NextUpdate == "" {
+		return true
+	}
+	next, err := time.Parse(time.RFC3339Nano, meta.NextUpdate)
+	if err != nil {
+		return true
+	}
+	return time.Now().After(next)
+}
+
+// trivyDBFresh reports whether the DB is present and not past NextUpdate.
+func trivyDBFresh(configuredCacheDir string) bool {
+	return trivyDBPresent(configuredCacheDir) && !trivyDBStale(configuredCacheDir)
+}
+
 // trivyImageArgs builds the trivy argument list. --skip-db-update is only
-// passed when the DB is already present; otherwise Trivy downloads it during
-// the first scan.
+// passed when the DB is present and fresh; otherwise Trivy downloads or
+// refreshes it during the scan.
 func trivyImageArgs(cacheDir string, rawRef string) []string {
 	args := []string{"image", "--format", "json"}
-	if trivyDBPresent(cacheDir) {
+	if trivyDBFresh(cacheDir) {
 		args = append(args, "--skip-db-update")
 	}
 	return append(args, rawRef)

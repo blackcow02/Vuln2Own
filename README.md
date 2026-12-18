@@ -99,8 +99,13 @@ verified release download into a user-local folder, no root):
   Docker Hub username + personal access token in **Settings**)
 
 The first time Trivy is available the app downloads its vulnerability DB in
-the background (`trivy image --download-db-only`); if the DB is still missing
-when a scan starts, that scan lets Trivy fetch it.
+the background (`trivy image --download-db-only`, ~150 MB) and the Scans /
+Setup pages show a spinner and progress bar until it is ready. Trivy's DB is
+rebuilt upstream about every 6 hours and its `db/metadata.json` carries a
+`NextUpdate` time (about 24 hours after the build); the app checks freshness at
+startup and every 6 hours, refreshes in the background when `NextUpdate` has
+passed, and a scan run against a missing or stale DB omits `--skip-db-update`
+so Trivy downloads it during the scan.
 
 Manual install alternatives:
 

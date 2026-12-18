@@ -352,6 +352,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/scans/scanners/install" && method == http.MethodPost:
 		h.scannerInstall(w, r)
 		return
+	case path == "/scans/scanners/status" && method == http.MethodGet:
+		h.scannerStatusFragment(w, r, "scans")
+		return
+	case path == "/setup/scanners/status" && method == http.MethodGet:
+		h.scannerStatusFragment(w, r, "setup")
+		return
 	case strings.HasPrefix(path, "/scans/jobs/") && method == http.MethodGet:
 		h.scanJobFragment(w, r, strings.TrimPrefix(path, "/scans/jobs/"))
 		return
@@ -879,15 +885,16 @@ type scanJobData struct {
 
 type scansData struct {
 	baseData
-	Job        *scanJobData
-	Schedules  []core.ScanSchedule
-	Images     []core.Image
-	Imports    []core.ImportSummary
-	Scanners   []core.ScannerStatus
-	TrivyReady bool
-	ScoutReady bool
-	Message    string
-	Error      string
+	Job          *scanJobData
+	Schedules    []core.ScanSchedule
+	Images       []core.Image
+	Imports      []core.ImportSummary
+	Scanners     []core.ScannerStatus
+	TrivyReady   bool
+	ScoutReady   bool
+	ScannerPanel scannerStatusData
+	Message      string
+	Error        string
 }
 
 func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID string) scansData {
@@ -918,6 +925,7 @@ func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID str
 			}
 		}
 	}
+	data.ScannerPanel = h.scannerStatusData(ctx, sess, "scans")
 	return data
 }
 
@@ -957,6 +965,45 @@ func (h *Handler) scanSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/scans?job="+url.QueryEscape(job.ID), http.StatusSeeOther)
+}
+
+type scannerStatusData struct {
+	Scanners  []core.ScannerStatus
+	CSRFToken string
+	Return    string
+	StatusURL string
+	Poll      bool
+	Warming   bool
+}
+
+func (h *Handler) scannerStatusData(ctx context.Context, sess auth.Session, returnTo string) scannerStatusData {
+	statuses, _ := h.svc.ScannerStatuses(ctx)
+	d := scannerStatusData{
+		Scanners:  statuses,
+		CSRFToken: sess.CSRFToken,
+		Return:    returnTo,
+		StatusURL: "/scans/scanners/status",
+	}
+	if returnTo == "setup" {
+		d.StatusURL = "/setup/scanners/status"
+	}
+	for _, sc := range statuses {
+		if sc.Warming {
+			d.Warming = true
+		}
+		if sc.Name == "trivy" && sc.Available && (!sc.DBReady || sc.Warming) {
+			d.Poll = true
+		}
+	}
+	return d
+}
+
+func (h *Handler) scannerStatusFragment(w http.ResponseWriter, r *http.Request, returnTo string) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	h.render(w, http.StatusOK, "scanner_status", h.scannerStatusData(r.Context(), sess, returnTo))
 }
 
 func (h *Handler) scannerInstall(w http.ResponseWriter, r *http.Request) {
@@ -1362,9 +1409,10 @@ func (h *Handler) settingsTimezone(w http.ResponseWriter, r *http.Request) {
 
 type setupData struct {
 	baseData
-	Status  core.SetupStatus
-	Message string
-	Error   string
+	Status       core.SetupStatus
+	ScannerPanel scannerStatusData
+	Message      string
+	Error        string
 }
 
 func (h *Handler) setupPage(w http.ResponseWriter, r *http.Request) {
@@ -1379,10 +1427,11 @@ func (h *Handler) setupPage(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	h.render(w, http.StatusOK, "setup.html", setupData{
-		baseData: h.base(sess, "Setup", "setup"),
-		Status:   status,
-		Message:  q.Get("msg"),
-		Error:    q.Get("error"),
+		baseData:     h.base(sess, "Setup", "setup"),
+		Status:       status,
+		ScannerPanel: h.scannerStatusData(r.Context(), sess, "setup"),
+		Message:      q.Get("msg"),
+		Error:        q.Get("error"),
 	})
 }
 

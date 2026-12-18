@@ -162,11 +162,25 @@ func (s *Service) warmingDB() bool {
 	return s.warming
 }
 
-// WarmTrivyDB downloads the Trivy vulnerability DB in the background when
-// Trivy is available and the DB is missing. Safe to call repeatedly.
+func truncateText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
+
+// WarmTrivyDB downloads or refreshes the Trivy vulnerability DB in the
+// background when Trivy is available and the DB is missing or past its
+// NextUpdate time. Safe to call repeatedly.
 func (s *Service) WarmTrivyDB(ctx context.Context) {
 	caps := s.Capabilities()
-	if !caps.Trivy || s.TrivyDBReady() {
+	if !caps.Trivy {
+		return
+	}
+	if trivyDBFresh(s.trivyCacheDir) {
+		s.warmMu.Lock()
+		s.warmed = true
+		s.warmMu.Unlock()
 		return
 	}
 	s.warmMu.Lock()
@@ -205,6 +219,10 @@ func (s *Service) WarmTrivyDB(ctx context.Context) {
 // to make them usable.
 func (s *Service) ScannerStatuses(ctx context.Context) []core.ScannerStatus {
 	caps := s.Capabilities()
+	s.warmMu.Lock()
+	warming := s.warming
+	warmErr := s.warmErr
+	s.warmMu.Unlock()
 
 	trivy := core.ScannerStatus{
 		Name:        "trivy",
@@ -213,15 +231,22 @@ func (s *Service) ScannerStatuses(ctx context.Context) []core.ScannerStatus {
 		Path:        caps.TrivyPath,
 		Installable: true,
 		DBReady:     s.TrivyDBReady(),
+		Warming:     warming,
 		Hint:        "Manual: sudo apt-get install trivy, or use the Install button (pinned v" + TrivyVersion + ", checksum-verified, user-local).",
 	}
 	switch {
 	case !trivy.Available:
 		trivy.Reason = "Trivy CLI not found on PATH or in the managed bin directory"
-	case !trivy.DBReady && s.warmingDB():
+	case warming && trivy.DBReady:
+		trivy.Reason = "Trivy vulnerability database is refreshing in the background"
+	case warming:
 		trivy.Reason = "Trivy vulnerability database is downloading in the background"
+	case !trivy.DBReady && warmErr != "":
+		trivy.Reason = "Trivy database download failed: " + truncateText(warmErr, 140) + " — the first scan will retry"
 	case !trivy.DBReady:
 		trivy.Reason = "Trivy vulnerability database not downloaded yet; the first scan will download it"
+	case trivyDBStale(s.trivyCacheDir):
+		trivy.Reason = "Trivy vulnerability database is due for an update; the next scan or refresh will update it"
 	}
 
 	creds, credErr := s.creds(ctx)

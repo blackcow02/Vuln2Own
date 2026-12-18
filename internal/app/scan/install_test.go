@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func makeTarGz(t *testing.T, files map[string]string) []byte {
@@ -221,13 +222,19 @@ func TestInstallUnsupportedPlatform(t *testing.T) {
 	}
 }
 
-func TestTrivyImageArgsDBPresent(t *testing.T) {
-	cacheDir := t.TempDir()
-	args := trivyImageArgs(cacheDir, "node:14")
+func hasSkipDBUpdate(args []string) bool {
 	for _, a := range args {
 		if a == "--skip-db-update" {
-			t.Fatalf("args without DB should not skip db update: %v", args)
+			return true
 		}
+	}
+	return false
+}
+
+func TestTrivyImageArgsDBPresent(t *testing.T) {
+	cacheDir := t.TempDir()
+	if hasSkipDBUpdate(trivyImageArgs(cacheDir, "node:14")) {
+		t.Fatal("args without DB should not skip db update")
 	}
 	dbDir := filepath.Join(cacheDir, "db")
 	if err := os.MkdirAll(dbDir, 0o755); err != nil {
@@ -236,14 +243,26 @@ func TestTrivyImageArgsDBPresent(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dbDir, "trivy.db"), []byte("db"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args = trivyImageArgs(cacheDir, "node:14")
-	found := false
-	for _, a := range args {
-		if a == "--skip-db-update" {
-			found = true
-		}
+	// DB present but no metadata -> treated as stale.
+	if hasSkipDBUpdate(trivyImageArgs(cacheDir, "node:14")) {
+		t.Fatal("args with stale DB should not skip db update")
 	}
-	if !found {
-		t.Fatalf("args with DB should skip db update: %v", args)
+	// Fresh metadata (NextUpdate in the future) -> skip db update.
+	future := time.Now().Add(12 * time.Hour).UTC().Format(time.RFC3339Nano)
+	meta := `{"Version":2,"NextUpdate":"` + future + `"}`
+	if err := os.WriteFile(filepath.Join(dbDir, "metadata.json"), []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !hasSkipDBUpdate(trivyImageArgs(cacheDir, "node:14")) {
+		t.Fatal("args with fresh DB should skip db update")
+	}
+	// Past NextUpdate -> stale again.
+	past := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano)
+	meta = `{"Version":2,"NextUpdate":"` + past + `"}`
+	if err := os.WriteFile(filepath.Join(dbDir, "metadata.json"), []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if hasSkipDBUpdate(trivyImageArgs(cacheDir, "node:14")) {
+		t.Fatal("args with expired DB metadata should not skip db update")
 	}
 }

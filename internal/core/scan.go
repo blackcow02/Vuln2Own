@@ -78,6 +78,7 @@ type ScannerStatus struct {
 	Installable bool   `json:"installable"`
 	Hint        string `json:"hint,omitempty"`
 	DBReady     bool   `json:"db_ready,omitempty"`
+	Warming     bool   `json:"warming,omitempty"`
 }
 
 // SetupStatus is the onboarding checklist shown after sign-in.
