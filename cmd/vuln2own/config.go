@@ -20,7 +20,7 @@ type config struct {
 
 func loadConfig() config {
 	return config{
-		Addr:          envOr("ADDR", ":8080"),
+		Addr:          normalizeAddr(os.Getenv("ADDR")),
 		DBPath:        envOr("DB_PATH", "./vuln2own.db"),
 		APIURL:        strings.TrimSpace(os.Getenv("API_URL")),
 		SecureCookie:  envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
@@ -29,6 +29,19 @@ func loadConfig() config {
 		FeedsDir:      envOr("FEEDS_DIR", "data/feeds"),
 		TrivyCacheDir: strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
 	}
+}
+
+// normalizeAddr accepts both ":8090" and "8090" (and "host:port"); a bare
+// port gets a leading colon so ADDR=8090 works in a dotenv file.
+func normalizeAddr(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ":8080"
+	}
+	if !strings.Contains(v, ":") {
+		return ":" + v
+	}
+	return v
 }
 
 func envOr(key, fallback string) string {
