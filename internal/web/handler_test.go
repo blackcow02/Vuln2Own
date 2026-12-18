@@ -151,3 +151,36 @@ func extractCSRF(t *testing.T, _ *httptest.ResponseRecorder, h *Handler, cookie 
 	}
 	return m[1]
 }
+
+func TestVulnerabilitiesHTMXReturnsFragment(t *testing.T) {
+	h := newTestHandler(t)
+	sess, err := h.auth.Login(context.Background(), "security@demo.com", auth.DemoPassword)
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	cookie := &http.Cookie{Name: auth.CookieName, Value: sess.Token}
+
+	req := httptest.NewRequest(http.MethodGet, "/vulnerabilities?severity=critical", nil)
+	req.AddCookie(cookie)
+	req.Header.Set("HX-Request", "true")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("htmx filter status = %d", rec.Code)
+	}
+	if strings.Contains(body, "<html") || strings.Contains(body, "sidebar") {
+		t.Fatalf("htmx filter returned a full page instead of the results fragment")
+	}
+	if !strings.Contains(body, "No cases match these filters") {
+		t.Fatalf("htmx filter fragment missing expected content: %q", body)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/vulnerabilities?severity=critical", nil)
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<html") {
+		t.Fatalf("full page request = %d, want full html page", rec.Code)
+	}
+}

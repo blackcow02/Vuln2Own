@@ -651,7 +651,7 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 			vals.Set(k, v)
 		}
 	}
-	h.render(w, http.StatusOK, "vulnerabilities.html", vulnData{
+	data := vulnData{
 		baseData:   h.base(sess, "Vulnerabilities", "vulnerabilities"),
 		Cases:      cases,
 		Filter:     filter,
@@ -659,7 +659,14 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Teams:      h.teams(r.Context(), sess),
 		Severities: []string{"critical", "high", "medium", "low"},
 		Query:      vals.Encode(),
-	})
+	}
+	// htmx filter/view requests swap only the results fragment; full page
+	// loads (and direct links) render the whole page.
+	if r.Header.Get("HX-Request") == "true" {
+		h.render(w, http.StatusOK, "vuln_results", data)
+		return
+	}
+	h.render(w, http.StatusOK, "vulnerabilities.html", data)
 }
 
 type caseDrawerData struct {
