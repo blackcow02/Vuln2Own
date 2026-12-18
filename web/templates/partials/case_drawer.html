@@ -100,6 +100,28 @@
   {{end}}
 
   <div class="section">
+    <h3>Comments ({{len .Comments}})</h3>
+    {{range .Comments}}
+    <div class="evidence-item">
+      <div class="row spread"><span class="kind">{{if .Author}}{{.Author}}{{else}}Unknown{{end}}</span><span class="muted">{{fmtTime .CreatedAt $.Timezone}}</span></div>
+      <div style="white-space:pre-line">{{.Body}}</div>
+    </div>
+    {{else}}
+    <p class="muted">No comments yet.</p>
+    {{end}}
+    {{if .CommentError}}<p class="error">{{.CommentError}}</p>{{end}}
+    {{if .CanAct}}
+    <form class="form-grid" style="margin-top:8px" hx-post="/cases/{{.Detail.ID}}/comments" hx-target="#drawer" hx-swap="innerHTML">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label class="grow">Add a comment
+        <textarea name="body" rows="2" placeholder="note for the team" required style="width:100%"></textarea>
+      </label>
+      <button type="submit">Add comment</button>
+    </form>
+    {{end}}
+  </div>
+
+  <div class="section">
     <h3>History</h3>
     {{range .Detail.History}}
     <div class="muted">{{fmtTime .At $.Timezone}} · {{.Kind}}{{if .By}} · {{.By}}{{end}}{{if .Note}} — {{.Note}}{{end}}</div>

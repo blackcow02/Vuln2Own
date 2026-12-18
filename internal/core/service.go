@@ -39,6 +39,8 @@ type Service interface {
 	CreateUser(ctx context.Context, req CreateUserRequest) (User, error)
 	SetUserActive(ctx context.Context, userID int64, active bool) error
 	SetUserCanBulkAssign(ctx context.Context, userID int64, allow bool) error
+	AddComment(ctx context.Context, targetType, targetID string, authorUserID int64, body string) (Comment, error)
+	ListComments(ctx context.Context, targetType, targetID string) ([]Comment, error)
 	ImportCrowdStrike(ctx context.Context, filename string, data []byte, uploadedBy int64, mode string) (ImportSummary, error)
 	ConfirmImport(ctx context.Context, id string) (ImportSummary, error)
 	ListImports(ctx context.Context) ([]ImportSummary, error)

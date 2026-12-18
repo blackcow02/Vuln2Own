@@ -404,11 +404,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/fixed")
 		h.caseMarkFixed(w, r, id)
 		return
+	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/comments") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/comments")
+		h.caseComment(w, r, id)
+		return
 	case path == "/resources" && method == http.MethodGet:
 		h.resources(w, r)
 		return
 	case strings.HasPrefix(path, "/resources/server/") && method == http.MethodGet:
 		h.resourceServer(w, r, strings.TrimPrefix(path, "/resources/server/"))
+		return
+	case strings.HasPrefix(path, "/resources/server/") && strings.HasSuffix(path, "/comments") && method == http.MethodPost:
+		name := strings.TrimSuffix(strings.TrimPrefix(path, "/resources/server/"), "/comments")
+		h.resourceServerComment(w, r, name)
 		return
 	case strings.HasPrefix(path, "/resources/server/") && method == http.MethodPost:
 		h.resourceServerEdit(w, r, strings.TrimPrefix(path, "/resources/server/"))
@@ -419,6 +427,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(path, "/resources/container/") && strings.HasSuffix(path, "/edit") && method == http.MethodPost:
 		ref := strings.TrimSuffix(strings.TrimPrefix(path, "/resources/container/"), "/edit")
 		h.resourceContainerEdit(w, r, ref)
+		return
+	case strings.HasPrefix(path, "/resources/container/") && strings.HasSuffix(path, "/comments") && method == http.MethodPost:
+		ref := strings.TrimSuffix(strings.TrimPrefix(path, "/resources/container/"), "/comments")
+		h.resourceContainerComment(w, r, ref)
 		return
 	case path == "/scans" && method == http.MethodGet:
 		h.scansPage(w, r)
@@ -876,18 +888,22 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 
 type caseDrawerData struct {
 	baseData
-	Detail     core.CaseDetail
-	Teams      []string
-	CanAct     bool
-	IsSecurity bool
+	Detail       core.CaseDetail
+	Teams        []string
+	Comments     []core.Comment
+	CommentError string
+	CanAct       bool
+	IsSecurity   bool
 }
 
 func (h *Handler) drawerData(ctx context.Context, sess auth.Session, detail core.CaseDetail) caseDrawerData {
 	isSecurity := sess.User.Role == core.RoleSecurity
+	comments, _ := h.svc.ListComments(ctx, "case", detail.ID)
 	return caseDrawerData{
 		baseData:   h.base(sess, "Case "+detail.ID, ""),
 		Detail:     detail,
 		Teams:      h.teams(ctx, sess),
+		Comments:   comments,
 		CanAct:     isSecurity || detail.Team == sess.User.Team,
 		IsSecurity: isSecurity,
 	}
@@ -1004,12 +1020,13 @@ func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
 
 type resourceServerData struct {
 	baseData
-	Host    core.HostInfo
-	Teams   []string
-	CanEdit bool
-	Cases   []core.Case
-	Message string
-	Error   string
+	Host     core.HostInfo
+	Teams    []string
+	CanEdit  bool
+	Cases    []core.Case
+	Comments []core.Comment
+	Message  string
+	Error    string
 }
 
 func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName string) {
@@ -1047,12 +1064,14 @@ func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName
 		}
 	}
 	sort.Strings(teams)
+	comments, _ := h.svc.ListComments(r.Context(), "host", host.Hostname)
 	h.render(w, http.StatusOK, "resource_server.html", resourceServerData{
 		baseData: h.base(sess, host.Hostname, "resources"),
 		Host:     *host,
 		Teams:    teams,
 		CanEdit:  canEditHost(sess.User, *host),
 		Cases:    cases,
+		Comments: comments,
 		Message:  q.Get("msg"),
 		Error:    q.Get("error"),
 	})
@@ -1064,6 +1083,7 @@ type resourceContainerData struct {
 	Reports   core.ImageReports
 	Cases     []core.Case
 	Schedules []core.ScanSchedule
+	Comments  []core.Comment
 	CanEdit   bool
 	Message   string
 	Error     string
@@ -1108,6 +1128,7 @@ func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawR
 		}
 	}
 	data.CanEdit = canEditImage(sess.User, data.Image)
+	data.Comments, _ = h.svc.ListComments(r.Context(), "image", data.Image.Reference)
 	q := r.URL.Query()
 	data.Message = q.Get("msg")
 	data.Error = q.Get("error")
@@ -1144,10 +1165,16 @@ func (h *Handler) resourceServerEdit(w http.ResponseWriter, r *http.Request, raw
 		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
 		return
 	}
+	// Only IT Security can change the associated team list; other associated
+	// teams edit the remaining host fields.
+	teams := current.Teams
+	if sess.User.Role == core.RoleSecurity {
+		teams = r.Form["team"]
+	}
 	updated, err := h.svc.UpdateHost(r.Context(), core.HostInfo{
 		Hostname:    name,
 		IP:          r.FormValue("ip"),
-		Teams:       r.Form["team"],
+		Teams:       teams,
 		Service:     r.FormValue("service"),
 		Environment: r.FormValue("environment"),
 		OwnerName:   r.FormValue("owner_name"),
@@ -2006,4 +2033,103 @@ func (h *Handler) settingsTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/settings?msg="+url.QueryEscape("Theme saved"), http.StatusSeeOther)
+}
+
+func (h *Handler) caseComment(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	detail, err := h.svc.GetCase(r.Context(), id)
+	if err != nil {
+		h.render(w, http.StatusNotFound, "sse_error", map[string]string{"Message": "Case not found."})
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && detail.Team != sess.User.Team {
+		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "This case belongs to another team."})
+		return
+	}
+	_, addErr := h.svc.AddComment(r.Context(), "case", id, sess.User.ID, r.FormValue("body"))
+	data := h.drawerData(r.Context(), sess, detail)
+	if addErr != nil {
+		data.CommentError = addErr.Error()
+	}
+	h.render(w, http.StatusOK, "case_drawer", data)
+}
+
+func (h *Handler) resourceServerComment(w http.ResponseWriter, r *http.Request, rawName string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	name, _ := url.PathUnescape(rawName)
+	dest := "/resources/server/" + url.PathEscape(name)
+	hosts, err := h.svc.ListHosts(r.Context())
+	if err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	var current *core.HostInfo
+	for i := range hosts {
+		if hosts[i].Hostname == name {
+			current = &hosts[i]
+			break
+		}
+	}
+	if current == nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape("resource not found"), http.StatusSeeOther)
+		return
+	}
+	if !canEditHost(sess.User, *current) {
+		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
+		return
+	}
+	if _, err := h.svc.AddComment(r.Context(), "host", name, sess.User.ID, r.FormValue("body")); err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error())+"#notes", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, dest+"#notes", http.StatusSeeOther)
+}
+
+func (h *Handler) resourceContainerComment(w http.ResponseWriter, r *http.Request, rawRef string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	ref, _ := url.PathUnescape(rawRef)
+	dest := "/resources/container/" + url.PathEscape(ref)
+	images, err := h.svc.ListImages(r.Context())
+	if err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	var target *core.Image
+	for i := range images {
+		if images[i].Reference == ref {
+			target = &images[i]
+			break
+		}
+	}
+	if target == nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape("image not found"), http.StatusSeeOther)
+		return
+	}
+	if !canEditImage(sess.User, *target) {
+		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
+		return
+	}
+	if _, err := h.svc.AddComment(r.Context(), "image", ref, sess.User.ID, r.FormValue("body")); err != nil {
+		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error())+"#notes", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, dest+"#notes", http.StatusSeeOther)
 }

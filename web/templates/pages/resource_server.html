@@ -30,7 +30,8 @@
             <input type="text" name="ip" value="{{.Host.IP}}">
           </label>
           <div style="display:flex;flex-direction:column;gap:5px">
-            <span style="font-size:12px;color:var(--text-secondary)">Teams</span>
+            <span style="font-size:12px;color:var(--text-secondary)">Teams{{if ne .User.Role "security"}} <span class="muted">(only IT Security can change this)</span>{{end}}</span>
+            {{if eq .User.Role "security"}}
             <div class="row wrap" style="gap:10px;min-height:34px">
               {{range .Teams}}
               <label style="flex-direction:row;align-items:center;gap:5px;font-size:12px;color:var(--text-primary)">
@@ -38,6 +39,11 @@
               </label>
               {{end}}
             </div>
+            {{else}}
+            <div class="row wrap" style="gap:6px;min-height:34px;align-items:center">
+              {{range .Host.Teams}}<span class="badge">{{.}}</span>{{else}}<span class="muted">none</span>{{end}}
+            </div>
+            {{end}}
           </div>
           <label>Service
             <input type="text" name="service" value="{{.Host.Service}}">
@@ -56,6 +62,27 @@
         <p class="muted" style="margin-top:8px">The owner email must belong to a person in the directory. Changes are saved to SQLite and used as evidence in later triage runs.</p>
       </div>
       {{end}}
+      <div class="panel" id="notes">
+        <h2>Notes ({{len .Comments}})</h2>
+        {{range .Comments}}
+        <div class="evidence-item">
+          <div class="row spread"><span class="kind">{{if .Author}}{{.Author}}{{else}}Unknown{{end}}</span><span class="muted">{{fmtTime .CreatedAt $.Timezone}}</span></div>
+          <div style="white-space:pre-line">{{.Body}}</div>
+        </div>
+        {{else}}
+        <p class="muted">No notes yet.</p>
+        {{end}}
+        {{if .CanEdit}}
+        <form class="form-grid" style="margin-top:8px" method="post" action="/resources/server/{{.Host.Hostname}}/comments" data-busy="Saving…">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label class="grow">Add a note
+            <textarea name="body" rows="2" placeholder="note about this resource" required style="width:100%"></textarea>
+          </label>
+          <button type="submit">Add note</button>
+        </form>
+        {{end}}
+      </div>
+
       <h2>Current cases ({{len .Cases}})</h2>
       {{if .Cases}}
       <div class="grid-cards">
