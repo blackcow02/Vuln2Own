@@ -13,7 +13,7 @@
       </label>
       <button type="submit" class="primary">Sign in</button>
     </form>
-    <p class="muted" style="margin:0">Demo accounts — click to sign in:</p>
+    <p class="muted" style="margin:0">Demo accounts — click to sign in. All demo accounts share the password <span class="mono">{{.DemoPassword}}</span>.</p>
     {{range .Users}}
     <form method="post" action="/login">
       <input type="hidden" name="email" value="{{.Email}}">
