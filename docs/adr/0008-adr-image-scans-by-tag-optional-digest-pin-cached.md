@@ -53,6 +53,11 @@ pinned Trivy version.
   container setup.
 - The image stays smaller and the DB can refresh without a rebuild; first boot
   needs network access to warm the DB.
+- The DB is warmed once (~150 MB), then checked every 6 hours and refreshed
+  when Trivy's `NextUpdate` (about 24 hours after the last upstream build)
+  passes; scans against a missing or stale DB omit `--skip-db-update`. Force an
+  immediate refresh by deleting `<trivy cache>/db` or restarting after
+  `NextUpdate`.
 - Scout depends on Docker's online service and a Hub token; uploads cover the
   fallback.
 
