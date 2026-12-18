@@ -2,6 +2,7 @@ package scan
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
@@ -160,6 +161,53 @@ func TestInstallScout(t *testing.T) {
 	caps := DetectCapabilitiesIn(binDir)
 	if !caps.Scout || caps.ScoutPath != path {
 		t.Fatalf("capabilities after install: %+v", caps)
+	}
+}
+
+func makeZip(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestInstallTrivyWindowsZip(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	archive := makeZip(t, map[string]string{"trivy.exe": "windows-binary"})
+	srv := newReleaseServer(t, archive, nil, "windows-64bit.zip", "", false)
+	binDir := t.TempDir()
+	inst := &Installer{
+		HTTPClient:   srv.Client(),
+		BinDir:       binDir,
+		TrivyVersion: TrivyVersion,
+		ScoutVersion: ScoutVersion,
+		TrivyBaseURL: srv.URL,
+		ScoutBaseURL: srv.URL,
+		GOOS:         "windows",
+		GOARCH:       "amd64",
+	}
+	path, err := inst.InstallTrivy(t.Context())
+	if err != nil {
+		t.Fatalf("install windows zip: %v", err)
+	}
+	if path != filepath.Join(binDir, "trivy.exe") {
+		t.Fatalf("path = %q", path)
+	}
+	data, _ := os.ReadFile(path)
+	if string(data) != "windows-binary" {
+		t.Fatalf("content = %q", data)
 	}
 }
 
