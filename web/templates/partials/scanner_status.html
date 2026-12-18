@@ -15,7 +15,7 @@
         {{end}}
       </span>
       {{if not .Available}}
-      <form class="inline" method="post" action="/scans/scanners/install">
+      <form class="inline" method="post" action="/scans/scanners/install" data-busy="Installing…">
         <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
         <input type="hidden" name="name" value="{{.Name}}">
         {{if eq $.Return "setup"}}<input type="hidden" name="return" value="setup">{{end}}

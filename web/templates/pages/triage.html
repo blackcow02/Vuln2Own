@@ -10,7 +10,7 @@
           <h1>Triage runs</h1>
           <p class="muted">Judge open cases in parallel and route them to their owners.</p>
         </div>
-        <form method="post" action="/triage/run">
+        <form method="post" action="/triage/run" data-busy="Starting…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="primary">{{icon "play"}} Start triage run</button>
         </form>

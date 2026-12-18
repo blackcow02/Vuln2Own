@@ -10,7 +10,19 @@
 </head>
 <body>{{end}}
 
-{{define "foot"}}</body>
+{{define "foot"}}
+<script>
+document.addEventListener('submit', function (e) {
+  var form = e.target;
+  if (!form.matches('form[data-busy]')) return;
+  var btn = form.querySelector('button[type=submit]');
+  if (btn && !btn.disabled) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> ' + (form.dataset.busy || 'Working…');
+  }
+});
+</script>
+</body>
 </html>{{end}}
 
 {{define "sidebar"}}

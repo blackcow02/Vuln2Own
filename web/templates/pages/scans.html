@@ -21,7 +21,7 @@
 
       <div class="panel">
         <h2>Scan an image</h2>
-        <form class="form-grid" method="post" action="/scans">
+        <form class="form-grid" method="post" action="/scans" data-busy="Starting scan…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="grow">Image reference
             <input type="text" name="image" placeholder="node:14 or node:14@sha256:…" required style="width:100%">
@@ -47,7 +47,7 @@
 
       <div class="panel">
         <h2>Upload a report</h2>
-        <form class="form-grid" method="post" action="/reports" enctype="multipart/form-data">
+        <form class="form-grid" method="post" action="/reports" enctype="multipart/form-data" data-busy="Uploading…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="grow">Trivy JSON or Docker Scout SARIF
             <input type="file" name="file" accept=".json,.sarif" required>
@@ -110,7 +110,7 @@
 
       <div class="panel">
         <h2>CrowdStrike import</h2>
-        <form class="form-grid" method="post" action="/imports" enctype="multipart/form-data">
+        <form class="form-grid" method="post" action="/imports" enctype="multipart/form-data" data-busy="Importing…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="grow">CrowdStrike KEV CSV export
             <input type="file" name="file" accept=".csv" required>

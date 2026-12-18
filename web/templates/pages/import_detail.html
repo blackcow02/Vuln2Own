@@ -57,7 +57,7 @@
       <div class="panel">
         <h2>Held for confirmation</h2>
         <p class="secondary">More than 20% of the hosts from the previous export are missing from this file. Nothing was resolved or merged. Confirm to apply it anyway, or re-upload a complete export.</p>
-        <form method="post" action="/imports/{{.Detail.ID}}/confirm">
+        <form method="post" action="/imports/{{.Detail.ID}}/confirm" data-busy="Confirming…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="primary">{{icon "check"}} Confirm and apply</button>
         </form>
@@ -79,7 +79,7 @@
                 <td>{{if .UndoneAt}}undone {{fmtTimePtr .UndoneAt $.Timezone}}{{else if eq .Confidence "high"}}applied{{else}}review queue{{end}}</td>
                 <td>
                   {{if and (eq .Confidence "high") (not .UndoneAt)}}
-                  <form class="inline" method="post" action="/merges/{{.ID}}/undo">
+                  <form class="inline" method="post" action="/merges/{{.ID}}/undo" data-busy="Undoing…">
                     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                     <input type="hidden" name="import_id" value="{{$.Detail.ID}}">
                     <button type="submit" style="height:28px">{{icon "refresh-cw"}} Undo</button>
