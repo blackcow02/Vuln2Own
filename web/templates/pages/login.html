@@ -2,6 +2,7 @@
 {{template "head" .}}
 <div class="center">
   <div class="card-login">
+    <div class="brand" style="padding:0">{{icon "shield-alert"}} Vuln2Own <span class="muted" style="font-weight:400;font-size:11px">{{.Version}}</span></div>
     <h1>Sign in</h1>
     {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
     <form method="post" action="/login" style="display:flex;flex-direction:column;gap:14px">

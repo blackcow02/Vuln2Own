@@ -531,6 +531,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type loginData struct {
 	Title        string
 	Theme        string
+	Version      string
 	Users        []auth.SeedUser
 	AllUsers     []auth.SeedUser
 	Email        string
@@ -547,6 +548,7 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, http.StatusOK, "login.html", loginData{
 		Title:        "Sign in",
 		Theme:        "dark",
+		Version:      version.String(),
 		Users:        auth.QuickLoginUsers(),
 		AllUsers:     auth.LoginUsers(),
 		Email:        "security@demo.com",
@@ -574,6 +576,7 @@ func (h *Handler) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		h.render(w, status, "login.html", loginData{
 			Title:        "Sign in",
 			Theme:        "dark",
+			Version:      version.String(),
 			Users:        auth.QuickLoginUsers(),
 			AllUsers:     auth.LoginUsers(),
 			Email:        email,
