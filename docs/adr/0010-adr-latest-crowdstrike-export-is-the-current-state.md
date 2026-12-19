@@ -23,6 +23,15 @@ current state of every host it covers:
   in the export, the issue is treated as addressed.
 - A resolved finding reported again → reopened, keeping its full history.
 
+Container scans follow the same rule per image and scanner: when a newer Trivy
+or Docker Scout report (scan or upload) no longer contains a finding from the
+previous report of that scanner, the finding is resolved with the reason
+recorded in its case history (`no longer reported in <scanner> report <id> for
+<image>`), and the case resolves once every linked finding is resolved (a
+merged Trivy+Scout case resolves only when both sources drop it). A finding
+reported again reopens the finding and case with a `reopened` event, keeping
+the earlier history.
+
 **Import modes.** Each import is either **complete** (the file is the current
 state; the rule above applies) or **partial** (add or update only: rows are
 added, updated or reopened, findings absent from the file are left untouched,

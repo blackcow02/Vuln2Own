@@ -216,7 +216,12 @@ are unchanged. **Decisions:**
 - `internal/app/scan/capabilities.go` — detects `trivy`, standalone `scout` or
   `docker scout`; `ExecRunner` runs scanners with argument lists only, timeouts,
   output caps, `TRIVY_CACHE_DIR` and `DOCKER_SCOUT_HUB_*` env; never a shell.
-- `internal/app/scan/service.go` — `ScanImage` (single-flight per image,
+- `internal/app/scan/service.go` — `storeReport` applies the current-state
+  rule per image+scanner: findings absent from the new report are resolved with
+  a case-linked `resolved` history event naming the scanner/report/image, the
+  case resolves when all linked findings are resolved, and reappearing findings
+  reopen with a `reopened` event; resolved activity is logged.
+  `ScanImage` (single-flight per image,
   per-scanner cache: digest+DB version for pinned/digest-checked, 24h
   freshness for tags; `CheckDigest` pre-check for scheduled scans), `StartScan`
   background jobs + `GetScan`, `UploadReport` (Trivy JSON / Scout SARIF, size

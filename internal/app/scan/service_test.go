@@ -47,6 +47,12 @@ func (f *fakeRunner) setTrivy(b []byte) {
 	f.mu.Unlock()
 }
 
+func (f *fakeRunner) setScout(b []byte) {
+	f.mu.Lock()
+	f.scout = b
+	f.mu.Unlock()
+}
+
 type fakeRegistry struct {
 	mu     sync.Mutex
 	digest string
@@ -341,5 +347,166 @@ func TestSchedulesAndScheduler(t *testing.T) {
 	after, _ = st.GetSchedule(ctx, sched.ID)
 	if after.NextRunAt == nil || !after.NextRunAt.After(clock) {
 		t.Fatalf("next run after SkipMissed: %+v", after.NextRunAt)
+	}
+}
+
+func TestScanResolvesAndReopensFindings(t *testing.T) {
+	ctx := context.Background()
+	clock := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	trivy := readTestdata(t, "trivy.json")
+	runner := &fakeRunner{trivy: trivy}
+	svc, st := newTestService(t, runner, &fakeRegistry{digest: "sha256:aaaa"}, &clock)
+
+	findCase := func(cve string) core.Case {
+		cases, err := st.ListCaseRows(ctx, core.CaseFilter{Status: "all"})
+		if err != nil {
+			t.Fatalf("list cases: %v", err)
+		}
+		for _, c := range cases {
+			if c.CVE == cve {
+				return c
+			}
+		}
+		t.Fatalf("case %s missing", cve)
+		return core.Case{}
+	}
+
+	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"trivy"}, Force: true}); err != nil {
+		t.Fatalf("first scan: %v", err)
+	}
+	if c := findCase("CVE-2020-1234"); c.Status != "open" {
+		t.Fatalf("initial status = %q", c.Status)
+	}
+
+	// Next report no longer reports CVE-2020-1234.
+	runner.setTrivy([]byte(strings.Replace(string(trivy), "CVE-2020-1234", "CVE-2020-5555", 1)))
+	clock = clock.Add(time.Hour)
+	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"trivy"}, Force: true}); err != nil {
+		t.Fatalf("second scan: %v", err)
+	}
+	resolvedCase := findCase("CVE-2020-1234")
+	if resolvedCase.Status != "resolved" {
+		t.Fatalf("status after drop = %q, want resolved", resolvedCase.Status)
+	}
+	if c := findCase("CVE-2021-44228"); c.Status != "open" {
+		t.Fatalf("unrelated case status = %q, want open", c.Status)
+	}
+	events, err := st.ListCaseEvents(ctx, resolvedCase.ID)
+	if err != nil {
+		t.Fatalf("events: %v", err)
+	}
+	foundResolved := false
+	for _, ev := range events {
+		if ev.Kind == "resolved" && strings.Contains(ev.Note, "no longer reported in trivy report") {
+			foundResolved = true
+		}
+	}
+	if !foundResolved {
+		t.Fatalf("missing resolved history note: %+v", events)
+	}
+	acts, _ := st.ListScanActivity(ctx, 20)
+	foundAct := false
+	for _, a := range acts {
+		if a.Kind == "resolved" {
+			foundAct = true
+		}
+	}
+	if !foundAct {
+		t.Fatalf("missing resolved scan activity: %+v", acts)
+	}
+
+	// Reappearing finding reopens the case and keeps the earlier history.
+	runner.setTrivy(trivy)
+	clock = clock.Add(time.Hour)
+	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"trivy"}, Force: true}); err != nil {
+		t.Fatalf("third scan: %v", err)
+	}
+	reopenedCase := findCase("CVE-2020-1234")
+	if reopenedCase.Status != "open" {
+		t.Fatalf("status after reappear = %q, want open", reopenedCase.Status)
+	}
+	events, _ = st.ListCaseEvents(ctx, reopenedCase.ID)
+	sawResolved, sawReopened := false, false
+	for _, ev := range events {
+		if ev.Kind == "resolved" {
+			sawResolved = true
+		}
+		if ev.Kind == "reopened" && strings.Contains(ev.Note, "reported again in trivy report") {
+			sawReopened = true
+		}
+	}
+	if !sawResolved || !sawReopened {
+		t.Fatalf("reopen history incomplete: %+v", events)
+	}
+}
+
+func TestMergedCaseResolvesOnlyWhenAllSourcesDrop(t *testing.T) {
+	ctx := context.Background()
+	clock := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	trivy := readTestdata(t, "trivy.json")
+	scout := readTestdata(t, "scout.sarif")
+	runner := &fakeRunner{trivy: trivy, scout: scout}
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := NewService(st, Options{
+		Runner:       runner,
+		Registry:     &fakeRegistry{digest: "sha256:aaaa"},
+		Capabilities: Capabilities{Trivy: true, TrivyPath: "trivy", Scout: true, ScoutPath: "scout"},
+		ScoutCreds:   func(context.Context) (ScoutCreds, error) { return ScoutCreds{Username: "u", Password: "p"}, nil },
+		DBVersion:    func(context.Context) string { return "dbv1" },
+		Now:          func() time.Time { return clock },
+	})
+
+	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"trivy", "scout"}, Force: true}); err != nil {
+		t.Fatalf("initial scan: %v", err)
+	}
+	cases, _ := st.ListCaseRows(ctx, core.CaseFilter{Status: "all"})
+	var merged core.Case
+	for _, c := range cases {
+		if c.CVE == "CVE-2021-44228" {
+			merged = c
+		}
+	}
+	if merged.ID == "" {
+		t.Fatal("merged case missing")
+	}
+	fids, _ := st.ListFindingIDsForCase(ctx, merged.ID)
+	if len(fids) != 2 {
+		for _, c := range cases {
+			if c.CVE == "CVE-2021-44228" {
+				ids, _ := st.ListFindingIDsForCase(ctx, c.ID)
+				t.Logf("case %s resource=%s findings=%v", c.ID, c.Resource, ids)
+			}
+		}
+		all, _ := st.ListFindings(ctx, core.SourceScout)
+		for _, f := range all {
+			t.Logf("scout finding %s asset=%s pkg=%s cve=%s", f.ID, f.Finding.Asset, f.Finding.Package, f.Finding.CVE)
+		}
+		t.Fatalf("merged case findings = %d, want 2", len(fids))
+	}
+
+	// Trivy drops it; Scout still reports it -> case stays open.
+	runner.setTrivy([]byte(strings.Replace(string(trivy), "CVE-2021-44228", "CVE-2026-0001", 1)))
+	clock = clock.Add(time.Hour)
+	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"trivy"}, Force: true}); err != nil {
+		t.Fatalf("trivy scan: %v", err)
+	}
+	got, _ := st.GetCaseRow(ctx, merged.ID)
+	if got.Status == "resolved" {
+		t.Fatalf("case resolved while scout still reports the finding")
+	}
+
+	// Scout drops it too -> case resolves.
+	runner.setScout([]byte(strings.Replace(string(scout), "CVE-2021-44228", "CVE-2026-0002", 1)))
+	clock = clock.Add(time.Hour)
+	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"scout"}, Force: true}); err != nil {
+		t.Fatalf("scout scan: %v", err)
+	}
+	got, _ = st.GetCaseRow(ctx, merged.ID)
+	if got.Status != "resolved" {
+		t.Fatalf("case status = %q, want resolved", got.Status)
 	}
 }

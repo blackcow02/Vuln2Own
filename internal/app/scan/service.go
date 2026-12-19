@@ -624,7 +624,15 @@ func (s *Service) storeReport(ctx context.Context, rec store.ReportRecord, findi
 		return err
 	}
 
+	// Upsert current findings; a previously resolved finding that is reported
+	// again is reopened and its case moved back to open.
 	for _, f := range findings {
+		wasResolved := false
+		if existing, err := s.store.GetFinding(ctx, f.ID); err == nil && existing.Status == "resolved" {
+			wasResolved = true
+		} else if err != nil && !errors.Is(err, core.ErrNotFound) {
+			return err
+		}
 		if err := s.store.UpsertFinding(ctx, store.FindingRecord{
 			Finding:     f,
 			ReportID:    rec.ID,
@@ -637,8 +645,90 @@ func (s *Service) storeReport(ctx context.Context, rec store.ReportRecord, findi
 		if err := s.ensureCase(ctx, f, now); err != nil {
 			return err
 		}
+		if wasResolved {
+			if caseID, err := s.store.GetCaseIDForFinding(ctx, f.ID); err == nil {
+				_ = s.store.UpdateCaseStatus(ctx, caseID, "open")
+				_ = s.store.AddFindingEvent(ctx, store.FindingEvent{
+					FindingID: f.ID,
+					CaseID:    caseID,
+					Kind:      "reopened",
+					Note:      fmt.Sprintf("reported again in %s report %s for %s", rec.Scanner, rec.ID, rec.ImageRef),
+					At:        now,
+				})
+			}
+		}
+	}
+
+	// Current-state rule for this image+scanner: findings present in the
+	// previous report from the same scanner but absent from this one are
+	// resolved, with the reason recorded in the case history. A merged case
+	// resolves only when every linked finding is resolved.
+	resolvedCount := 0
+	for _, f := range fixed {
+		existing, err := s.store.GetFinding(ctx, f.ID)
+		if err != nil {
+			if errors.Is(err, core.ErrNotFound) {
+				continue
+			}
+			return err
+		}
+		if existing.Status != "open" {
+			continue
+		}
+		if err := s.store.UpdateFindingStatus(ctx, f.ID, "resolved", &now, ""); err != nil {
+			return err
+		}
+		note := fmt.Sprintf("no longer reported in %s report %s for %s", rec.Scanner, rec.ID, rec.ImageRef)
+		if caseID, err := s.store.GetCaseIDForFinding(ctx, f.ID); err == nil {
+			_ = s.store.AddFindingEvent(ctx, store.FindingEvent{
+				FindingID: f.ID,
+				CaseID:    caseID,
+				Kind:      "resolved",
+				Note:      note,
+				At:        now,
+			})
+			if err := s.resolveCaseIfAllResolved(ctx, caseID); err != nil {
+				return err
+			}
+		} else {
+			_ = s.store.AddFindingEvent(ctx, store.FindingEvent{
+				FindingID: f.ID,
+				Kind:      "resolved",
+				Note:      note,
+				At:        now,
+			})
+		}
+		resolvedCount++
+	}
+	if resolvedCount > 0 {
+		s.activity(ctx, "resolved", rec.ImageRef, fmt.Sprintf("%d finding(s) no longer reported in %s report %s", resolvedCount, rec.Scanner, rec.ID), rec.ID)
 	}
 	return nil
+}
+
+// resolveCaseIfAllResolved marks a case resolved once every linked finding is
+// resolved (merged Trivy+Scout cases resolve only when both sources drop it).
+func (s *Service) resolveCaseIfAllResolved(ctx context.Context, caseID string) error {
+	ids, err := s.store.ListFindingIDsForCase(ctx, caseID)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	for _, id := range ids {
+		rec, err := s.store.GetFinding(ctx, id)
+		if err != nil {
+			if errors.Is(err, core.ErrNotFound) {
+				continue
+			}
+			return err
+		}
+		if rec.Status != "resolved" {
+			return nil
+		}
+	}
+	return s.store.UpdateCaseStatus(ctx, caseID, "resolved")
 }
 
 // ensureCase creates (or reuses) one case per exact issue and links the
