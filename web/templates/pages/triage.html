@@ -52,7 +52,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Run</th><th>Status</th><th>Mode</th><th>Started</th><th>Cases</th><th>Calls</th><th>Duration</th><th></th></tr></thead>
+            <thead><tr><th>Run</th><th>Status</th><th>Mode</th><th>Started</th><th>Cases</th><th>Calls</th><th>Duration</th></tr></thead>
             <tbody>
             {{range .Runs}}
               <tr>
@@ -63,10 +63,9 @@
                 <td>{{.CasesCount}}</td>
                 <td>{{.CallsCount}}</td>
                 <td>{{.DurationMs}} ms</td>
-                <td><a href="/triage?run={{.ID}}">Watch wall</a></td>
               </tr>
             {{else}}
-              <tr><td colspan="8" class="empty">No triage runs yet.</td></tr>
+              <tr><td colspan="7" class="empty">No triage runs yet.</td></tr>
             {{end}}
             </tbody>
           </table>
