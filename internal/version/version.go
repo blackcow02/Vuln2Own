@@ -6,7 +6,7 @@
 //
 // Date is the UTC build date (YYYYMMDD) and Seq is a per-day build sequence
 // number (two digits, 01, 02, …), giving versions like
-// v0.01.20261219.01-beta.
+// v0.01.2026121901-beta.
 package version
 
 // Base is the major.minor version prefix.
@@ -18,7 +18,7 @@ var Date = ""
 // Seq is the per-day build sequence number (two digits), set via ldflags.
 var Seq = ""
 
-// String returns the version, e.g. v0.01.20261219.01-beta.
+// String returns the version, e.g. v0.01.2026121901-beta.
 func String() string {
 	if Date == "" {
 		return Base + "-beta"
@@ -27,5 +27,5 @@ func String() string {
 	if seq == "" {
 		seq = "00"
 	}
-	return Base + "." + Date + "." + seq + "-beta"
+	return Base + "." + Date + seq + "-beta"
 }
