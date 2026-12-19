@@ -62,7 +62,9 @@ on first boot. `fly.toml` sets one machine, one volume, `min_machines_running
 = 1`, `force_https = true` (Fly-managed TLS), and a `/healthz` check.
 `README.md` documents local runs, demo flow, env vars, Nexus usage and Fly
 deploy; `docs/demo/script.md` follows the hackathon video segments. Fly deploy
-itself and the public GitHub repo are still open tasks.
+itself and the public GitHub repo are still open tasks — the concrete Fly
+deployment runbook is proposed in
+[ADR 0026](adr/0026-adr-fly-deploy-runbook.md).
 
 **As built (versioning):** the binary reports `v0.01.<NN>-beta` — base
 `v0.01` and a per-day two-digit build sequence (`01`, `02`, …) with `-beta`. `scripts/build.sh` stamps `internal/version.Seq`

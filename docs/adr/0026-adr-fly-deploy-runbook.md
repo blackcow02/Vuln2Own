@@ -1,10 +1,11 @@
-# Plan (proposed): build and deploy Vuln2Own to Fly.io
+# 0026. Fly.io deployment runbook (one machine + volume, manual flyctl deploy)
 
-- Status: Proposed (not implemented)
+- Status: Proposed (not implemented yet)
 - Date: 2026-12-19
-- Branch: `main` (Wails desktop work is on `wails-experimental-app` and is not part of this deploy)
+- Related: [ADR 0013](0013-adr-local-first-single-binary-optional-fly-deploy.md) (local-first single binary, optional Fly deploy)
 
 ## Context
+
 
 Vuln2Own is a single Go binary (embedded templates/static/prompts, SQLite,
 Trivy binary, bundled synthetic world + feeds) and the repo already contains a
