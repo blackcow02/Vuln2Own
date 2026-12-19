@@ -807,6 +807,7 @@ type watchData struct {
 	Items        []core.NewsItem
 	Sources      []core.NewsSource
 	SourceCounts map[string]int
+	AllCount     int
 	Cases        []core.Case
 	FeedDate     string
 }
@@ -929,6 +930,10 @@ func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
 	if len(filtered) > 100 {
 		filtered = filtered[:100]
 	}
+	allCount := 0
+	for _, n := range counts {
+		allCount += n
+	}
 	cf := scope
 	cf.Tags = selected
 	cases, err := h.svc.ListCases(r.Context(), cf)
@@ -951,6 +956,7 @@ func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
 		Items:        filtered,
 		Sources:      core.NewsSources,
 		SourceCounts: counts,
+		AllCount:     allCount,
 		Cases:        cases,
 		FeedDate:     time.Now().UTC().Format("2006-01-02"),
 	}

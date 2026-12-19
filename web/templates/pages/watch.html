@@ -21,7 +21,7 @@
             </div>
           </div>
           <div class="src-bar">
-            <a class="src-chip" href="{{watchBaseURL nil "all" .Since}}" title="All sources — clears selected tags">All <span class="n">{{len .Items}}</span></a>
+            <a class="src-chip" href="{{watchBaseURL nil "all" .Since}}" title="All sources — clears selected tags">All <span class="n">{{.AllCount}}</span></a>
             {{range .Sources}}
             <a class="src-chip {{if eq .Key $.Src}}sel{{end}}" href="{{watchBaseURL $.Selected .Key $.Since}}">{{.Label}} <span class="n">{{index $.SourceCounts .Key}}</span></a>
             {{end}}
@@ -88,19 +88,28 @@
 // Tag chips are toggle links: plain click navigates to the toggled selection.
 // Ctrl/Cmd/Shift/middle-click would normally open a new browser tab — treat
 // them as a normal toggle in the same tab so multi-select works.
+function watchInternalLink(e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return null;
+  var href = a.getAttribute('href') || '';
+  // Internal navigation on the watch page (tag chips, tag badges, source/time
+  // chips, clear, Open in Vulnerabilities) always stays in the same tab.
+  if (href.indexOf('/watch') === 0 || href.indexOf('/vulnerabilities') === 0) return a;
+  return null;
+}
 document.addEventListener('click', function (e) {
-  var chip = e.target && e.target.closest ? e.target.closest('a.tag-chip, a.tag-link') : null;
-  if (!chip) return;
+  var a = watchInternalLink(e);
+  if (!a) return;
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
     e.preventDefault();
-    window.location.href = chip.href;
+    window.location.href = a.getAttribute('href');
   }
 });
 document.addEventListener('auxclick', function (e) {
-  var chip = e.target && e.target.closest ? e.target.closest('a.tag-chip, a.tag-link') : null;
-  if (chip && e.button === 1) {
+  var a = watchInternalLink(e);
+  if (a && e.button === 1) {
     e.preventDefault();
-    window.location.href = chip.href;
+    window.location.href = a.getAttribute('href');
   }
 });
 </script>
