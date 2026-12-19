@@ -89,7 +89,7 @@
 // Ctrl/Cmd/Shift/middle-click would normally open a new browser tab — treat
 // them as a normal toggle in the same tab so multi-select works.
 document.addEventListener('click', function (e) {
-  var chip = e.target && e.target.closest ? e.target.closest('a.tag-chip') : null;
+  var chip = e.target && e.target.closest ? e.target.closest('a.tag-chip, a.tag-link') : null;
   if (!chip) return;
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
     e.preventDefault();
@@ -97,7 +97,7 @@ document.addEventListener('click', function (e) {
   }
 });
 document.addEventListener('auxclick', function (e) {
-  var chip = e.target && e.target.closest ? e.target.closest('a.tag-chip') : null;
+  var chip = e.target && e.target.closest ? e.target.closest('a.tag-chip, a.tag-link') : null;
   if (chip && e.button === 1) {
     e.preventDefault();
     window.location.href = chip.href;
