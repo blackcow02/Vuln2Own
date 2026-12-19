@@ -313,6 +313,11 @@ OpenAI-compatible server (Ollama, llama.cpp) with `MODEL_DEFAULT`/`ALLOWED_MODEL
 set to the local model; routing is logged as `pinned`. This is not the
 submitted configuration — the demo and deployed app stay on Nexus Auto.
 
+**Tabled future work:** Nexus Signals API (send `owner_accepted` /
+`owner_rejected` / `fix_verified` outcome signals to Fireworks using the
+`session_id` / `trace_id` captured on `model_calls`) — see
+[ADR 0022](adr/0022-adr-nexus-signals-api-future-work.md).
+
 **As built (Nexus call monitoring):** every inference attempt is persisted in
 `model_calls` with task, requested/served model, routing, tokens, latency, ok,
 plus (migration 0015) error text, HTTP status, run ID, case ID, Nexus
