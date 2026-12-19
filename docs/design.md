@@ -316,7 +316,10 @@ submitted configuration — the demo and deployed app stay on Nexus Auto.
 **Tabled future work:** Nexus Signals API (send `owner_accepted` /
 `owner_rejected` / `fix_verified` outcome signals to Fireworks using the
 `session_id` / `trace_id` captured on `model_calls`) — see
-[ADR 0022](adr/0022-adr-nexus-signals-api-future-work.md).
+[ADR 0022](adr/0022-adr-nexus-signals-api-future-work.md). Triage verdict
+feedback (thumbs up/down → Signals, local `human_feedback` correction memory,
+accuracy metrics) — see
+[ADR 0023](adr/0023-adr-triage-verdict-feedback-thumbs-up-down.md).
 
 **As built (Nexus call monitoring):** every inference attempt is persisted in
 `model_calls` with task, requested/served model, routing, tokens, latency, ok,
