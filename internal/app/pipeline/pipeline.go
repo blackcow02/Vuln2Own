@@ -377,6 +377,7 @@ func (p *Pipeline) judgeCase(ctx context.Context, runID string, c core.Case) (co
 			FindingID: fid,
 			CaseID:    c.ID,
 			Kind:      "judged",
+			Note:      "auto-triaged by " + runID,
 			At:        p.now(),
 		})
 	}

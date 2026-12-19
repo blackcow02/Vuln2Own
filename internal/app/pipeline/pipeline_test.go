@@ -180,6 +180,19 @@ func TestRunSyncJudgesCaseAndDigests(t *testing.T) {
 	if run, err := st.GetRun(ctx, "run1"); err != nil || run.Status != "done" {
 		t.Fatalf("run status = %q, err=%v, want done", run.Status, err)
 	}
+	events, err := st.ListCaseEvents(ctx, "c1")
+	if err != nil {
+		t.Fatalf("case events: %v", err)
+	}
+	foundJudged := false
+	for _, ev := range events {
+		if ev.Kind == "judged" && strings.Contains(ev.Note, "auto-triaged by run1") {
+			foundJudged = true
+		}
+	}
+	if !foundJudged {
+		t.Fatalf("case history missing auto-triaged note: %+v", events)
+	}
 
 	ev, err := st.ListEvidence(ctx, "c1")
 	if err != nil || len(ev) == 0 {

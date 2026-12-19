@@ -409,6 +409,10 @@ custom); the containers list shows them joined; server detail offers the
 applications list via datalist. See
 [ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
 
+**Auto-triage history:** when a triage run judges a case it records a
+`judged` finding event whose note is `auto-triaged by <run-id>`, shown in the
+case drawer History.
+
 **Fix (run status + live past-runs refresh):** runs were created `queued`
 and never moved to `running`; the Past runs table was only rendered on page
 load so a completed run still showed `queued`. `RunSync` now sets `running`
