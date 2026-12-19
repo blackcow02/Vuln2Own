@@ -177,34 +177,36 @@ func (s *Store) CaseTagCounts(ctx context.Context, f core.CaseFilter) ([]core.Ta
 	if len(conds) > 0 {
 		where = ` WHERE ` + strings.Join(conds, ` AND `)
 	}
-	query := `SELECT LOWER(f.package) AS pkg, COUNT(DISTINCT c.id) AS n
+	query := `SELECT DISTINCT LOWER(f.package) AS pkg, cf.case_id
 		FROM case_findings cf
 		JOIN findings f ON f.id = cf.finding_id
-		JOIN cases c ON c.id = cf.case_id` + where + ` GROUP BY pkg`
+		JOIN cases ON cases.id = cf.case_id` + where
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("case tag counts: %w", err)
 	}
 	defer rows.Close()
-	counts := make(map[string]int)
+	seen := make(map[string]map[string]bool)
 	for rows.Next() {
-		var pkg string
-		var n int
-		if err := rows.Scan(&pkg, &n); err != nil {
+		var pkg, caseID string
+		if err := rows.Scan(&pkg, &caseID); err != nil {
 			return nil, err
 		}
 		tag := core.TagFor(pkg)
 		if tag == "" {
 			continue
 		}
-		counts[tag] += n
+		if seen[tag] == nil {
+			seen[tag] = make(map[string]bool)
+		}
+		seen[tag][caseID] = true
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	out := make([]core.TagCount, 0, len(counts))
-	for tag, n := range counts {
-		out = append(out, core.TagCount{Tag: tag, Count: n})
+	out := make([]core.TagCount, 0, len(seen))
+	for tag, ids := range seen {
+		out = append(out, core.TagCount{Tag: tag, Count: len(ids)})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Count != out[j].Count {

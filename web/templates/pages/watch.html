@@ -1,0 +1,88 @@
+{{define "watch.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>Watch</h1>
+          <p class="muted">What's being exploited now, in the technologies you run. Tags come from your scanned packages; the stream merges CISA KEV with any bundled NVD, OSV, CISA and MSRC feeds.</p>
+        </div>
+      </div>
+
+      <div class="watch-grid">
+        <div class="panel">
+          <div class="row spread" style="align-items:center;margin-bottom:10px">
+            <h2 style="margin:0">Vulnerability news</h2>
+            <div class="row" style="gap:6px">
+              {{range .SinceOptions}}<a class="src-chip {{if eq . $.Since}}sel{{end}}" href="/watch?src={{$.Src}}{{if $.Tag}}&tag={{urlquery $.Tag}}{{end}}&since={{if .}}{{.}}{{else}}all{{end}}">{{if .}}{{.}}d{{else}}All time{{end}}</a>{{end}}
+            </div>
+          </div>
+          <div class="src-bar">
+            <a class="src-chip {{if eq .Src "all"}}sel{{end}}" href="/watch?src=all&since={{if .Since}}{{.Since}}{{else}}all{{end}}{{if .Tag}}&tag={{urlquery .Tag}}{{end}}">All <span class="n">{{len .Items}}</span></a>
+            {{range .Sources}}
+            <a class="src-chip {{if eq .Key $.Src}}sel{{end}}" href="/watch?src={{.Key}}&since={{if $.Since}}{{$.Since}}{{else}}all{{end}}{{if $.Tag}}&tag={{urlquery $.Tag}}{{end}}">{{.Label}} <span class="n">{{index $.SourceCounts .Key}}</span></a>
+            {{end}}
+          </div>
+          {{if .Items}}
+            {{range .Items}}
+            <div class="news-item">
+              <div class="row spread">
+                <strong>{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</a>{{else}}{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}{{end}}</strong>
+                <span class="muted">{{.Date}}</span>
+              </div>
+              {{if and .CVE .Title}}<div class="secondary" style="margin-top:2px">{{.Title}}</div>{{end}}
+              {{if .Summary}}<div class="muted" style="margin-top:3px">{{truncate .Summary 220}}</div>{{end}}
+              <div class="row wrap" style="gap:5px;margin-top:6px">
+                <span class="badge src-{{.Source}}">{{newsLabel .Source}}</span>
+                {{if .Severity}}<span class="badge {{sevClass .Severity}}">{{.Severity}}</span>{{end}}
+                {{if .CVSS}}<span class="badge">CVSS {{.CVSS}}</span>{{end}}
+                {{range .Tags}}<a class="badge tag-link" href="/watch?tag={{urlquery .}}&src={{$.Src}}&since={{if $.Since}}{{$.Since}}{{else}}all{{end}}">{{.}}</a>{{end}}
+                {{if .Ransomware}}<span class="badge kev">known ransomware use</span>{{end}}
+                {{if .DueDate}}<span class="muted">due {{.DueDate}}</span>{{end}}
+              </div>
+            </div>
+            {{end}}
+          {{else}}
+            <p class="muted">No news items match this filter{{if .Tag}} for <strong>{{.Tag}}</strong>{{end}} in the selected window. Try a wider date range or another source.</p>
+          {{end}}
+        </div>
+
+        <div>
+          <div class="panel">
+            <h2>Tag cloud <span class="muted">· current cases by package</span></h2>
+            {{if .Tags}}
+            <div class="tag-cloud">
+              {{range .Tags}}
+              <a class="tag-chip {{tagSize .Count $.MaxTagCount}} {{if eq .Tag $.Tag}}sel{{end}}" href="/watch?tag={{urlquery .Tag}}&src={{$.Src}}&since={{if $.Since}}{{$.Since}}{{else}}all{{end}}">{{.Tag}} <span class="n">{{.Count}}</span></a>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="muted">No tagged cases yet. Scan an image or import findings, and tags will appear here.</p>
+            {{end}}
+          </div>
+
+          <div class="panel">
+            <div class="row spread" style="align-items:center">
+              <h2 style="margin:0">Cases · {{if .Tag}}{{.Tag}}{{else}}all tags{{end}}</h2>
+              {{if .Tag}}<a class="muted" href="/watch?src={{.Src}}&since={{if .Since}}{{.Since}}{{else}}all{{end}}">clear</a>{{end}}
+            </div>
+            {{if .Cases}}
+              <div style="margin-top:10px">
+                {{range .Cases}}{{template "case_card" .}}{{end}}
+              </div>
+              {{if .Tag}}<a class="btn" href="/vulnerabilities?tag={{urlquery .Tag}}&status=current">Open in Vulnerabilities</a>{{end}}
+            {{else}}
+              <p class="muted" style="margin-top:10px">No current cases{{if .Tag}} carry the <strong>{{.Tag}}</strong> tag{{end}}.</p>
+            {{end}}
+          </div>
+        </div>
+      </div>
+      <div id="drawer"></div>
+    </div>
+  </div>
+</div>
+{{template "foot" .}}
+{{end}}

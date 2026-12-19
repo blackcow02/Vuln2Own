@@ -41,3 +41,6 @@ vuln2own-files.zip
 /SUMMARY-20261216.md
 /.devcontainer/Dockerfile-copy
 /mockup-cve-triage-wall.html
+
+__pycache__/
+*.pyc

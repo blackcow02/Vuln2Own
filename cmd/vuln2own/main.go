@@ -18,6 +18,7 @@ import (
 	"github.com/blackcow02/vuln2own/internal/app/enrich"
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
 	"github.com/blackcow02/vuln2own/internal/app/infer"
+	"github.com/blackcow02/vuln2own/internal/app/news"
 	"github.com/blackcow02/vuln2own/internal/app/scan"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/auth"
@@ -94,6 +95,13 @@ func main() {
 		log.Printf("feeds auto-refresh: off (using bundled feeds in %s)", cfg.FeedsDir)
 	}
 
+	newsItems, err := news.Load(cfg.NewsDir)
+	if err != nil {
+		log.Printf("news feeds not loaded (%v); watch page uses KEV only", err)
+	} else if len(newsItems) > 0 {
+		log.Printf("news feeds: %d bundled item(s) from %s", len(newsItems), cfg.NewsDir)
+	}
+
 	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds})
 	caps := scanSvc.Capabilities()
 	log.Printf("scanners: trivy=%v scout=%v (bin dir: %s)", caps.Trivy, caps.Scout, scan.DefaultBinDir())
@@ -124,6 +132,7 @@ func main() {
 		Scan:           scanSvc,
 		ModelRouting:   inferClient.EffectiveModels(),
 		Feeds:          feeds,
+		News:           newsItems,
 		ModelKeySet:    inferCfg.APIKey != "",
 	})
 	if err != nil {

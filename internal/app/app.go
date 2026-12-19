@@ -27,6 +27,7 @@ type Options struct {
 	Scan           *scan.Service
 	ModelRouting   map[string]string
 	Feeds          *enrich.Feeds
+	News           []core.NewsItem
 	ModelKeySet    bool
 }
 
@@ -38,6 +39,7 @@ type App struct {
 	importer     *imports.Importer
 	world        *evidence.World
 	feeds        *enrich.Feeds
+	news         []core.NewsItem
 	modelRouting map[string]string
 	modelKeySet  bool
 }
@@ -59,6 +61,7 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	a.scan = o.Scan
 	a.world = o.World
 	a.feeds = o.Feeds
+	a.news = o.News
 	a.modelRouting = o.ModelRouting
 	a.modelKeySet = o.ModelKeySet
 	if err := a.syncHosts(context.Background()); err != nil {
@@ -376,6 +379,42 @@ func (a *App) KEVRecent(ctx context.Context, limit int) ([]core.KEVItem, error) 
 	if len(items) > limit {
 		items = items[:limit]
 	}
+	return items, nil
+}
+
+// NewsFeed returns the Watch news stream: CISA KEV additions from the bundled
+// feed merged with any bundled extra sources (NVD, OSV, CISA alerts, MSRC),
+// newest first.
+func (a *App) NewsFeed(ctx context.Context) ([]core.NewsItem, error) {
+	kev, err := a.KEVRecent(ctx, 500)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]core.NewsItem, 0, len(kev)+len(a.news))
+	for _, k := range kev {
+		title := k.Name
+		if title == "" {
+			title = strings.TrimSpace(k.Vendor + " " + k.Product)
+		}
+		var tags []string
+		if k.Tag != "" {
+			tags = []string{k.Tag}
+		}
+		items = append(items, core.NewsItem{
+			Source:     "kev",
+			ID:         k.CVE,
+			CVE:        k.CVE,
+			Title:      title,
+			Summary:    k.ShortDescription,
+			Date:       k.DateAdded,
+			Tags:       tags,
+			URL:        "https://nvd.nist.gov/vuln/detail/" + k.CVE,
+			DueDate:    k.DueDate,
+			Ransomware: k.Ransomware,
+		})
+	}
+	items = append(items, a.news...)
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Date > items[j].Date })
 	return items, nil
 }
 

@@ -1,0 +1,23 @@
+{
+  "source": "cisa-alerts",
+  "label": "CISA alerts",
+  "updated": "2026-12-19T05:11:37Z",
+  "items": [
+    {
+      "id": "#StopRansomware: SafePay Ransomware",
+      "title": "#StopRansomware: SafePay Ransomware",
+      "summary": "Advisory at a Glance Title #StopRansomware: SafePay Ransomware Original Publication&nbsp; October 20, 2026 Executive Summary This advisory details recent activity by the SafePay ransomware group. SafePay actors have been highly active since August 2024, target",
+      "date": "2026-10-19",
+      "tags": [],
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-293a"
+    },
+    {
+      "id": "Chinese Government-linked Cyber Threat Actors Combine Automated and Hands-on Hac",
+      "title": "Chinese Government-linked Cyber Threat Actors Combine Automated and Hands-on Hacking Tools to Steal Sensitive Data",
+      "summary": "Advisory at a Glance&nbsp; Title&nbsp; Chinese Government-linked Cyber Threat Actors Combine Automated and Hands-on Hacking Tools to Steal Sensitive Data&nbsp; Original Publication&nbsp; October 8, 2026 &nbsp; Executive Summary&nbsp; Chinese government-linked ",
+      "date": "2026-10-06",
+      "tags": [],
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-281a"
+    }
+  ]
+}

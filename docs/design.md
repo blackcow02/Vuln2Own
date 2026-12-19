@@ -354,6 +354,27 @@ synthetic world on first run and edits persist in SQLite and update the
 in-memory world so later evidence gathering uses them; image service edits go to
 `images.service`.
 
+**As built (Watch):** `GET /watch` (any signed-in user, sidebar link) shows a
+**dynamic tag cloud** over current cases, a **vulnerability news stream**, and
+a cases panel for the selected tag. Tags are derived at query time from the
+packages/products of each case's linked findings via `core.TagFor`
+(`libssl*` → `openssl`, `Windows Server …` → `windows`, `linux-signed` →
+`linux`, `.NET Core` → `.net`, …; unmatched values fall back to their first
+token) and counted per distinct case by `Store.CaseTagCounts`; nothing is
+stored, so tags change with scans/imports. `CaseFilter.Tag` filters
+`ListCaseRows` and the Vulnerabilities filter bar exposes a Tag dropdown
+(`?tag=…`), so tags work outside the Watch page too. The news stream
+(`core.Service.NewsFeed`) merges CISA KEV additions from the bundled
+`data/feeds/kev.json` with optional bundled extra sources — NVD CVE JSON 2.0,
+OSV, CISA alerts RSS, MSRC Update Guide RSS — written to `data/feeds/news/`
+(`NEWS_DIR`) by `scripts/fetch-news.py` and loaded at startup (offline-first;
+re-run the script to refresh, like the KEV/EPSS feeds). Source chips
+(`src=kev|nvd|osv|cisa|msrc`) and a date window (`since=7|30|90|all`) narrow
+the stream; clicking a tag filters both the stream and the cases panel; each
+news item links to its source (NVD/OSV/advisory URL) and carries source,
+severity/CVSS, tag and KEV due-date/ransomware badges. See
+[ADR 0018](adr/0018-adr-watch-page-tech-tags-and-bundled-news-feeds.md).
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

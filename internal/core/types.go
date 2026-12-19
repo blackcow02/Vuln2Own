@@ -141,6 +141,38 @@ type KEVItem struct {
 	Tag              string `json:"tag,omitempty"`
 }
 
+// NewsItem is one entry in the Watch vulnerability news stream, normalised
+// across sources (kev, nvd, osv, cisa, msrc).
+type NewsItem struct {
+	Source     string   `json:"source"`
+	ID         string   `json:"id,omitempty"`
+	CVE        string   `json:"cve,omitempty"`
+	Title      string   `json:"title"`
+	Summary    string   `json:"summary,omitempty"`
+	Date       string   `json:"date,omitempty"`
+	Severity   string   `json:"severity,omitempty"`
+	CVSS       string   `json:"cvss,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+	URL        string   `json:"url,omitempty"`
+	DueDate    string   `json:"due_date,omitempty"`
+	Ransomware bool     `json:"ransomware,omitempty"`
+}
+
+// NewsSource describes one feed contributing to the news stream.
+type NewsSource struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// NewsSources lists the known Watch news sources in display order.
+var NewsSources = []NewsSource{
+	{Key: "kev", Label: "CISA KEV"},
+	{Key: "nvd", Label: "NVD"},
+	{Key: "osv", Label: "OSV"},
+	{Key: "cisa", Label: "CISA alerts"},
+	{Key: "msrc", Label: "MSRC"},
+}
+
 // CaseDetail is a case with its verdict, evidence, findings and history.
 type CaseDetail struct {
 	Case

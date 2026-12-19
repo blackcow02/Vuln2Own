@@ -129,6 +129,7 @@ document.addEventListener('click', function (e) {
   <a class="nav-link {{if eq .Active "myteam"}}active{{end}}" href="/my-team">{{icon "users"}} My team</a>
   {{end}}
   <a class="nav-link {{if eq .Active "vulnerabilities"}}active{{end}}" href="/vulnerabilities">{{icon "bug"}} Vulnerabilities</a>
+  <a class="nav-link {{if eq .Active "watch"}}active{{end}}" href="/watch">{{icon "globe"}} Watch</a>
   <a class="nav-link {{if eq .Active "resources"}}active{{end}}" href="/resources">{{icon "server"}} Resources</a>
   {{if eq .User.Role "security"}}
   <a class="nav-link {{if eq .Active "scans"}}active{{end}}" href="/scans">{{icon "scan-line"}} Scans &amp; reports</a>

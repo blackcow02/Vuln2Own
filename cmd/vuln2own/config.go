@@ -16,6 +16,7 @@ type config struct {
 	DemoPassword      string
 	SynthDir          string
 	FeedsDir          string
+	NewsDir           string
 	FeedsAutoRefresh  bool
 	FeedsRefreshHours int
 	TrivyCacheDir     string
@@ -30,6 +31,7 @@ func loadConfig() config {
 		DemoPassword:      envOr("DEMO_PASSWORD", auth.DemoPassword),
 		SynthDir:          envOr("SYNTH_DIR", "data/synthetic"),
 		FeedsDir:          envOr("FEEDS_DIR", "data/feeds"),
+		NewsDir:           envOr("NEWS_DIR", "data/feeds/news"),
 		FeedsAutoRefresh:  envBoolDefault("FEEDS_AUTO_REFRESH", false),
 		FeedsRefreshHours: envIntOr("FEEDS_REFRESH_HOURS", 24),
 		TrivyCacheDir:     strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),

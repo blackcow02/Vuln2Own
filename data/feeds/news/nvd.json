@@ -1,0 +1,1099 @@
+{
+  "source": "nvd",
+  "label": "NVD",
+  "updated": "2026-12-19T05:11:28Z",
+  "items": [
+    {
+      "id": "CVE-2026-146979",
+      "cve": "CVE-2026-146979",
+      "title": "HtmlSanitizer parses the HTML into a DOM tree before sanitizing it. PHP frees a tree that isn't attached to a document with a recursive function. This function ",
+      "summary": "HtmlSanitizer parses the HTML into a DOM tree before sanitizing it. PHP frees a tree that isn't attached to a document with a recursive function. This function calls itself once per nesting level. Deeply nested HTML then overflows the C stack, and the PHP process crashes with a segmentation fault. The application can't catch this crash. In a threaded server, the crash also ends the other requests that the process was handling.\n\nTwo parsers return such a tree:\n- MastermindsParser returns the fragment parsed by masterminds/html5. It's the default parser on Symfony 6 and 7, except on 7.4 with PHP 8.4 or higher. Every context is affected, body included.\n- NativeParser is the default parser on 7.4 with PHP 8.4 or higher, and on Symfony 8. Since 7.4.20 and 8.1.8, it returns a detached element when sanitizeFor() uses one of these contexts: caption, col, colgroup, image, plaintext, tbody, td, tfoot, th, thead and tr.\n\nThe crash happens when the tree is freed, so the allowed elements of the configuration don't matter. The default input limit (maxInputLength) is 20,000 bytes. This allows about 6,600 nested elements, like str_repeat('<b>', 6666). That's enough to crash PHP when it runs on a 1 MiB stack. Apache with mod_php on Windows runs each request on a thread that has such a stack. PHP-FPM, Apache with the prefork MPM, CLI workers, the default images of FrankenPHP, Swoole and IIS with php-cgi don't crash with the default limit. Applications that raise the limit above about 105 KB crash even on an 8 MiB stack.\n\nNativeParser now attaches the element of these contexts to its document. HtmlSanitizer now moves the nodes of the fragment returned by MastermindsParser into an element of the document before sanitizing them. PHP then frees the tree with its document, and the stack doesn't overflow.",
+      "date": "2026-12-16",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "windows",
+        "iis",
+        "php",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-146979"
+    },
+    {
+      "id": "CVE-2026-130636",
+      "cve": "CVE-2026-130636",
+      "title": "The Infocob CRM Forms plugin for WordPress is vulnerable to Arbitrary File Upload in all versions up to, and including, 2.7.0 via the persistOneFile function. T",
+      "summary": "The Infocob CRM Forms plugin for WordPress is vulnerable to Arbitrary File Upload in all versions up to, and including, 2.7.0 via the persistOneFile function. This is due to missing file-type validation in the persistOneFile function, which copies every raw $_FILES entry without any field-name whitelist, extension check, or MIME-type validation, preserving the attacker-controlled file extension verbatim in the stored filename. This makes it possible for unauthenticated attackers to upload files that may be executable, which makes remote code execution possible. The plugin writes an Apache-specific .htaccess file blocking direct access to the upload directory, but this mitigation is ineffective on nginx, IIS, or Apache configured with AllowOverride None, leaving uploaded PHP files directly executable on those server configurations.",
+      "date": "2026-12-10",
+      "severity": "critical",
+      "cvss": "9.8",
+      "tags": [
+        "iis",
+        "php",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-130636"
+    },
+    {
+      "id": "CVE-2026-128183",
+      "cve": "CVE-2026-128183",
+      "title": "Improper authorization in Windows IIS allows an authorized attacker to perform tampering over a network.",
+      "summary": "Improper authorization in Windows IIS allows an authorized attacker to perform tampering over a network.",
+      "date": "2026-12-08",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "windows",
+        "iis"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-128183"
+    },
+    {
+      "id": "CVE-2026-142151",
+      "cve": "CVE-2026-142151",
+      "title": "CodeIgniter4 before 4.7.5 contains an information disclosure vulnerability in CURLRequest::request() that leaves request options on the client after an exceptio",
+      "summary": "CodeIgniter4 before 4.7.5 contains an information disclosure vulnerability in CURLRequest::request() that leaves request options on the client after an exception, even when shareOptions is false. Attackers receiving a later request from a reused client can obtain the previous Authorization header, Basic Auth credentials, or request body.",
+      "date": "2026-12-02",
+      "severity": "medium",
+      "cvss": "5.9",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-142151"
+    },
+    {
+      "id": "CVE-2026-138029",
+      "cve": "CVE-2026-138029",
+      "title": "Wazuh-MCP-Server before commit 2bbfe12 contains a server-side request forgery vulnerability in the blueteam_check_webshell tool because WebshellCheckInput.valid",
+      "summary": "Wazuh-MCP-Server before commit 2bbfe12 contains a server-side request forgery vulnerability in the blueteam_check_webshell tool because WebshellCheckInput.validate_url accepts DNS hostnames without resolving them. Attackers can supply URLs whose hostnames resolve or redirect to loopback, private, or link-local addresses, making curl reach internal services and cloud metadata endpoints and leak response details.",
+      "date": "2026-11-27",
+      "severity": "medium",
+      "cvss": "4.7",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138029"
+    },
+    {
+      "id": "CVE-2026-133757",
+      "cve": "CVE-2026-133757",
+      "title": "Since Symfony 5.4.48, 6.4.16, 7.1.9 and 7.2.0, NoPrivateNetworkHttpClient follows redirects itself, and sends each hop as a new request through the client it de",
+      "summary": "Since Symfony 5.4.48, 6.4.16, 7.1.9 and 7.2.0, NoPrivateNetworkHttpClient follows redirects itself, and sends each hop as a new request through the client it decorates. Before a redirect to another origin, it removes the Authorization and Cookie headers it knows about. But the decorated client then added its own default options again. These include the auth_basic, auth_bearer and auth_ntlm credentials, and the Authorization and Cookie headers it was created with. Credentials set with withOptions() on the decorator came back the same way, since the decorator forwards them to the decorated client.\n\nThese credentials were then sent to any origin that a response redirected to, for example through an open redirect on the server the application calls. The decorated client alone doesn't send them. The decorator removed the ones passed to request(), but not auth_ntlm. Since Symfony 8.1, DnsResolvingHttpClient follows redirects the same way and is affected too.\n\nWith auth_ntlm, curl started the NTLM handshake with the other origin, which could answer with a challenge to get the NTLM response of the application.\n\nOn a redirect to another origin, the decorator now passes empty Authorization and Cookie headers and unsets the auth_basic, auth_bearer and auth_ntlm options. The decorated client then can't add its own. Decorators between NoPrivateNetworkHttpClient and the transport, like ScopingHttpClient or CachingHttpClient, can't add theirs either.",
+      "date": "2026-11-25",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-133757"
+    },
+    {
+      "id": "CVE-2026-134792",
+      "cve": "CVE-2026-134792",
+      "title": "When the proxy option isn't set, HttpClient takes the proxy from environment variables like http_proxy or HTTP_PROXY. On web servers, it ignores HTTP_PROXY, bec",
+      "summary": "When the proxy option isn't set, HttpClient takes the proxy from environment variables like http_proxy or HTTP_PROXY. On web servers, it ignores HTTP_PROXY, because PHP puts the Proxy request header there (the httpoxy issue). On the CLI SAPI, it read HTTP_PROXY from $_SERVER, where PHP also puts the environment.\n\nHTTP workers that run under the CLI SAPI put the headers of each request in $_SERVER too. This is the case of spiral/roadrunner-http, which the RoadRunner runner of php-runtime uses, and of baldinof/roadrunner-bundle and php-pm. A client could then send a Proxy header to choose the proxy of the requests that the application sent while handling its request. That proxy received the full requests to http:// URLs, with their credentials, and could forge the responses. For https:// URLs, it learned the host and port through CONNECT.\n\nNativeHttpClient is affected since Symfony 4.3.0, AmpHttpClient since 5.1.0, and CurlHttpClient since 4.4.40, 5.4.7 and 6.0.7.\n\nOn the CLI SAPI, HTTP_PROXY is now read from the environment with $_ENV and getenv(), never from $_SERVER. Other SAPIs still ignore it.",
+      "date": "2026-11-25",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "php",
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-134792"
+    },
+    {
+      "id": "CVE-2026-69697",
+      "cve": "CVE-2026-69697",
+      "title": "Faveo Helpdesk (Community) through 2.0.3 and 2.0.4.RC.1 contains a server-side request forgery vulnerability in ApiExceptAuthController::checkUrl(), reachable t",
+      "summary": "Faveo Helpdesk (Community) through 2.0.3 and 2.0.4.RC.1 contains a server-side request forgery vulnerability in ApiExceptAuthController::checkUrl(), reachable through the unauthenticated and unthrottled GET /api/v1/helpdesk/url route, which validates the url parameter only as a well-formed URL, appends the fixed path api/v1/helpdesk/check-url and fetches it with curl with TLS certificate verification disabled and no restriction on the target host, port or address range. Unauthenticated attackers can choose the scheme, host and port of the request to make the server connect to internal hosts and services, including loopback and private addresses, and read the response body, which is returned in the JSON result field.",
+      "date": "2026-11-25",
+      "severity": "medium",
+      "cvss": "5.8",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-69697"
+    },
+    {
+      "id": "CVE-2026-135252",
+      "cve": "CVE-2026-135252",
+      "title": "MISP contains a Server-Side Request Forgery (SSRF) vulnerability in its feed and sync HTTP request handling. When the application uses libcurl as the HTTP trans",
+      "summary": "MISP contains a Server-Side Request Forgery (SSRF) vulnerability in its feed and sync HTTP request handling. When the application uses libcurl as the HTTP transport, the CURLOPT_FOLLOWLOCATION option was enabled by default, causing the library to automatically follow HTTP redirects without the application's own per-hop validation logic being invoked.\n\n- Feed requests: MISP implements its own redirect validation for feed sources, but libcurl was following redirects before that validation could execute, allowing a malicious or compromised feed source to redirect the request to arbitrary internal URLs.\n- Sync requests: Sync peers are server-configured, and the application does not perform per-hop redirect validation for sync traffic. libcurl's automatic redirect following allowed a malicious sync peer to redirect the request to internal network resources.\n\nAn attacker who is a configured sync peer, controls a feed source URL, or can influence DNS resolution for a configured endpoint can exploit this to cause the MISP server to issue requests to arbitrary internal services, potentially reading sensitive data or interacting with internal APIs that are not otherwise exposed.\n\nAffected: MISP versions prior to 2.5.52.",
+      "date": "2026-11-23",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-135252"
+    },
+    {
+      "id": "CVE-2026-55372",
+      "cve": "CVE-2026-55372",
+      "title": "NukeViet CMS is a multi Content Management System. Prior to 4.5.09, an unauthenticated attacker can submit the __serverInfoUpdate=1 field while controlling X-Fo",
+      "summary": "NukeViet CMS is a multi Content Management System. Prior to 4.5.09, an unauthenticated attacker can submit the __serverInfoUpdate=1 field while controlling X-Forwarded-Host and X-Forwarded-Proto. NukeViet\\Core\\Server::standardizeHost() did not validate the forwarded host against my_domains, and a trailing slash could preserve an attacker-selected port that server_info_update() used to construct a cURL request in includes/ini.php before authentication. The blind, HEAD-only request uses a fixed path, but it permits internal host and port discovery and can poison cached server_headers. This issue is fixed in version 4.5.09.",
+      "date": "2026-11-20",
+      "severity": "high",
+      "cvss": "7.2",
+      "tags": [
+        "php",
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-55372"
+    },
+    {
+      "id": "CVE-2026-94561",
+      "cve": "CVE-2026-94561",
+      "title": "NukeViet CMS is a multi Content Management System. In 4.6.00, an unauthenticated attacker can place the configured domain in X-Forwarded-Host while choosing a d",
+      "summary": "NukeViet CMS is a multi Content Management System. In 4.6.00, an unauthenticated attacker can place the configured domain in X-Forwarded-Host while choosing a different destination in the ordinary Host header. The earlier fix validates only the forwarded value in includes/mainfile.php, while set_ini_file() in includes/ini.php constructs an outbound cURL request from the separately retained NV_SERVER_NAME before the ordinary host is rejected. Redirect following can carry the blind request to an attacker-selected private host, port, and path and invoke internal HTTP endpoints. This issue is fixed in version 4.6.01.",
+      "date": "2026-11-20",
+      "severity": "high",
+      "cvss": "7.2",
+      "tags": [
+        "php",
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-94561"
+    },
+    {
+      "id": "CVE-2026-94563",
+      "cve": "CVE-2026-94563",
+      "title": "NukeViet CMS is a multi Content Management System. From 4.5.00 until 4.6.01, an authenticated settings-module administrator can upload a PKCS#12 S/MIME certific",
+      "summary": "NukeViet CMS is a multi Content Management System. From 4.5.00 until 4.6.01, an authenticated settings-module administrator can upload a PKCS#12 S/MIME certificate whose X.509 Subject CN contains path separators and traversal components. The smimeadd handler in admin/settings/smtp.php applies only an at-sign replacement before using the CN in .key, .crt, and .pem paths beneath data/certs. Traversal can select attacker-chosen paths outside data/certs, but writes remain constrained to already-existing writable directories and the permitted extensions. Within that constraint, attacker-controlled PEM data can overwrite certificate assets, including a DKIM private key; when the curl.cainfo PHP directive is empty, the attacker can also replace cacert.pem and undermine outbound TLS verification. This issue is fixed in version 4.6.01.",
+      "date": "2026-11-20",
+      "severity": "medium",
+      "cvss": "6.0",
+      "tags": [
+        "php",
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-94563"
+    },
+    {
+      "id": "CVE-2026-131844",
+      "cve": "CVE-2026-131844",
+      "title": "Poppler through 26.11.0 contains an uncontrolled memory allocation vulnerability in the libcurl-based remote file loader that trusts unvalidated HEAD Content-Le",
+      "summary": "Poppler through 26.11.0 contains an uncontrolled memory allocation vulnerability in the libcurl-based remote file loader that trusts unvalidated HEAD Content-Length values in CurlCachedFileLoader::init(). Malicious HTTP servers can return an enormous Content-Length so CachedFile resizes its chunk cache accordingly, aborting pdfinfo or PDFDocFactory-based applications with std::bad_alloc for denial of service.",
+      "date": "2026-11-18",
+      "severity": "medium",
+      "cvss": "6.5",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-131844"
+    },
+    {
+      "id": "CVE-2026-55505",
+      "cve": "CVE-2026-55505",
+      "title": "Wavelog is web-based amateur radio logging software. Prior to 3.2.4, the application/controllers/Lotw.php import() workflow passes the lotw_download_url configu",
+      "summary": "Wavelog is web-based amateur radio logging software. Prior to 3.2.4, the application/controllers/Lotw.php import() workflow passes the lotw_download_url configuration value to curl without scheme validation, accepts file:// content, and writes the response to a predictable path under ./uploads/ that can be retrieved through an unauthenticated HTTP request. A standard user can trigger the LotW import, although changing lotw_download_url normally requires installer administrator access, and related vulnerabilities can remove that prerequisite. The same missing status-validation pattern affects the LotW lotw_users fetch helper and per-user download helper. This exposes files readable by the www-data user, including environment data, mounted secrets, and application configuration. This issue is fixed in version 3.2.4.",
+      "date": "2026-11-18",
+      "severity": "medium",
+      "cvss": "4.9",
+      "tags": [
+        "php",
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-55505"
+    },
+    {
+      "id": "CVE-2026-130365",
+      "cve": "CVE-2026-130365",
+      "title": "phpMyFAQ from 4.2.0-alpha before 4.2.0-RC.2 contains a stored cross-site scripting vulnerability that allows FAQ_EDIT users to bypass SvgSanitizer using namespa",
+      "summary": "phpMyFAQ from 4.2.0-alpha before 4.2.0-RC.2 contains a stored cross-site scripting vulnerability that allows FAQ_EDIT users to bypass SvgSanitizer using namespace-prefixed elements like <x:script>. Attackers can upload malicious SVGs through the admin image upload so script runs in the site origin on IIS, hijacking sessions of users like super-admins.",
+      "date": "2026-11-17",
+      "severity": "medium",
+      "cvss": "4.4",
+      "tags": [
+        "iis",
+        "php"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-130365"
+    },
+    {
+      "id": "CVE-2026-107493",
+      "cve": "CVE-2026-107493",
+      "title": "Issue summary: When an application passes a stack to\nPEM_X509_INFO_read_bio_ex() to add entries to, and reading fails,\nOpenSSL frees every entry in the stack, b",
+      "summary": "Issue summary: When an application passes a stack to\nPEM_X509_INFO_read_bio_ex() to add entries to, and reading fails,\nOpenSSL frees every entry in the stack, both the old ones and any new\nones, but leaves them in the stack.\n\nImpact summary: An application that passes an existing stack to\nPEM_X509_INFO_read_bio_ex() and keeps using it after a failed read may\nuse memory that was already freed. This can cause a crash or, in\nprinciple, memory corruption. Malformed PEM data can make the read fail,\nbut only applications that pass an existing stack are affected, and\nOpenSSL itself does not do this.\n\nCWE: CWE-416: Use After Free\n\nDescription: PEM_X509_INFO_read_bio_ex() reads certificates, CRLs and\nprivate keys from PEM data and adds them to a stack of X509_INFO\nstructures. If the application passes a stack that is not NULL, the\nfunction adds the new entries to it and must leave the entries that are\nalready there unchanged.\n\nIf reading fails, the function frees every entry in the stack. This\nincludes the entries that were there before the call, and the entries\nadded by the call. It does not remove these entries from the stack, so\nthe stack keeps pointers to freed memory. The failure can happen at any\npoint, even before any entry was added. A PEM item with invalid content\nis enough.  This also happens if the stack was empty: entries added\nbefore the failure are freed but stay in the stack.\n\nAn application that then reads or frees the stack will use memory that\nwas already freed. This can crash the application or, in principle,\ncorrupt memory.\n\nOnly applications that pass a stack that is not NULL are affected.\nOpenSSL itself never does this. Its own callers, including the code that\nTLS uses to load CA certificates, always pass NULL. When the stack is\nNULL, the function frees only the entries that it created itself, which\nis safe. We expect that very few applications pass an existing stack. An\nattacker can make the read fail with malformed PEM data, but cannot make\nan application pass an existing stack.\n\nThe same problem affects PEM_X509_INFO_read_bio(), PEM_X509_INFO_read()\nand PEM_X509_INFO_read_ex(), which use the same code. OpenSSL 1.1.1 and\n1.0.2 have only the first two of these functions.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+      "date": "2026-11-17",
+      "severity": "high",
+      "cvss": "7.7",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-107493"
+    },
+    {
+      "id": "CVE-2026-124709",
+      "cve": "CVE-2026-124709",
+      "title": "Issue summary: A QUIC server that rejects a stream opened by the peer may\nretain that stream's state for the lifetime of the connection if the peer\nresets the s",
+      "summary": "Issue summary: A QUIC server that rejects a stream opened by the peer may\nretain that stream's state for the lifetime of the connection if the peer\nresets the stream before the rejection is signalled, even though the peer's\nstream credit is returned.\n\nImpact summary: A remote client that completes a QUIC handshake can repeatedly\nopen and reset streams, causing server memory to grow without bound until the\nprocess runs out of memory and every connection on it is lost. This is a\nDenial of Service.\n\nCWE: CWE-401: Missing Release of Memory after Effective Lifetime\n\nDescription: QUIC servers track each stream the peer opens. When the incoming\nstream policy rejects a stream, OpenSSL schedules a STOP_SENDING frame, marks\nthe stream deleted and returns the peer's stream credit. A deleted stream is\ncollected only once its receive part is fully drained, which for a rejected\nstream means the STOP_SENDING has been acknowledged. If the peer sends\nRESET_STREAM first, the reset cancels the pending STOP_SENDING, so it is never\nsent or acknowledged and the stream is never collected.\n\nThe default configuration reaches this path. Once a connection has a default\nstream, meaning the application has read from or written to the connection as\nthe tutorial server does, the effective incoming stream policy rejects streams\nthe application does not accept. Applications that set the REJECT policy\nexplicitly are affected too.\n\nEach retained stream costs about 300 bytes, and the peer's stream credit\nwindow paces how quickly they accumulate. A client that keeps the connection\nopen and keeps opening and resetting streams grows server memory without\nbound. The severity is Low because growth is slow, needs a long-lived\nconnection, and causes no memory corruption or disclosure.\n\nFIPS impact: no\nThe affected code is outside the FIPS module boundary.",
+      "date": "2026-11-17",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-124709"
+    },
+    {
+      "id": "CVE-2026-15707",
+      "cve": "CVE-2026-15707",
+      "title": "An uncontrolled search path vulnerability (CWE-427) in statically linked OpenSSL libraries within Netskope Client (stAgentSvc.exe) and Endpoint DLP (epdlp.exe) ",
+      "summary": "An uncontrolled search path vulnerability (CWE-427) in statically linked OpenSSL libraries within Netskope Client (stAgentSvc.exe) and Endpoint DLP (epdlp.exe) on Windows allows an authenticated local attacker to execute arbitrary code with elevated SYSTEM privileges. The services retain internal build-time paths referencing a secondary drive location. On Windows systems where default volume permissions allow standard users to create root-level directories on secondary drives, an attacker can place a malicious configuration file (openssl.cnf) that is loaded under the NT AUTHORITY\\SYSTEM context upon service startup or system reboot. Under default operating system permissions, macOS and Linux are not susceptible, and mobile platforms are unaffected.",
+      "date": "2026-11-16",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "windows",
+        "openssl",
+        "linux"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-15707"
+    },
+    {
+      "id": "CVE-2026-9661",
+      "cve": "CVE-2026-9661",
+      "title": "Poste Italiane Postecert FIRMAOK! 1.6.29 on Windows contains a local privilege escalation vulnerability caused by an uncontrolled OpenSSL search path, where lau",
+      "summary": "Poste Italiane Postecert FIRMAOK! 1.6.29 on Windows contains a local privilege escalation vulnerability caused by an uncontrolled OpenSSL search path, where launcher.exe and dependent executables such as updater.exe and tslupdater.exe load OpenSSL configuration and library files from a hardcoded, user-writable directory that does not exist by default. A low-privileged local attacker can create this missing directory and place malicious OpenSSL configuration or library files inside it, causing the application to load and execute attacker-controlled code with the privileges of the user running it, enabling horizontal or, when a higher-privileged user runs the application, vertical privilege escalation up to full system compromise.",
+      "date": "2026-11-13",
+      "severity": "high",
+      "cvss": "7.0",
+      "tags": [
+        "windows",
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-9661"
+    },
+    {
+      "id": "CVE-2026-75494",
+      "cve": "CVE-2026-75494",
+      "title": "Cudy TR3000 before 2.5.42 contains an argument injection vulnerability that allows a malicious or compromised ACS to inject curl options through unfiltered User",
+      "summary": "Cudy TR3000 before 2.5.42 contains an argument injection vulnerability that allows a malicious or compromised ACS to inject curl options through unfiltered Username and Password values in the easycwmpd Upload handler. Attackers can embed whitespace to add options like -o and --url to the root-run curl command, writing attacker-controlled HTTP responses to arbitrary files on the device.",
+      "date": "2026-11-13",
+      "severity": "high",
+      "cvss": "7.4",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-75494"
+    },
+    {
+      "id": "CVE-2026-124013",
+      "cve": "CVE-2026-124013",
+      "title": "XWEB EVO 5.6.2 through 5.8.8 contains an authenticated OS command injection vulnerability in the api.lua import_preconfiguration and restore actions, where serv",
+      "summary": "XWEB EVO 5.6.2 through 5.8.8 contains an authenticated OS command injection vulnerability in the api.lua import_preconfiguration and restore actions, where server_url and related server credential fields are concatenated unescaped into a root curl command executed via io.popen. Attackers can inject malicious shell commands through these unfiltered parameters to achieve arbitrary command execution with root privileges on the underlying system. This product line reached it's end of service date in March 2026.",
+      "date": "2026-11-12",
+      "severity": "high",
+      "cvss": "8.8",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-124013"
+    },
+    {
+      "id": "CVE-2026-126609",
+      "cve": "CVE-2026-126609",
+      "title": "Progressive Robot hMailServer 6.2.25 through 6.3.7 on Windows, with a PostgreSQL database, the connection's sslmode require, verify-ca or verify-full, and a roo",
+      "summary": "Progressive Robot hMailServer 6.2.25 through 6.3.7 on Windows, with a PostgreSQL database, the connection's sslmode require, verify-ca or verify-full, and a root certificate file named by PostgreSQLSslRootCert (from 6.2.25) or, with TlsMode=verify-full and neither PostgreSQL key set, by TlsCaFile (from 6.3.4), hands the file's name to libpq as bytes in the system's ANSI code page (up to 6.3.5 as Latin-1 bytes, which on code page 1252 are the code page's own for U+00A0 to U+00FF), and libpq looks for the file by those bytes and then hands the same bytes to OpenSSL, whose file opening on Windows reads a name as UTF-8 first and opens the file at that reading when one is there. When every byte of the name outside ASCII also reads as UTF-8 - for example U+00C3 U+00A9, the bytes C3 A9 on code page 1252, which are U+00E9 in UTF-8 - the database server's certificate was checked against the file at that other name whenever one was there, which allows a local attacker who can create that file but cannot change the configured one, as any user can by default beside a file an administrator keeps under ProgramData, or beside a folder directly under the system drive's root whose permissions the administrator restricted, and who can intercept the connection to the database server or stand in for it, to have hMailServer trust a certificate authority of the attacker's own and read and modify the traffic between hMailServer and its database, the database password included; the file alone, holding no authority that issued the database server's certificate, stops hMailServer from connecting to its database. The same applies in 6.3.4 through 6.3.7 to TlsCaFile when an Oracle MySQL client library has been put in place of the bundled MariaDB Connector/C, since that client opens the file through OpenSSL in the same way; the bundled MariaDB Connector/C opens the file in the code page and is not affected, and neither are the Linux builds. The configuration is not the default: by default no root certificate file is named.",
+      "date": "2026-11-11",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "windows",
+        "mysql",
+        "postgres",
+        "openssl",
+        "linux"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-126609"
+    },
+    {
+      "id": "CVE-2026-126621",
+      "cve": "CVE-2026-126621",
+      "title": "Progressive Robot hMailServer 6.0.0-B1 through 6.3.7 on Windows hands OpenSSL the names of its own TLS files - the listeners' certificates, chains, private keys",
+      "summary": "Progressive Robot hMailServer 6.0.0-B1 through 6.3.7 on Windows hands OpenSSL the names of its own TLS files - the listeners' certificates, chains, private keys and Diffie-Hellman parameters, a port's client-certificate CA file (from 6.2.19), the object store's CA file (from 6.3.4) and the ACME client's keys and certificates - as Latin-1 bytes, which on code page 1252 are the code page's own for U+00A0 to U+00FF, and OpenSSL's file opening on Windows reads a name as UTF-8 first and opens the file at that reading when it is there, or creates it there when its folder is. When every byte of a configured name outside ASCII also reads as UTF-8 - for example U+00C3 U+00A9, the bytes C3 A9, which are U+00E9 in UTF-8 - the server used the file at that other name whenever one was there, which allows a local attacker who can create that file or its folder but cannot change the configured one, as any user can by default beside a file an administrator keeps under ProgramData, to have a port that logs on by client certificate (from 6.2.25) accept certificates from a certificate authority of the attacker's own and so sign in over the network as any mailbox without its password; to have the server trust such an authority for its object store and, intercepting that connection, read and modify the messages it stores; to receive the private keys the ACME client writes, the key of a certificate issued for the server's names among them; or to keep TLS ports from starting. The configuration is not the default: by default these files have names in ASCII, client certificates are off on every port, and the object store and ACME are off. The Linux builds are not affected.",
+      "date": "2026-11-11",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "windows",
+        "openssl",
+        "linux"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-126621"
+    },
+    {
+      "id": "CVE-2026-126051",
+      "cve": "CVE-2026-126051",
+      "title": "A deferred-callback use-after-destroy in Node.js TLS server handshake handling allows a remote, unauthenticated attacker to terminate the server process. When a",
+      "summary": "A deferred-callback use-after-destroy in Node.js TLS server handshake handling allows a remote, unauthenticated attacker to terminate the server process. When a TLS server uses any of the SNICallback, OCSPRequest, newSession, or resumeSession hooks, or server.addContext(), the corresponding OpenSSL callbacks are deferred, and the deferred code does not handle the underlying socket being destroyed between scheduling and execution. By sending a client hello that reaches the vulnerable path (for example, no SNI together with an OCSP request) followed by padding and a socket FIN, an attacker makes OpenSSL deliver the client hello and the end-of-file in the same tick, so the socket is destroyed before the deferred callback runs and the process raises an uncaught exception instead of emitting an 'error' event. This vulnerability affects Node.js 26.x and 24.x.",
+      "date": "2026-11-11",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "openssl",
+        "node"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-126051"
+    },
+    {
+      "id": "CVE-2026-125368",
+      "cve": "CVE-2026-125368",
+      "title": "OmniAgent through commit 12b98c5 contains an approval bypass vulnerability in ReflexionAgent._is_safe_bash_command that treats any command starting with find as",
+      "summary": "OmniAgent through commit 12b98c5 contains an approval bypass vulnerability in ReflexionAgent._is_safe_bash_command that treats any command starting with find as safe without inspecting -execdir arguments. Prompt-injected agents can run find with -execdir to invoke binaries like dd, nc, perl or openssl through an unsandboxed shell, overwriting files or executing code without human approval.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125368"
+    },
+    {
+      "id": "CVE-2026-60037",
+      "cve": "CVE-2026-60037",
+      "title": "A high privileged remote attacker can perform an OpenSSL code injection in the frontends device importer function leading to code execution. This can result in ",
+      "summary": "A high privileged remote attacker can perform an OpenSSL code injection in the frontends device importer function leading to code execution. This can result in a total loss of confidentiality, integrity and availability.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "7.2",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-60037"
+    },
+    {
+      "id": "CVE-2026-60038",
+      "cve": "CVE-2026-60038",
+      "title": "A high privileged remote attacker can perform an OpenSSL code injection in the backends ImportPKCS12 function leading to code execution. This can result in a to",
+      "summary": "A high privileged remote attacker can perform an OpenSSL code injection in the backends ImportPKCS12 function leading to code execution. This can result in a total loss of confidentiality, integrity and availability.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "7.2",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-60038"
+    },
+    {
+      "id": "CVE-2026-82509",
+      "cve": "CVE-2026-82509",
+      "title": "V programming language standard library net.http through version 0.5.2 prior to commit 4077484 contains a TLS certificate validation bypass vulnerability that a",
+      "summary": "V programming language standard library net.http through version 0.5.2 prior to commit 4077484 contains a TLS certificate validation bypass vulnerability that allows on-path attackers to intercept HTTPS traffic by exploiting the default false value of SSLConnectConfig.validate and FetchConfig.validate, which completes TLS handshakes without verifying certificates in both the mbedtls and OpenSSL backends. Attackers can present an expired, self-signed, wrong-hostname, or untrusted-root certificate to successfully complete the handshake via http.get, http.post, or http.fetch, enabling interception or modification of HTTPS traffic unless validate: true is explicitly configured.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "7.4",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-82509"
+    },
+    {
+      "id": "CVE-2026-107496",
+      "cve": "CVE-2026-107496",
+      "title": "Issue summary: Encrypting a CMS message to an EC certificate whose group order\nis 1 may cause CMS_encrypt() or CMS_encrypt_ex() to loop indefinitely.\n\nImpact su",
+      "summary": "Issue summary: Encrypting a CMS message to an EC certificate whose group order\nis 1 may cause CMS_encrypt() or CMS_encrypt_ex() to loop indefinitely.\n\nImpact summary: An attacker able to supply the recipient certificate to an\napplication performing CMS encryption can cause that application to loop\nindefinitely, consuming CPU and resulting in Denial of Service.\n\nCWE: CWE-835: Loop with Unreachable Exit Condition ('Infinite Loop')\n\nDescription: CMS_encrypt() and CMS_encrypt_ex() encrypt a message to one or\nmore recipient certificates and, for an EC recipient, generate an ephemeral\nkey in the recipient's group. If the certificate declares a group order of 1,\nrandom scalar generation can only produce zero. The key generation routine\nthen retries without limit while waiting for a nonzero private scalar, so the\ncall never returns.\n\nThe OpenSSL TLS and QUIC implementations do not use this path. An application\nis exposed only if it calls CMS_encrypt() or CMS_encrypt_ex() with a recipient\ncertificate whose EC parameters are attacker-controlled. Certificates with\nnormal EC group orders do not trigger the loop.\n\nOpenSSL 4.0 and later reject unknown explicit EC groups in default builds.\nThese versions are affected only when configured with the\nenable-ec_explicit_curves option.\n\nThe result is a hang that consumes a CPU core until the process is\ninterrupted, a Denial of Service. The severity is Low because the attacker\nmust supply the recipient certificate and the application must choose to\nencrypt to it; ordinary CMS encryption to trusted recipients is unaffected.\n\nThe fix makes EC key generation fail when the group has no valid nonzero\nprivate scalar, instead of retrying indefinitely.\n\nFIPS impact: no\nThe FIPS modules in 4.1, 4.0, 3.5 and 3.0 are not affected. The FIPS provider\ndoes not support arbitrary explicit EC domain parameters, so an order-1 group\nis rejected during key import before the vulnerable key generation path is\nreached.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-107496"
+    },
+    {
+      "id": "CVE-2026-88822",
+      "cve": "CVE-2026-88822",
+      "title": "Issue summary: QUIC, when performing automated peer detection, may allow\nuninitialized stack data to leak into the received address which is then used\nas the de",
+      "summary": "Issue summary: QUIC, when performing automated peer detection, may allow\nuninitialized stack data to leak into the received address which is then used\nas the destination for outgoing packets.\n\nImpact summary: Applications using QUIC's automated peer detection mechanism\nmay receive an invalid address, leading to connection loss and disclosure of\nuninitialized stack data to an attacker observing the outgoing network traffic.\n\nCWE: CWE-457 (Use of Uninitialized Variable)\n\nDescription: The OpenSSL QUIC stack contains a feature in which, when using an\nalready connected socket, it will auto-detect the peer address during the SSL\nhandshake.  This feature uses the getpeername() function, passing a buffer of\nsufficient length to hold any supported address family, but passes a buffer\nlength that is only sized such that larger addresses, such as IPv6, cannot be\nretrieved. The getpeername() function however, still returns the full address\nlength, which is accepted as the valid input buffer length, leading to the\naddress buffer containing uninitialized stack data instead of the actual peer\naddress. The invalid peer address is then used as destination for the outgoing\npackets which leads to a connectivity breakage and a leakage of the\nuninitialized stack data to passive network observers.\n\nFIPS impact: no\nThe FIPS modules in 4.0, 3.6, 3.5, 3.4, and 3.0 are not affected by this CVE as\nthe affected protocol is not implemented in the FIPS module.",
+      "date": "2026-11-10",
+      "severity": "medium",
+      "cvss": "6.5",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-88822"
+    },
+    {
+      "id": "CVE-2026-88823",
+      "cve": "CVE-2026-88823",
+      "title": "Issue summary: The AES-GCM-SIV implementation treats a zero-length Additional\nAuthenticated Data (AAD) update as a reset of all the AAD supplied so far,\ninstead",
+      "summary": "Issue summary: The AES-GCM-SIV implementation treats a zero-length Additional\nAuthenticated Data (AAD) update as a reset of all the AAD supplied so far,\ninstead of leaving the AAD unchanged. An application that supplies its AAD in\nseveral fragments, one of which is empty, therefore produces or verifies\nmessages whose authentication tag does not cover the AAD supplied before\nthe empty fragment.\n\nImpact summary: Data an application intended to authenticate alongside a\nmessage is silently left unauthenticated. An attacker can forge the AAD of such\na message.\n\nCWE: CWE-325: Missing Cryptographic Step\n\nDescription: An application passing AAD in multiple chunks of which some have\nzero length will have the previous AAD chunks effectively unauthenticated. Also,\non context re-initialisation, the AAD was not reset, which meant that any AAD\naccumulated from the previous context usage were also included in the AAD of the\nnew message.\n\nThe fix makes a zero-length AAD update a no-op and clears any accumulated AAD\nwhenever the context is re-initialised with a key or a nonce.\nA re-initialisation that only changes parameters keeps the AAD.\n\nFIPS impact: no\nThe FIPS modules are not affected, as AES-GCM-SIV is not a FIPS approved\nalgorithm and is implemented only in the default provider, outside the\nOpenSSL FIPS module boundary.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-88823"
+    },
+    {
+      "id": "CVE-2026-95691",
+      "cve": "CVE-2026-95691",
+      "title": "Issue summary: A retransmitted QUIC CRYPTO frame can release packet storage\nwhile the TLS record layer retains a direct pointer into that storage causing\nuse af",
+      "summary": "Issue summary: A retransmitted QUIC CRYPTO frame can release packet storage\nwhile the TLS record layer retains a direct pointer into that storage causing\nuse after free.\n\nImpact summary: A malicious QUIC server can cause a heap-use-after-free read\nin the OpenSSL QUIC client. The server can also identify one allocator-adjacent\nbyte through the client's protected Handshake response.\n\nCWE: CWE-416: Use After Free\n\nDescription: During CRYPTO stream processing, a pointer into the first frame's\nmemory on the stream is lent to the TLS handshake processing. The memory\nmust remain stable until it is processed and released. However the processing\nof retransmitted CRYPTO frames could release the memory if the retransmitted\nframe fully overlapped the existing frame. This then causes use-after-free read\nwhen the TLS handshake processing continues.\n\nThe use-after-free read can lead to a Denial-of-Service of the client\napplication or a minor leak of information about the heap memory contents\nthat might be overwritten with other data, subsequently allocated by\nthe application, to the peer.\n\nFIPS impact: no\nThe FIPS module is not affected as the QUIC implementation is outside of\nthe OpenSSL FIPS module boundary.",
+      "date": "2026-11-10",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-95691"
+    },
+    {
+      "id": "CVE-2026-125672",
+      "cve": "CVE-2026-125672",
+      "title": "A flaw was found in cockpit-storaged. A Tang keyserver address read from a clevis token in a LUKS header is concatenated into curl's argument vector without a \"",
+      "summary": "A flaw was found in cockpit-storaged. A Tang keyserver address read from a clevis token in a LUKS header is concatenated into curl's argument vector without a \"--\" separator. An address beginning with \"-\" is parsed by curl as an option instead of a hostname, allowing an attacker who can attach a crafted LUKS/clevis block device (for example, a local unprivileged user with an active console or desktop login session) to have an administratively-privileged Cockpit user unknowingly trigger curl option injection when editing the device's Tang keyserver settings. This can lead to arbitrary file read or write as the Cockpit session user.",
+      "date": "2026-11-10",
+      "severity": "medium",
+      "cvss": "6.6",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125672"
+    },
+    {
+      "id": "CVE-2026-63653",
+      "cve": "CVE-2026-63653",
+      "title": "Group-Office is an enterprise customer relationship management and groupware tool. Prior to version 26.0.37, go/modules/community/bookmarks/controller/Bookmark.",
+      "summary": "Group-Office is an enterprise customer relationship management and groupware tool. Prior to version 26.0.37, go/modules/community/bookmarks/controller/Bookmark.php's description() action takes a fully attacker-controlled url parameter and passes it, unvalidated, to \\GO\\Base\\Util\\HttpClient::request(). HttpClient::_initRequest() sets CURLOPT_URL directly from this value with no host/IP validation at all. This can result in SSRF via Bookmark/description JMAP action. This issue has been patched in version 26.0.37.",
+      "date": "2026-11-10",
+      "severity": "medium",
+      "cvss": "5.0",
+      "tags": [
+        "php",
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-63653"
+    },
+    {
+      "id": "CVE-2026-104259",
+      "cve": "CVE-2026-104259",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. Prior to 2.9.15 and 3.0.17, msre_fn_removeComment",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. Prior to 2.9.15 and 3.0.17, msre_fn_removeComments_execute in apache2/re_tfns.c and inplace() in src/actions/transformations/remove_comments.cc implement t:removeComments by copying the character immediately after a comment terminator without re-evaluating it. Adjacent comments can therefore leave a later comment in the transformed value, allowing inline-comment obfuscation to bypass rules that depend on comment stripping. When a comment terminator is the final content, the same copy reads one byte beyond the input buffer. This issue is fixed in versions 2.9.15 and 3.0.17.",
+      "date": "2026-11-09",
+      "severity": "medium",
+      "cvss": "5.4",
+      "tags": [
+        "iis",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-104259"
+    },
+    {
+      "id": "CVE-2026-61812",
+      "cve": "CVE-2026-61812",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. Prior to 2.9.15 and 3.0.17, t:htmlEntityDecode re",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. Prior to 2.9.15 and 3.0.17, t:htmlEntityDecode recognizes only a small subset of named HTML entities, so rules that depend on the transformation can inspect different bytes than a browser or backend. Attackers can encode ASCII separators and operators with unhandled entity names, including aliases, to bypass rules that depend on the transformation. The v3 decoder also accepts prefix matches instead of requiring an exact entity-token length, which can transform invalid longer names into different bytes. This issue is fixed in versions 2.9.15 and 3.0.17.",
+      "date": "2026-11-09",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "iis",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-61812"
+    },
+    {
+      "id": "CVE-2026-73857",
+      "cve": "CVE-2026-73857",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.15 until 3.0.17, XML request body proces",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.15 until 3.0.17, XML request body processing with SecParseXmlIntoArgs set to On or OnlyArgs can leave XMLNodes::parsing_ctx_arg uninitialized in the SAX end-element callback. A single crafted unauthenticated HTTP request can make a worker dereference the pointer, resulting in a constant-value write to an attacker-controlled address. The resulting memory corruption can terminate the worker and may disclose memory or redirect execution. Earlier 3.0.x releases and ModSecurity 2.x do not use the affected path. This issue is fixed in version 3.0.17.",
+      "date": "2026-11-09",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "iis",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-73857"
+    },
+    {
+      "id": "CVE-2026-114032",
+      "cve": "CVE-2026-114032",
+      "title": "The OpenSSL library bundled with the Illumio VEN is affected by an uncontrolled search path vulnerability. A low-privileged, authenticated local attacker could ",
+      "summary": "The OpenSSL library bundled with the Illumio VEN is affected by an uncontrolled search path vulnerability. A low-privileged, authenticated local attacker could potentially leverage this vulnerability to execute arbitrary code with elevated privileges.",
+      "date": "2026-11-09",
+      "severity": "high",
+      "cvss": "7.8",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-114032"
+    },
+    {
+      "id": "CVE-2026-119170",
+      "cve": "CVE-2026-119170",
+      "title": "There was a regression in how FIPS algorithms were enforced for the hashlib module. Only users that are using OpenSSL in FIPS mode are affected. Only Python 3.1",
+      "summary": "There was a regression in how FIPS algorithms were enforced for the hashlib module. Only users that are using OpenSSL in FIPS mode are affected. Only Python 3.14.10 is affected, all other Python versions are unaffected.",
+      "date": "2026-11-06",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "openssl",
+        "python"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119170"
+    },
+    {
+      "id": "CVE-2026-103932",
+      "cve": "CVE-2026-103932",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.5 until 3.0.17, the PCRE2 implementation",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.5 until 3.0.17, the PCRE2 implementation of @rxGlobal in src/utils/regex.cc converts pcre2_match match-limit errors into an ordinary no-match result instead of propagating a non-OK RegexResult. When attacker-controlled input exhausts SecPcreMatchLimit, rules that rely on MSC_PCRE_LIMITS_EXCEEDED or its TX compatibility indicator do not run, so a request that should be rejected can pass through the WAF. The issue affects PCRE2 deployments that use @rxGlobal with a limit-exhaustible expression and a compensating rule; it is not a universal WAF bypass. This issue is fixed in version 3.0.17.",
+      "date": "2026-11-05",
+      "severity": "medium",
+      "cvss": "5.8",
+      "tags": [
+        "iis",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-103932"
+    },
+    {
+      "id": "CVE-2026-104269",
+      "cve": "CVE-2026-104269",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.0 until 3.0.17, ModSecurity's multipart ",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.0 until 3.0.17, ModSecurity's multipart parser does not apply the RFC 2231 filename* parameter precedence used by common Go, Python, Node.js, and Java application parsers. A Content-Disposition header can provide a benign filename parameter for ModSecurity and a different encoded filename* value that the backend prefers, causing MULTIPART_FILENAME rules and the application to make security decisions on different names. Applications that use the backend-selected name for storage, extension checks, or content-type inference can therefore receive a filename that bypassed WAF inspection. PHP's native multipart parser is not affected by this discrepancy. This issue is fixed in version 3.0.17.",
+      "date": "2026-11-05",
+      "severity": "high",
+      "cvss": "8.6",
+      "tags": [
+        "iis",
+        "php",
+        "nginx",
+        "apache",
+        "java",
+        "python",
+        "node"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-104269"
+    },
+    {
+      "id": "CVE-2026-61813",
+      "cve": "CVE-2026-61813",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. Prior to 2.9.15 and 3.0.17, the HttpsClient::down",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. Prior to 2.9.15 and 3.0.17, the HttpsClient::download function in src/utils/https_client.cc sets libcurl CURLOPT_SSL_VERIFYHOST to 1 instead of the strict value 2L. Under adversary-in-the-middle and TLS interception conditions, this non-strict setting may weaken TLS peer identity validation and increase the risk of accepting a certificate for an unintended host. End-to-end exploitation is non-trivial in typical environments. This issue is fixed in versions 2.9.15 and 3.0.17.",
+      "date": "2026-11-05",
+      "severity": "low",
+      "cvss": "3.7",
+      "tags": [
+        "iis",
+        "curl",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-61813"
+    },
+    {
+      "id": "CVE-2026-73856",
+      "cve": "CVE-2026-73856",
+      "title": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.0 until 3.0.17, src/transaction.cc compa",
+      "summary": "ModSecurity is an open source, cross platform web application firewall (WAF) engine for Apache, IIS and Nginx. From 3.0.0 until 3.0.17, src/transaction.cc compares a response Content-Type value against SecResponseBodyMimeType entries case-sensitively. A mixed-case response media type that is semantically equivalent to a configured lowercase type can therefore be treated as unconfigured, causing ModSecurity to skip RESPONSE_BODY inspection. An unauthenticated requester can then receive response content that a phase 4 rule would otherwise block, including sensitive error or debug data. This issue is fixed in version 3.0.17.",
+      "date": "2026-11-05",
+      "severity": "high",
+      "cvss": "8.6",
+      "tags": [
+        "iis",
+        "nginx",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-73856"
+    },
+    {
+      "id": "CVE-2026-69137",
+      "cve": "CVE-2026-69137",
+      "title": "SuiteCRM is an open-source, enterprise-ready Customer Relationship Management (CRM) software application. Prior to 7.15.2 and 8.10.2, the CalendarAccount testCo",
+      "summary": "SuiteCRM is an open-source, enterprise-ready Customer Relationship Management (CRM) software application. Prior to 7.15.2 and 8.10.2, the CalendarAccount testConnection action passes an authenticated caller's server_url directly to curl without host, address, or scheme validation. The affected flow begins at CalendarAccount::action_testConnection and uses server_url, CalDAVProvider::makeCalDAVRequest(), and PROPFIND to carry attacker-controlled data or authorization state into the security-sensitive operation. The server sends a PROPFIND request from its network context and returns non-success response bodies, enabling internal-service access, partial response disclosure, service enumeration, and possible cloud metadata access. This issue is fixed in versions 7.15.2 and 8.10.2.",
+      "date": "2026-11-05",
+      "severity": "high",
+      "cvss": "7.7",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-69137"
+    },
+    {
+      "id": "CVE-2026-121745",
+      "cve": "CVE-2026-121745",
+      "title": "Node Version Manager (nvm) is a POSIX-compliant shell function for managing multiple node.js versions. In versions 0.40.0 through 0.40.8, when `NVM_AUTH_HEADER`",
+      "summary": "Node Version Manager (nvm) is a POSIX-compliant shell function for managing multiple node.js versions. In versions 0.40.0 through 0.40.8, when `NVM_AUTH_HEADER` is set, `nvm_download` passes the credential to curl or wget as a `--header \"Authorization: ...\"` command-line argument. Process arguments are visible to every local user (on Linux via `ps` or `/proc//cmdline` unless `/proc` is mounted with `hidepid=`; on macOS via `ps`), so another unprivileged account on the same machine can read the token while nvm is downloading during `nvm ls-remote`, `nvm install`, and similar commands, and gain whatever access it grants on the private mirror. Only users who set `NVM_AUTH_HEADER` on a host shared with other local accounts are affected. Version 0.41.0 passes the header to curl on stdin and to GNU Wget in a private temporary config file. BusyBox wget reads no config file, so when it is the only downloader available the header is still passed as an argument.",
+      "date": "2026-11-04",
+      "severity": "low",
+      "cvss": "2.5",
+      "tags": [
+        "linux",
+        "curl",
+        "node"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-121745"
+    },
+    {
+      "id": "CVE-2026-120534",
+      "cve": "CVE-2026-120534",
+      "title": "The Advanced Custom Fields: Extended PRO plugin for WordPress is vulnerable to Limited Code Injection in all versions up to, and including, 0.9.2.6 via the rend",
+      "summary": "The Advanced Custom Fields: Extended PRO plugin for WordPress is vulnerable to Limited Code Injection in all versions up to, and including, 0.9.2.6 via the render_field function. This is due to insufficient validation of form configuration parameters before merging into field settings and passing to call_user_func_array in the render_field method. This makes it possible for unauthenticated attackers to call arbitrary WordPress functions with controlled arguments. Method 1 requires the administrator to enable the non-default 'shortcode_preview' setting for the target form, while Method 2 requires the server environment to lack OpenSSL functions, causing ACF Pro's acf_decrypt to fall back to unverified base64 decoding.",
+      "date": "2026-11-03",
+      "severity": "critical",
+      "cvss": "9.8",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-120534"
+    },
+    {
+      "id": "CVE-2026-119334",
+      "cve": "CVE-2026-119334",
+      "title": "Pi-hole is a DNS sinkhole that protects devices from unwanted content without installing any client-side software. Prior to 6.5, gravity.sh checks file:// adlis",
+      "summary": "Pi-hole is a DNS sinkhole that protects devices from unwanted content without installing any client-side software. Prior to 6.5, gravity.sh checks file:// adlist readability with sudo -u pihole test -r but then allows curl, sometimes running as root, to normalize URL dot segments and open a different file. A pihole-readable decoy can therefore pass the check while curl reads a root-only target, and /proc/self paths can similarly resolve against different processes. Exploitation requires an administrator who can add adlists and can place a symlink and decoy on the filesystem. This issue is fixed in version 6.5.",
+      "date": "2026-10-30",
+      "severity": "low",
+      "cvss": "2.2",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119334"
+    },
+    {
+      "id": "CVE-2026-90872",
+      "cve": "CVE-2026-90872",
+      "title": "Improper neutralization of directives in dynamically evaluated code in the Manager web console of Progress Software WS_FTP Server versions prior to 2024.0.7 and",
+      "summary": "Improper neutralization of directives in dynamically evaluated code in the Manager web console of Progress Software WS_FTP Server versions prior to 2024.0.7 and 2025.0.4 on Windows could allow an authenticated Manager administrator to execute arbitrary commands with the privileges of the WS_FTP Server IIS worker process.",
+      "date": "2026-10-29",
+      "severity": "medium",
+      "cvss": "6.6",
+      "tags": [
+        "windows",
+        "iis"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-90872"
+    },
+    {
+      "id": "CVE-2026-105031",
+      "cve": "CVE-2026-105031",
+      "title": "When using the OpenSSL TLS implementation, both the pn_ssl_domain_set_trusted_ca_db() &\u00a0pn_tls_config_set_trusted_certs() APIs added to rather than replaced the",
+      "summary": "When using the OpenSSL TLS implementation, both the pn_ssl_domain_set_trusted_ca_db() &\u00a0pn_tls_config_set_trusted_certs() APIs added to rather than replaced the default system trust anchors. Leading to potentially trusting unexpected peer certificates.\n\n\n\nThis can be worked around by setting the SSL_CERT_FILE environment variable for the application to /dev/null.\n\n\n\nThis issue does not affect the Win32 SChannel TLS implementation.\n\n\n\nThis issue affects Apache Qpid Proton C: through 0.40.0.\n\n\n\nUsers are recommended to upgrade to version 0.41.1, which fixes the issue.",
+      "date": "2026-10-29",
+      "severity": "critical",
+      "cvss": "9.1",
+      "tags": [
+        "windows",
+        "openssl",
+        "apache"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-105031"
+    },
+    {
+      "id": "CVE-2026-116540",
+      "cve": "CVE-2026-116540",
+      "title": "netty-tcnative 2.0.66.Final before 2.0.84.Final built against OpenSSL 3.x contains a use-after-free vulnerability in ssl_tlsext_ticket_key_cb during session tic",
+      "summary": "netty-tcnative 2.0.66.Final before 2.0.84.Final built against OpenSSL 3.x contains a use-after-free vulnerability in ssl_tlsext_ticket_key_cb during session ticket key rotation. Remote clients performing TLS handshakes while setSessionTicketKeys0 frees the shared key array cause OpenSSL to read freed HMAC keys, crashing or corrupting ticket processing.",
+      "date": "2026-10-26",
+      "severity": "medium",
+      "cvss": "5.9",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-116540"
+    },
+    {
+      "id": "CVE-2026-55442",
+      "cve": "CVE-2026-55442",
+      "title": "The Goobi viewer is a web application that allows digitised material to be displayed in a web browser. From version 23.03 to before version 26.05, SolrTools.cle",
+      "summary": "The Goobi viewer is a web application that allows digitised material to be displayed in a web browser. From version 23.03 to before version 26.05, SolrTools.cleanUpQuery() strips Solr local-parameter syntax ({!...}) from user-supplied query strings before they reach Solr. Its regex can be bypassed by wrapping the local parameter in a second pair of curly braces ({{!...}}): the outer braces are stripped, the inner {!...} survives intact, and a valid Solr local parameter is forwarded. The flaw is in the shared sanitizer, so it affects any endpoint that routes user input through cleanUpQuery. The double-brace bypass applies from v23.10 (the greedy \\{(.+)\\} regex); a related bare-!join rewrap path is present. This issue has been patched in version 26.05.",
+      "date": "2026-10-23",
+      "severity": "medium",
+      "cvss": "5.3",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-55442"
+    },
+    {
+      "id": "CVE-2026-114087",
+      "cve": "CVE-2026-114087",
+      "title": "Trigger.dev before 4.5.6 self-hosted Docker Compose deployments using the default secrets from hosting/docker/.env.example allow authentication bypass because t",
+      "summary": "Trigger.dev before 4.5.6 self-hosted Docker Compose deployments using the default secrets from hosting/docker/.env.example allow authentication bypass because the hardcoded MAGIC_LINK_SECRET lets anyone forge valid magic link tokens. Unauthenticated attackers can log in as any email address, then reach Postgres, Redis, and ClickHouse with default credentials from runner containers on infrastructure networks, compromising all tenant data.",
+      "date": "2026-10-21",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-114087"
+    },
+    {
+      "id": "CVE-2026-104947",
+      "cve": "CVE-2026-104947",
+      "title": "WarehousePG (WHPG) 7.2.1 through 7.6.0 is affected by a missing authorization vulnerability (CWE-862) in the built-in function gp_log_backend_memory_contexts().",
+      "summary": "WarehousePG (WHPG) 7.2.1 through 7.6.0 is affected by a missing authorization vulnerability (CWE-862) in the built-in function gp_log_backend_memory_contexts(). Any authenticated database role can run this function without a GRANT. It also gets around the superuser restriction that PostgreSQL places on the underlying pg_log_backend_memory_contexts() function. A low-privileged user can force the segment backends of any other session, superuser sessions included, to write their memory context details to the segment server logs, which the attacker cannot read. Those details can include query text from other users' cached plans, and the call can be repeated to generate large amounts of log output. WarehousePG 6.x is not affected.",
+      "date": "2026-10-21",
+      "severity": "",
+      "cvss": "",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-104947"
+    },
+    {
+      "id": "CVE-2026-77938",
+      "cve": "CVE-2026-77938",
+      "title": "Letta through 0.16.8 contains an information disclosure vulnerability that allows users running tools to read server secrets because LocalSandbox subprocesses i",
+      "summary": "Letta through 0.16.8 contains an information disclosure vulnerability that allows users running tools to read server secrets because LocalSandbox subprocesses inherit the full server environment. Attackers can run code via POST /v1/tools/run or custom tools to read LETTA_PG_URI, POSTGRES_PASSWORD, and provider API keys, then access cross-tenant database data.",
+      "date": "2026-10-20",
+      "severity": "medium",
+      "cvss": "6.5",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-77938"
+    },
+    {
+      "id": "CVE-2026-113666",
+      "cve": "CVE-2026-113666",
+      "title": "ApostropheCMS is an open-source Node.js content management system. Prior to 1.1.0 of db-connect and 4.33.0 of ApostropheCMS, an account with view-draft access c",
+      "summary": "ApostropheCMS is an open-source Node.js content management system. Prior to 1.1.0 of db-connect and 4.33.0 of ApostropheCMS, an account with view-draft access can submit a projection exclusion path that traverses through a constructor prototype chain to a shared prototype member when a consumer uses a SQLite, PostgreSQL, or multipostgres adapter and has a matching document. Every editing role has view-draft access, while guestApiAccess broadens this prerequisite to any logged-in account. The unsetNestedField helper then deletes the shared runtime member, causing persistent process-wide integrity and availability effects; the default MongoDB adapter is not affected. This issue is fixed in db-connect 1.1.0 and ApostropheCMS 4.33.0.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "7.1",
+      "tags": [
+        "postgres",
+        "node"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-113666"
+    },
+    {
+      "id": "CVE-2026-113812",
+      "cve": "CVE-2026-113812",
+      "title": "Mozilla::CA versions before 20261020 for Perl provide a CA certificate bundle containing a root linked to compromised intermediates.\n\nThe bundle includes \"emSig",
+      "summary": "Mozilla::CA versions before 20261020 for Perl provide a CA certificate bundle containing a root linked to compromised intermediates.\n\nThe bundle includes \"emSign ECC Root CA - G3\", which provides a trust path for intermediate certificates whose private keys are publicly available.\n\nAn attacker able to intercept or redirect client traffic may use these keys to impersonate a TLS server.\n\nLWP, HTTP::Tiny and other clients normally use IO::Socket::SSL, which looks for CA certificates in OpenSSL's default locations before falling back to Mozilla::CA.\n\nConfiguration and environment variables can override this selection. Users should check which CA store their client uses. If it uses the system store, check for and install the operating system vendor's updates for this incident.",
+      "date": "2026-10-20",
+      "severity": "critical",
+      "cvss": "9.1",
+      "tags": [
+        "openssl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-113812"
+    },
+    {
+      "id": "CVE-2026-86410",
+      "cve": "CVE-2026-86410",
+      "title": "A flaw in the curl command line tool's logic makes it only set SSH host\nverification options when interacting directly using SFTP or SCP, and not as a\nresult of",
+      "summary": "A flaw in the curl command line tool's logic makes it only set SSH host\nverification options when interacting directly using SFTP or SCP, and not as a\nresult of following a redirect.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-86410"
+    },
+    {
+      "id": "CVE-2026-86412",
+      "cve": "CVE-2026-86412",
+      "title": "A remote HTTP server can set a cookie that curl accepts and writes to a\nNetscape cookie jar but cannot reload. On the next invocation using the same\npath for `-",
+      "summary": "A remote HTTP server can set a cookie that curl accepts and writes to a\nNetscape cookie jar but cannot reload. On the next invocation using the same\npath for `--cookie` and `--cookie-jar`, curl fails before connecting, then the\ncleanup procedure replaces the jar with an empty file, deleting cookies for\nunrelated domains.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-86412"
+    },
+    {
+      "id": "CVE-2026-86413",
+      "cve": "CVE-2026-86413",
+      "title": "When using an *ambient user* in a first transfer doing Negotiate\nauthentication and asked to follow redirects, curl could pass on its\ncredential details to an u",
+      "summary": "When using an *ambient user* in a first transfer doing Negotiate\nauthentication and asked to follow redirects, curl could pass on its\ncredential details to an unrelated second origin when asked to redirect there.",
+      "date": "2026-10-20",
+      "severity": "critical",
+      "cvss": "9.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-86413"
+    },
+    {
+      "id": "CVE-2026-107928",
+      "cve": "CVE-2026-107928",
+      "title": "When curl is built with GnuTLS, a malicious WebSocket server can make curl\nsend memory past its send buffer. This is due to an out of bounds read\nfollowing when",
+      "summary": "When curl is built with GnuTLS, a malicious WebSocket server can make curl\nsend memory past its send buffer. This is due to an out of bounds read\nfollowing when `gnutls_record_send()` returns a number of bytes sent **greater\nthan the number of bytes it was given to send**. GnuTLS does that after a\nblocked send.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-107928"
+    },
+    {
+      "id": "CVE-2026-87862",
+      "cve": "CVE-2026-87862",
+      "title": "Importing a `includeSubDomains` parent HSTS entry before a longer-lived child\nentry, silently drops the child. Consequently, when the parent expires, the\nchild'",
+      "summary": "Importing a `includeSubDomains` parent HSTS entry before a longer-lived child\nentry, silently drops the child. Consequently, when the parent expires, the\nchild's valid HSTS policy is lost, causing curl to issue unencrypted HTTP\nrequests rather than upgrading to HTTPS.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-87862"
+    },
+    {
+      "id": "CVE-2026-87863",
+      "cve": "CVE-2026-87863",
+      "title": "An authenticated HTTPS origin can supply an HSTS `max-age` value that the\nparser accepts, but time serialization later fails to process. On 64-bit\nsystems, extr",
+      "summary": "An authenticated HTTPS origin can supply an HSTS `max-age` value that the\nparser accepts, but time serialization later fails to process. On 64-bit\nsystems, extreme max-age values compute an absolute expiry within standard\ntime integer limits that exceeds calendar time structure bounds. During cache\nsaves, the original HSTS file is truncated before writing a temporary\nreplacement; when serialization fails, the temporary file is deleted, leaving\nan empty or partial cache. Because the save error is silently ignored during\ncleanup, curl exits successfully despite the data loss.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-87863"
+    },
+    {
+      "id": "CVE-2026-87864",
+      "cve": "CVE-2026-87864",
+      "title": "Enabling `CURLOPT_CRLF` causes curl to advertise the raw input byte count in\nthe `IMAP APPEND {N}` literal while transmitting line-ending expanded data.\nThe ser",
+      "summary": "Enabling `CURLOPT_CRLF` causes curl to advertise the raw input byte count in\nthe `IMAP APPEND {N}` literal while transmitting line-ending expanded data.\nThe server reads only $N$ bytes for the payload, causing the remaining\noverflow bytes to be interpreted and executed as pipelined IMAP commands\nwithin the authenticated session.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-87864"
+    },
+    {
+      "id": "CVE-2026-87866",
+      "cve": "CVE-2026-87866",
+      "title": "When built with wolfSSL, curl can successfully validate a pinned public key\nhash against a key the TLS peer does not possess. During the TLS handshake,\nwolfSSL ",
+      "summary": "When built with wolfSSL, curl can successfully validate a pinned public key\nhash against a key the TLS peer does not possess. During the TLS handshake,\nwolfSSL validates the connection, but curl's subsequent re-parsing of the same\ncertificate - tricked by a manipulated validity length field - extracts and\nmatches a different embedded key, incorrectly authorizing the pinned public\nkey.",
+      "date": "2026-10-20",
+      "severity": "critical",
+      "cvss": "9.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-87866"
+    },
+    {
+      "id": "CVE-2026-92390",
+      "cve": "CVE-2026-92390",
+      "title": "When invoked with `--remote-header-name` (`-J`), curl fails to preserve its\ndocumented anti-clobbering protection if an intermediate 103 Early Hints\nresponse pr",
+      "summary": "When invoked with `--remote-header-name` (`-J`), curl fails to preserve its\ndocumented anti-clobbering protection if an intermediate 103 Early Hints\nresponse precedes the final HTTP response, or if an `ETag` header is processed\nbefore `Content-Disposition` under `--etag-save`. This flaw allows an HTTP(S)\nserver to overwrite an existing local file specified in the\n`Content-Disposition` header despite the presence of the `-J` non-overwrite\nconstraint.",
+      "date": "2026-10-20",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-92390"
+    },
+    {
+      "id": "CVE-2026-94265",
+      "cve": "CVE-2026-94265",
+      "title": "When processing an HTTP redirect to a URL containing userinfo (a\n`username:password` component), curl might erroneously retain and re-transmit\nthe original host",
+      "summary": "When processing an HTTP redirect to a URL containing userinfo (a\n`username:password` component), curl might erroneously retain and re-transmit\nthe original host's HTTP Negotiate authentication state. Consequently, a\nmalicious server can trigger a redirect containing arbitrary userinfo to force\ncurl to send a freshly minted Kerberos ticket\u2014generated using the ambient\nidentity of the client process to an untrusted third-party host, effectively\nbypassing the domain-scoping restrictions normally enforced by the absence of\n`--location-trusted`.",
+      "date": "2026-10-20",
+      "severity": "critical",
+      "cvss": "9.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-94265"
+    },
+    {
+      "id": "CVE-2026-62362",
+      "cve": "CVE-2026-62362",
+      "title": "PeerBanHelper automatically blocks unwanted, leeching, and abnormal BitTorrent peers using customizable and cloud rules. From 5.0.0 until 9.3.15, the /api/stati",
+      "summary": "PeerBanHelper automatically blocks unwanted, leeching, and abnormal BitTorrent peers using customizable and cloud rules. From 5.0.0 until 9.3.15, the /api/statistic/analysis/field endpoint accepts a crafted field query parameter from an authenticated user and passes it to countField or sumField. The mapField() method forwards unrecognized field names without sanitization, so unrecognized field names are interpolated into SQL through ${field} across the SQLite, MySQL, and PostgreSQL mappers. Successful exploitation can read all data in the PeerBanHelper database. This issue is fixed in version 9.3.15.",
+      "date": "2026-10-16",
+      "severity": "medium",
+      "cvss": "4.9",
+      "tags": [
+        "mysql",
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-62362"
+    },
+    {
+      "id": "CVE-2026-102463",
+      "cve": "CVE-2026-102463",
+      "title": "In Eclipse Vert.x versions [4.0.0, 4.5.34] or [5.0.0,5.0.12] or [5.1.0,5.1.9] or [5.2.0, 5.2.0], the binary array decoder in vertx-pg-client (DataTypeCodec.bina",
+      "summary": "In Eclipse Vert.x versions [4.0.0, 4.5.34] or [5.0.0,5.0.12] or [5.1.0,5.1.9] or [5.2.0, 5.2.0], the binary array decoder in vertx-pg-client (DataTypeCodec.binaryDecodeArray) allocates a Java array sized by a server-declared 32-bit dimension count with no upper bound. A malicious or compromised PostgreSQL server, or an on-path attacker intercepting an unencrypted connection, can send a crafted DataRow message with an excessively large array dimension value, causing the client to attempt a multi-gigabyte heap allocation and crash with an OutOfMemoryError.\n\n\n\nThe impacted component is io.vertx:vertx-pg-client.",
+      "date": "2026-10-15",
+      "severity": "medium",
+      "cvss": "5.9",
+      "tags": [
+        "postgres",
+        "java"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-102463"
+    },
+    {
+      "id": "CVE-2026-103223",
+      "cve": "CVE-2026-103223",
+      "title": "In Eclipse Vert.x versions [4.0.0, 4.5.34] or [5.0.0,5.0.12] or [5.1.0,5.1.9] or [5.2.0, 5.2.0], the PostgreSQL message decoder reads the 4-byte message length ",
+      "summary": "In Eclipse Vert.x versions [4.0.0, 4.5.34] or [5.0.0,5.0.12] or [5.1.0,5.1.9] or [5.2.0, 5.2.0], the PostgreSQL message decoder reads the 4-byte message length field from the PostgreSQL wire protocol without any maximum validation. A malicious, compromised, or man-in-the-middle PostgreSQL server can send a message header with the length field set to an extremely large value (up to Integer.MAX_VALUE), causing the decoder to accumulate subsequent TCP data into a composite buffer without bound, leading to unbounded memory allocation on the client and an out-of-memory crash. This occurs before authentication completes.\n\n\n\nThe impacted component is io.vertx:vertx-pg-client.",
+      "date": "2026-10-15",
+      "severity": "medium",
+      "cvss": "5.9",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-103223"
+    },
+    {
+      "id": "CVE-2026-55239",
+      "cve": "CVE-2026-55239",
+      "title": "Tianji is an open source analytics, uptime monitoring, and server status platform. Prior to 1.31.29, the getDateQuery() function in src/server/utils/prisma.ts c",
+      "summary": "Tianji is an open source analytics, uptime monitoring, and server status platform. Prior to 1.31.29, the getDateQuery() function in src/server/utils/prisma.ts constructs raw SQL through Prisma.sql() by interpolating the timezone request value without parameter binding. The timezone value can reach affected analytics queries through request data or the timezone HTTP header, and workspaceProcedure permits any authenticated workspace member, including a read-only viewer, to reach those queries. An attacker can execute arbitrary SQL against the shared PostgreSQL database, which can disclose or modify credentials, API keys, and tenant data or make the service unavailable. This issue is fixed in version 1.31.29.",
+      "date": "2026-10-15",
+      "severity": "high",
+      "cvss": "8.8",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-55239"
+    },
+    {
+      "id": "CVE-2026-110861",
+      "cve": "CVE-2026-110861",
+      "title": "Better Auth @better-auth/drizzle-adapter and better-auth from 1.6.17 before 1.7.7, and @better-auth/kysely-adapter from 1.6.17 before 1.7.0, contain a race cond",
+      "summary": "Better Auth @better-auth/drizzle-adapter and better-auth from 1.6.17 before 1.7.7, and @better-auth/kysely-adapter from 1.6.17 before 1.7.0, contain a race condition in database-backed rate limiting on PostgreSQL where the limit check is not atomic with the counter update. Remote attackers can send bursts of concurrent requests that pass the check together, exceeding configured limits on password sign-in, two-factor verification, one-time code, password reset, and other rate-limited endpoints.",
+      "date": "2026-10-14",
+      "severity": "low",
+      "cvss": "3.7",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-110861"
+    },
+    {
+      "id": "CVE-2026-92392",
+      "cve": "CVE-2026-92392",
+      "title": "During an upload, curl mishandles HTTP/2 `RST_STREAM` received from the server\n(with reason `HTTP_1_1_REQUIRED` or `REFUSED_STREAM`) leading to a use after\nfree",
+      "summary": "During an upload, curl mishandles HTTP/2 `RST_STREAM` received from the server\n(with reason `HTTP_1_1_REQUIRED` or `REFUSED_STREAM`) leading to a use after\nfree of a `struct Curl_easy` object.",
+      "date": "2026-10-14",
+      "severity": "high",
+      "cvss": "8.1",
+      "tags": [
+        "curl"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-92392"
+    },
+    {
+      "id": "CVE-2026-109954",
+      "cve": "CVE-2026-109954",
+      "title": "Parse Server 5.4.0 before 8.6.96 and 9.0.0 before 9.10.2-alpha.5 shares transactional batch state across concurrent requests, letting any client's transactional",
+      "summary": "Parse Server 5.4.0 before 8.6.96 and 9.0.0 before 9.10.2-alpha.5 shares transactional batch state across concurrent requests, letting any client's transactional batch request interfere with other clients' database writes. On PostgreSQL or MongoDB replica sets and sharded clusters, other clients' acknowledged writes are rolled back if the batch fails, and PostgreSQL transactions can remain open indefinitely, causing subsequent writes to fail.",
+      "date": "2026-10-13",
+      "severity": "medium",
+      "cvss": "6.5",
+      "tags": [
+        "postgres"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-109954"
+    },
+    {
+      "id": "CVE-2026-85114",
+      "cve": "CVE-2026-85114",
+      "title": "A vulnerability has been identified in .NET Client Library for SIMATIC S7 Webserver API (All versions < V3.3.61). Affected applications do not properly validate",
+      "summary": "A vulnerability has been identified in .NET Client Library for SIMATIC S7 Webserver API (All versions < V3.3.61). Affected applications do not properly validate filenames received from remote servers during ticket downloads.\r\n\r\nThis could allow an attacker who can manipulate the ticket response to write arbitrary files outside the intended download directory and, when overwriting is enabled, replace existing files accessible to the application.",
+      "date": "2026-10-13",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-85114"
+    },
+    {
+      "id": "CVE-2026-85115",
+      "cve": "CVE-2026-85115",
+      "title": "A vulnerability has been identified in .NET Client Library for SIMATIC S7 Webserver API (All versions < V3.3.62). Affected applications do not properly redact P",
+      "summary": "A vulnerability has been identified in .NET Client Library for SIMATIC S7 Webserver API (All versions < V3.3.62). Affected applications do not properly redact PLC restore passwords from HTTP error exception messages.\r\n\r\nThis could allow an attacker with access to logs or other diagnostic output to obtain the plaintext restore password and potentially perform unauthorized operations on the PLC.",
+      "date": "2026-10-13",
+      "severity": "medium",
+      "cvss": "5.5",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-85115"
+    },
+    {
+      "id": "CVE-2026-102869",
+      "cve": "CVE-2026-102869",
+      "title": "Access of resource using incompatible type ('type confusion') in .NET and Visual Studio allows an unauthorized attacker to elevate privileges over a network.",
+      "summary": "Access of resource using incompatible type ('type confusion') in .NET and Visual Studio allows an unauthorized attacker to elevate privileges over a network.",
+      "date": "2026-10-13",
+      "severity": "high",
+      "cvss": "8.8",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-102869"
+    },
+    {
+      "id": "CVE-2026-108398",
+      "cve": "CVE-2026-108398",
+      "title": "Untrusted search path in .NET Framework allows an authorized attacker to bypass a security feature locally.",
+      "summary": "Untrusted search path in .NET Framework allows an authorized attacker to bypass a security feature locally.",
+      "date": "2026-10-13",
+      "severity": "high",
+      "cvss": "8.8",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-108398"
+    },
+    {
+      "id": "CVE-2026-58280",
+      "cve": "CVE-2026-58280",
+      "title": "Uncontrolled recursion in .NET allows an unauthorized attacker to deny service over a network.",
+      "summary": "Uncontrolled recursion in .NET allows an unauthorized attacker to deny service over a network.",
+      "date": "2026-10-13",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-58280"
+    },
+    {
+      "id": "CVE-2026-66822",
+      "cve": "CVE-2026-66822",
+      "title": "Insertion of sensitive information into sent data in .NET allows an unauthorized attacker to disclose information over a network.",
+      "summary": "Insertion of sensitive information into sent data in .NET allows an unauthorized attacker to disclose information over a network.",
+      "date": "2026-10-13",
+      "severity": "medium",
+      "cvss": "5.9",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-66822"
+    },
+    {
+      "id": "CVE-2026-69651",
+      "cve": "CVE-2026-69651",
+      "title": "Inefficient algorithmic complexity in .NET allows an unauthorized attacker to deny service over a network.",
+      "summary": "Inefficient algorithmic complexity in .NET allows an unauthorized attacker to deny service over a network.",
+      "date": "2026-10-13",
+      "severity": "high",
+      "cvss": "7.5",
+      "tags": [
+        ".net"
+      ],
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-69651"
+    }
+  ]
+}

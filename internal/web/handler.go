@@ -42,6 +42,8 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"sevClass":      sevClass,
 		"statusLabel":   statusLabel,
 		"statusClass":   statusClass,
+		"tagSize":       tagSize,
+		"newsLabel":     newsLabel,
 		"canEditHost":   canEditHost,
 		"canEditImage":  canEditImage,
 		"appVersion":    version.Full,
@@ -386,6 +388,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/my-team" && method == http.MethodGet:
 		h.myTeam(w, r)
 		return
+	case path == "/watch" && method == http.MethodGet:
+		h.watch(w, r)
+		return
 	case path == "/vulnerabilities" && method == http.MethodGet:
 		h.vulnerabilities(w, r)
 		return
@@ -725,6 +730,138 @@ func (h *Handler) myTeam(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------- vulnerabilities ----------
+
+func newsLabel(key string) string {
+	for _, s := range core.NewsSources {
+		if s.Key == key {
+			return s.Label
+		}
+	}
+	return strings.ToUpper(key)
+}
+
+func tagSize(count, max int) string {
+	if max <= 0 || count <= 0 {
+		return "t-sm"
+	}
+	switch ratio := float64(count) / float64(max); {
+	case ratio >= 0.85:
+		return "t-xl"
+	case ratio >= 0.55:
+		return "t-lg"
+	case ratio >= 0.3:
+		return "t-md"
+	default:
+		return "t-sm"
+	}
+}
+
+type watchData struct {
+	baseData
+	Tag          string
+	Src          string
+	Since        int
+	SinceOptions []int
+	Tags         []core.TagCount
+	MaxTagCount  int
+	Items        []core.NewsItem
+	Sources      []core.NewsSource
+	SourceCounts map[string]int
+	Cases        []core.Case
+	FeedDate     string
+}
+
+func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	tag := core.TagFor(q.Get("tag"))
+	src := strings.ToLower(strings.TrimSpace(q.Get("src")))
+	validSrc := map[string]bool{"": true, "all": true}
+	for _, s := range core.NewsSources {
+		validSrc[s.Key] = true
+	}
+	if !validSrc[src] {
+		src = "all"
+	}
+	since := 30
+	switch q.Get("since") {
+	case "7":
+		since = 7
+	case "90":
+		since = 90
+	case "all":
+		since = 0
+	}
+	scope := core.CaseFilter{Status: "current"}
+	if sess.User.Role != core.RoleSecurity {
+		scope.Team = sess.User.Team
+	}
+	tags, err := h.svc.CaseTagCounts(r.Context(), scope)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	maxCount := 0
+	for _, t := range tags {
+		if t.Count > maxCount {
+			maxCount = t.Count
+		}
+	}
+	all, err := h.svc.NewsFeed(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	cutoff := ""
+	if since > 0 {
+		cutoff = time.Now().UTC().AddDate(0, 0, -since).Format("2006-01-02")
+	}
+	counts := map[string]int{}
+	var filtered []core.NewsItem
+	for _, it := range all {
+		if cutoff != "" && it.Date != "" && it.Date < cutoff {
+			continue
+		}
+		if tag != "" && !hasString(it.Tags, tag) {
+			continue
+		}
+		counts[it.Source]++
+		if src == "all" || src == "" || it.Source == src {
+			filtered = append(filtered, it)
+		}
+	}
+	if len(filtered) > 100 {
+		filtered = filtered[:100]
+	}
+	cf := scope
+	cf.Tag = tag
+	cases, err := h.svc.ListCases(r.Context(), cf)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if len(cases) > 20 {
+		cases = cases[:20]
+	}
+	data := watchData{
+		baseData:     h.base(sess, "Watch", "watch"),
+		Tag:          tag,
+		Src:          src,
+		Since:        since,
+		SinceOptions: []int{7, 30, 90, 0},
+		Tags:         tags,
+		MaxTagCount:  maxCount,
+		Items:        filtered,
+		Sources:      core.NewsSources,
+		SourceCounts: counts,
+		Cases:        cases,
+		FeedDate:     time.Now().UTC().Format("2006-01-02"),
+	}
+	h.render(w, http.StatusOK, "watch.html", data)
+}
 
 type vulnData struct {
 	baseData

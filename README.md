@@ -163,6 +163,7 @@ gitignored — copy `.env.example` to start).
 | `TRIVY_DB_VERSION` | — | Optional DB version component of the scan cache key |
 | `FEEDS_AUTO_REFRESH` | `false` | Refresh KEV/EPSS at startup when older than 24h and daily while running (default off; set `true`/`1` to enable) |
 | `FEEDS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for feed refresh |
+| `NEWS_DIR` | `data/feeds/news` | Bundled Watch news feeds (NVD, OSV, CISA alerts, MSRC) written by `scripts/fetch-news.py` |
 | `SCANNER_BIN_DIR` | `~/.local/share/vuln2own/bin` | Where the in-app installer puts scanner binaries |
 | `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |
 | `API_URL` | — | Reserved for the remote client |
