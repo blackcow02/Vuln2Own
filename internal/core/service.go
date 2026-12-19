@@ -21,6 +21,8 @@ type Service interface {
 	StartRun(ctx context.Context, req RunRequest) (Run, error)
 	Subscribe(ctx context.Context, runID string) (<-chan Event, error)
 	ListCases(ctx context.Context, f CaseFilter) ([]Case, error)
+	CaseTagCounts(ctx context.Context, f CaseFilter) ([]TagCount, error)
+	KEVRecent(ctx context.Context, limit int) ([]KEVItem, error)
 	GetCase(ctx context.Context, id string) (CaseDetail, error)
 	ReassignOwner(ctx context.Context, id, owner, note string, actorUserID int64) (CaseDetail, error)
 	MarkFixed(ctx context.Context, id string, fixed bool, actorUserID int64) (CaseDetail, error)

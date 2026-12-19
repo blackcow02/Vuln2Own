@@ -733,6 +733,7 @@ type vulnData struct {
 	View          string
 	Teams         []string
 	Severities    []string
+	Tags          []core.TagCount
 	Query         string
 	Sort          string
 	Dir           string
@@ -755,6 +756,7 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Confidence: q.Get("confidence"),
 		Query:      q.Get("q"),
 		KEV:        q.Get("kev") == "1",
+		Tag:        core.TagFor(q.Get("tag")),
 	}
 	if filter.Status == "" {
 		filter.Status = "current"
@@ -804,6 +806,9 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	if filter.KEV {
 		vals.Set("kev", "1")
+	}
+	if filter.Tag != "" {
+		vals.Set("tag", filter.Tag)
 	}
 	data := vulnData{
 		baseData:      h.base(sess, "Vulnerabilities", "vulnerabilities"),

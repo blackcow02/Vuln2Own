@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ type App struct {
 	scan         *scan.Service
 	importer     *imports.Importer
 	world        *evidence.World
+	feeds        *enrich.Feeds
 	modelRouting map[string]string
 	modelKeySet  bool
 }
@@ -56,6 +58,7 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	}
 	a.scan = o.Scan
 	a.world = o.World
+	a.feeds = o.Feeds
 	a.modelRouting = o.ModelRouting
 	a.modelKeySet = o.ModelKeySet
 	if err := a.syncHosts(context.Background()); err != nil {
@@ -339,6 +342,41 @@ func (a *App) MarkFixed(ctx context.Context, id string, fixed bool, actorUserID 
 		return core.CaseDetail{}, err
 	}
 	return a.GetCase(ctx, id)
+}
+
+// CaseTagCounts counts current cases per technology tag.
+func (a *App) CaseTagCounts(ctx context.Context, f core.CaseFilter) ([]core.TagCount, error) {
+	return a.store.CaseTagCounts(ctx, f)
+}
+
+// KEVRecent returns recent CISA KEV additions, newest first.
+func (a *App) KEVRecent(ctx context.Context, limit int) ([]core.KEVItem, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	if a.feeds == nil {
+		return []core.KEVItem{}, nil
+	}
+	entries := a.feeds.KEVEntries()
+	items := make([]core.KEVItem, 0, len(entries))
+	for _, v := range entries {
+		items = append(items, core.KEVItem{
+			CVE:              v.CVE,
+			Vendor:           v.Vendor,
+			Product:          v.Product,
+			Name:             v.Name,
+			DateAdded:        v.DateAdded,
+			ShortDescription: v.ShortDescription,
+			DueDate:          v.DueDate,
+			Ransomware:       strings.EqualFold(v.Ransomware, "Known"),
+			Tag:              core.TagFor(v.Vendor + " " + v.Product),
+		})
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].DateAdded > items[j].DateAdded })
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
 }
 
 // TeamDigest returns the latest digest for a team and its current cases.

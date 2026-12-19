@@ -62,6 +62,12 @@
           <label class="grow">Search
             <input type="search" name="q" value="{{.Filter.Query}}" placeholder="CVE, host, image, package" style="width:100%">
           </label>
+          <label>Tag
+            <select name="tag">
+              <option value="">Any</option>
+              {{range .Tags}}<option value="{{.Tag}}" {{if eq .Tag $.Filter.Tag}}selected{{end}}>{{.Tag}} ({{.Count}})</option>{{end}}
+            </select>
+          </label>
           <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:8px">
             <input type="checkbox" name="kev" value="1" {{if .Filter.KEV}}checked{{end}}> KEV only
           </label>

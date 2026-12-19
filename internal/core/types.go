@@ -122,6 +122,25 @@ type Case struct {
 	EPSS       float64  `json:"epss"`
 }
 
+// TagCount is one technology tag and the number of cases carrying it.
+type TagCount struct {
+	Tag   string `json:"tag"`
+	Count int    `json:"count"`
+}
+
+// KEVItem is one CISA KEV entry for the Watch news stream.
+type KEVItem struct {
+	CVE              string `json:"cve"`
+	Vendor           string `json:"vendor,omitempty"`
+	Product          string `json:"product,omitempty"`
+	Name             string `json:"name,omitempty"`
+	DateAdded        string `json:"date_added,omitempty"`
+	ShortDescription string `json:"short_description,omitempty"`
+	DueDate          string `json:"due_date,omitempty"`
+	Ransomware       bool   `json:"ransomware"`
+	Tag              string `json:"tag,omitempty"`
+}
+
 // CaseDetail is a case with its verdict, evidence, findings and history.
 type CaseDetail struct {
 	Case
@@ -139,6 +158,7 @@ type CaseFilter struct {
 	Resource   string `json:"resource,omitempty"`
 	Team       string `json:"team,omitempty"`
 	Unowned    bool   `json:"unowned,omitempty"` // cases with no team assigned
+	Tag        string `json:"tag,omitempty"`     // technology tag (from finding packages)
 	KEV        bool   `json:"kev,omitempty"`     // only KEV-listed cases
 	Confidence string `json:"confidence,omitempty"`
 	Query      string `json:"q,omitempty"`

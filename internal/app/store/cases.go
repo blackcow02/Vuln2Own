@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -46,11 +47,8 @@ func (s *Store) GetCaseRow(ctx context.Context, id string) (core.Case, error) {
 }
 
 // ListCaseRows returns cases matching the filter, ordered by severity rank then id.
-func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Case, error) {
-	query := `SELECT
-		cases.id, cases.title, cases.status, cases.severity, cases.cve, cases.resource,
-		cases.service, cases.team, cases.confidence, cases.priority, cases.kev, cases.epss
-		FROM cases`
+// caseConditions builds the shared WHERE conditions for case queries.
+func caseConditions(f core.CaseFilter) ([]string, []any) {
 	var (
 		conds []string
 		args  []any
@@ -75,6 +73,19 @@ func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Cas
 	if f.KEV {
 		conds = append(conds, `cases.kev = 1`)
 	}
+	if f.Tag != "" {
+		var prefixes []string
+		for _, p := range core.TagPrefixes(f.Tag) {
+			prefixes = append(prefixes, `LOWER(f2.package) LIKE '`+p+`%'`)
+		}
+		if len(prefixes) > 0 {
+			conds = append(conds, `EXISTS (
+				SELECT 1 FROM case_findings cf2
+				JOIN findings f2 ON f2.id = cf2.finding_id
+				WHERE cf2.case_id = cases.id AND (`+strings.Join(prefixes, ` OR `)+`)
+			)`)
+		}
+	}
 	if f.Confidence != "" {
 		conds = append(conds, `cases.confidence = ?`)
 		args = append(args, f.Confidence)
@@ -96,6 +107,16 @@ func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Cas
 		conds = append(conds, `(LOWER(cases.cve) LIKE ? OR LOWER(cases.resource) LIKE ? OR LOWER(cases.title) LIKE ? OR LOWER(cases.service) LIKE ?)`)
 		args = append(args, pattern, pattern, pattern, pattern)
 	}
+	return conds, args
+}
+
+// ListCaseRows returns cases matching the filter, ordered by severity rank then id.
+func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Case, error) {
+	query := `SELECT
+		cases.id, cases.title, cases.status, cases.severity, cases.cve, cases.resource,
+		cases.service, cases.team, cases.confidence, cases.priority, cases.kev, cases.epss
+		FROM cases`
+	conds, args := caseConditions(f)
 	if len(conds) > 0 {
 		query += ` WHERE ` + strings.Join(conds, ` AND `)
 	}
@@ -146,6 +167,52 @@ func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Cas
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// CaseTagCounts counts distinct current cases per technology tag derived
+// from the packages of their linked findings.
+func (s *Store) CaseTagCounts(ctx context.Context, f core.CaseFilter) ([]core.TagCount, error) {
+	conds, args := caseConditions(f)
+	where := ""
+	if len(conds) > 0 {
+		where = ` WHERE ` + strings.Join(conds, ` AND `)
+	}
+	query := `SELECT LOWER(f.package) AS pkg, COUNT(DISTINCT c.id) AS n
+		FROM case_findings cf
+		JOIN findings f ON f.id = cf.finding_id
+		JOIN cases c ON c.id = cf.case_id` + where + ` GROUP BY pkg`
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("case tag counts: %w", err)
+	}
+	defer rows.Close()
+	counts := make(map[string]int)
+	for rows.Next() {
+		var pkg string
+		var n int
+		if err := rows.Scan(&pkg, &n); err != nil {
+			return nil, err
+		}
+		tag := core.TagFor(pkg)
+		if tag == "" {
+			continue
+		}
+		counts[tag] += n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]core.TagCount, 0, len(counts))
+	for tag, n := range counts {
+		out = append(out, core.TagCount{Tag: tag, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Tag < out[j].Tag
+	})
+	return out, nil
 }
 
 // UpdateCaseStatus sets a case's status.

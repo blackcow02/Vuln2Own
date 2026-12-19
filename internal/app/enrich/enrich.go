@@ -177,6 +177,20 @@ func (f *Feeds) parseEPSS(r io.Reader) error {
 	return nil
 }
 
+// KEVEntries returns a copy of all KEV entries.
+func (f *Feeds) KEVEntries() []KEVEntry {
+	if f == nil {
+		return nil
+	}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	out := make([]KEVEntry, 0, len(f.KEV))
+	for _, v := range f.KEV {
+		out = append(out, v)
+	}
+	return out
+}
+
 // Lookup returns whether cve is in KEV and its EPSS score (0 if unknown).
 func (f *Feeds) Lookup(cve string) (kev bool, epss float64) {
 	if f == nil {
