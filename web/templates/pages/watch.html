@@ -21,7 +21,7 @@
             </div>
           </div>
           <div class="src-bar">
-            <a class="src-chip {{if eq .Src "all"}}sel{{end}}" href="{{watchBaseURL .Selected "all" .Since}}">All <span class="n">{{len .Items}}</span></a>
+            <a class="src-chip {{if and (eq .Src "all") (not .Selected)}}sel{{end}}" href="{{watchBaseURL nil "all" .Since}}" title="All sources — clears selected tags">All <span class="n">{{len .Items}}</span></a>
             {{range .Sources}}
             <a class="src-chip {{if eq .Key $.Src}}sel{{end}}" href="{{watchBaseURL $.Selected .Key $.Since}}">{{.Label}} <span class="n">{{index $.SourceCounts .Key}}</span></a>
             {{end}}
