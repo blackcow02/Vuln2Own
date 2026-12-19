@@ -23,7 +23,7 @@
           <h2>Live wall · <span class="mono">{{.RunID}}</span></h2>
           <span class="muted">Cards appear as each case is judged · click a card for details</span>
         </div>
-        <div class="wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" hx-swap="beforeend"></div>
+        <div class="wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
       </div>
       {{else}}
       <div class="panel">

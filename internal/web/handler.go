@@ -1968,6 +1968,14 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request, runID string) {
 			}
 			fragment := h.sseFragment(ev)
 			writeSSE(w, fragment)
+			if ev.Kind == "run-done" {
+				// Tell the browser (htmx sse-close="done") to stop
+				// reconnecting; otherwise EventSource reconnects and the
+				// run history is replayed in an endless loop.
+				_, _ = io.WriteString(w, "event: done\ndata: done\n\n")
+				flusher.Flush()
+				return
+			}
 			flusher.Flush()
 		case <-r.Context().Done():
 			return

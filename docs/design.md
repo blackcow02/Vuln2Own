@@ -407,6 +407,12 @@ custom); the containers list shows them joined; server detail offers the
 applications list via datalist. See
 [ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
 
+**Fix (SSE reconnect loop):** when a run finished, the SSE stream closed and
+the browser EventSource reconnected, replaying the whole run history into the
+live wall forever. The server now sends a final `event: done` after
+`run-done` and the wall sets `sse-close="done"` so htmx closes the connection
+without reconnecting.
+
 **Fix (evidence IDs):** `evidence` originally had a global `id` primary key
 while each case's evidence IDs restart at `ev-1`, so a triage run over more
 than one case failed with `UNIQUE constraint failed: evidence.id`. Migration
