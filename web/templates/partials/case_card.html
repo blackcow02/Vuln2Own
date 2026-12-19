@@ -9,7 +9,7 @@
   </div>
   <div><strong>{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</strong></div>
   <div class="secondary">{{packageOf .Title .Resource}}</div>
-  <div class="secondary">{{icon "server"}} {{.Resource}}{{if .Service}} · {{.Service}}{{end}}</div>
+  <div class="secondary">{{.Resource}}{{if .Service}} · {{.Service}}{{end}}</div>
   <div class="row wrap">
     {{if .KEV}}<span class="badge kev">{{icon "shield-alert"}} KEV</span>{{end}}
     {{if .EPSS}}<span class="badge">EPSS {{printf "%.2f" .EPSS}}</span>{{end}}
