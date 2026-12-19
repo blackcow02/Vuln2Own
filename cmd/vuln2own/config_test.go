@@ -16,3 +16,20 @@ func TestNormalizeAddr(t *testing.T) {
 		}
 	}
 }
+
+func TestDevToolsConfig(t *testing.T) {
+	t.Setenv("DEV_TOOLS", "")
+	if loadConfig().DevTools {
+		t.Fatal("DEV_TOOLS should default off")
+	}
+	for _, v := range []string{"1", "on", "true", "yes"} {
+		t.Setenv("DEV_TOOLS", v)
+		if !loadConfig().DevTools {
+			t.Fatalf("DEV_TOOLS=%q should enable dev tools", v)
+		}
+	}
+	t.Setenv("DEV_TOOLS", "off")
+	if loadConfig().DevTools {
+		t.Fatal("DEV_TOOLS=off should disable dev tools")
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/enrich"
+	"github.com/blackcow02/vuln2own/internal/app/infer"
 	"github.com/blackcow02/vuln2own/internal/app/ingest"
 	"github.com/blackcow02/vuln2own/internal/app/merge"
 	"github.com/blackcow02/vuln2own/internal/app/store"
@@ -238,7 +239,8 @@ func (im *Importer) apply(ctx context.Context, rec store.ImportRecord, rows []in
 		if len(candidates) >= 2 {
 			const batchSize = 40
 			calls = (len(candidates) + batchSize - 1) / batchSize
-			res, err := merge.FuzzyMerge(ctx, im.model, candidates, batchSize)
+			mctx := infer.WithCallContext(ctx, infer.CallContext{SessionID: "vuln2own:merge:" + rec.ID})
+			res, err := merge.FuzzyMerge(mctx, im.model, candidates, batchSize)
 			if err != nil {
 				// Without a working model (e.g. no API key) the import still
 				// applies exact matching and the current-state rule; fuzzy

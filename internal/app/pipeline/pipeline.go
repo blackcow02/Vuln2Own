@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/blackcow02/vuln2own/internal/app/evidence"
+	"github.com/blackcow02/vuln2own/internal/app/infer"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/core"
 	"github.com/blackcow02/vuln2own/prompts"
@@ -220,6 +221,11 @@ type casePayload struct {
 // stores the verdict and case updates. Model failures set NeedsReview rather
 // than failing the case.
 func (p *Pipeline) judgeCase(ctx context.Context, runID string, c core.Case) (core.Case, int, error) {
+	ctx = infer.WithCallContext(ctx, infer.CallContext{
+		RunID:     runID,
+		CaseID:    c.ID,
+		SessionID: "vuln2own:" + runID + ":" + c.ID,
+	})
 	_, existingErr := p.store.GetVerdict(ctx, c.ID)
 	existed := existingErr == nil
 	if existingErr != nil && !errors.Is(existingErr, core.ErrNotFound) {
@@ -445,7 +451,11 @@ func (p *Pipeline) buildDigests(ctx context.Context, runID string, cases []core.
 		}
 		var out prompts.DigestOutput
 		calls++
-		err = p.model.CallValidated(ctx, prompts.TaskDigest, system, string(user), &out, func() error {
+		dctx := infer.WithCallContext(ctx, infer.CallContext{
+			RunID:     runID,
+			SessionID: "vuln2own:" + runID + ":digest:" + team,
+		})
+		err = p.model.CallValidated(dctx, prompts.TaskDigest, system, string(user), &out, func() error {
 			return prompts.ValidateDigest(out, ids)
 		})
 		if err != nil {

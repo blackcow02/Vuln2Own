@@ -17,6 +17,26 @@ type RunSummary struct {
 	Error            string     `json:"error,omitempty"`
 }
 
+// ModelCall is one recorded Nexus/Fireworks inference attempt.
+type ModelCall struct {
+	ID               int64     `json:"id"`
+	Task             string    `json:"task"`
+	ModelRequested   string    `json:"model_requested"`
+	ModelServed      string    `json:"model_served,omitempty"`
+	Routing          string    `json:"routing,omitempty"`
+	PromptTokens     int       `json:"prompt_tokens"`
+	CompletionTokens int       `json:"completion_tokens"`
+	LatencyMs        int       `json:"latency_ms"`
+	OK               bool      `json:"ok"`
+	Error            string    `json:"error,omitempty"`
+	StatusCode       int       `json:"status_code,omitempty"`
+	RunID            string    `json:"run_id,omitempty"`
+	CaseID           string    `json:"case_id,omitempty"`
+	SessionID        string    `json:"session_id,omitempty"`
+	TraceID          string    `json:"trace_id,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
 // ModelCallStats summarises model_calls for the Nexus routing split.
 type ModelCallStats struct {
 	Total            int `json:"total"`

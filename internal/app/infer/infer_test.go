@@ -295,3 +295,46 @@ func TestValidateRetry(t *testing.T) {
 		t.Fatalf("calls=%d validations=%d, want 2 and 2", calls, validations)
 	}
 }
+
+func TestCallSessionHeadersTraceAndErrors(t *testing.T) {
+	var gotSession string
+	c, records := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotSession = r.Header.Get("x-fireworks-session-id")
+		if strings.Contains(r.Header.Get("Authorization"), "bad") {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"bad key"}`))
+			return
+		}
+		w.Header().Set("x-firerouter-trace-id", "trace-abc-123")
+		writeReply(w, "model-x", `{"ok":true,"msg":"hi"}`, 5, 3)
+	}, nil)
+
+	ctx := WithCallContext(context.Background(), CallContext{
+		RunID: "run-1", CaseID: "case-1", SessionID: "vuln2own:run-1:case-1",
+	})
+	var out testOut
+	if err := c.Call(ctx, "owner", "sys", "usr", &out); err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if gotSession != "vuln2own:run-1:case-1" {
+		t.Fatalf("session header = %q", gotSession)
+	}
+	rec := (*records)[len(*records)-1]
+	if !rec.OK || rec.StatusCode != 200 || rec.TraceID != "trace-abc-123" ||
+		rec.RunID != "run-1" || rec.CaseID != "case-1" || rec.SessionID != "vuln2own:run-1:case-1" {
+		t.Fatalf("record = %+v", rec)
+	}
+
+	// A non-retryable HTTP error records status and error text.
+	bad, badRecords := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"invalid key"}`))
+	}, nil)
+	if err := bad.Call(ctx, "fix", "sys", "usr", &out); err == nil {
+		t.Fatal("expected error")
+	}
+	erec := (*badRecords)[0]
+	if erec.OK || erec.StatusCode != 401 || !strings.Contains(erec.Error, "HTTP 401") || erec.RunID != "run-1" {
+		t.Fatalf("error record = %+v", erec)
+	}
+}

@@ -11,6 +11,69 @@
 <body>{{end}}
 
 {{define "foot"}}
+{{if .DevTools}}
+<div id="devtools-drawer" class="devtools-drawer" hidden>
+  <div class="devtools-head">
+    <strong>Nexus API calls</strong> <span class="badge">DEV TOOLS</span>
+    <span class="muted" style="font-size:11px">Ctrl+Alt+F toggles · Esc closes</span>
+    <div class="row" style="gap:10px;margin-left:auto">
+      <label class="row" style="gap:4px;font-size:12px">Task
+        <select id="devtools-task">
+          <option value="">All</option>
+          <option value="owner">owner</option>
+          <option value="priority">priority</option>
+          <option value="reachability">reachability</option>
+          <option value="fix">fix</option>
+          <option value="digest">digest</option>
+          <option value="fuzzy_merge">fuzzy_merge</option>
+        </select>
+      </label>
+      <label class="row" style="gap:4px;font-size:12px"><input type="checkbox" id="devtools-errors"> Errors only</label>
+      <button type="button" class="icon-btn" id="devtools-close" title="Close">×</button>
+    </div>
+  </div>
+  <div id="devtools-body" class="devtools-body"><p class="muted" style="padding:10px">Loading…</p></div>
+</div>
+<script>
+(function () {
+  var drawer = document.getElementById('devtools-drawer');
+  if (!drawer) return;
+  var taskSel = document.getElementById('devtools-task');
+  var errBox = document.getElementById('devtools-errors');
+  var timer = null;
+  function poll() {
+    var q = [];
+    if (taskSel.value) q.push('task=' + encodeURIComponent(taskSel.value));
+    if (errBox.checked) q.push('errors=1');
+    htmx.ajax('GET', '/dev-tools/calls' + (q.length ? '?' + q.join('&') : ''), { target: '#devtools-body', swap: 'innerHTML' });
+  }
+  function setOpen(open) {
+    drawer.hidden = !open;
+    drawer.classList.toggle('open', open);
+    if (open) {
+      try { sessionStorage.setItem('devtools', '1'); } catch (e) {}
+      poll();
+      if (!timer) timer = setInterval(poll, 1000);
+    } else {
+      try { sessionStorage.removeItem('devtools'); } catch (e) {}
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && e.altKey && (e.code === 'KeyF' || e.key === 'f' || e.key === 'F')) {
+      e.preventDefault();
+      setOpen(drawer.hidden);
+    } else if (e.key === 'Escape' && !drawer.hidden) {
+      setOpen(false);
+    }
+  });
+  taskSel.addEventListener('change', poll);
+  errBox.addEventListener('change', poll);
+  document.getElementById('devtools-close').addEventListener('click', function () { setOpen(false); });
+  try { if (sessionStorage.getItem('devtools') === '1') setOpen(true); } catch (e) {}
+})();
+</script>
+{{end}}
 <script>
 document.addEventListener('submit', function (e) {
   var form = e.target;

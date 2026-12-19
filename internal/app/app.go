@@ -614,6 +614,37 @@ func (a *App) ModelCallStats(ctx context.Context) (core.ModelCallStats, error) {
 	return stats, nil
 }
 
+// ListModelCalls returns recent Nexus/Fireworks inference attempts, newest
+// first, optionally filtered by task and failures only.
+func (a *App) ListModelCalls(ctx context.Context, limit int, task string, errorsOnly bool) ([]core.ModelCall, error) {
+	rows, err := a.store.ListModelCallsRecent(ctx, limit, task, errorsOnly)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.ModelCall, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, core.ModelCall{
+			ID:               r.ID,
+			Task:             r.Task,
+			ModelRequested:   r.ModelRequested,
+			ModelServed:      r.ModelServed,
+			Routing:          r.Routing,
+			PromptTokens:     r.PromptTokens,
+			CompletionTokens: r.CompletionTokens,
+			LatencyMs:        r.LatencyMs,
+			OK:               r.OK,
+			Error:            r.Error,
+			StatusCode:       r.StatusCode,
+			RunID:            r.RunID,
+			CaseID:           r.CaseID,
+			SessionID:        r.SessionID,
+			TraceID:          r.TraceID,
+			CreatedAt:        r.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
 // ModelRouting returns the effective model per task (read-only).
 func (a *App) ModelRouting(ctx context.Context) (map[string]string, error) {
 	out := make(map[string]string, len(a.modelRouting))

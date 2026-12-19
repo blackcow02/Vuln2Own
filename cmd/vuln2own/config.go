@@ -20,6 +20,7 @@ type config struct {
 	FeedsAutoRefresh  bool
 	FeedsRefreshHours int
 	TrivyCacheDir     string
+	DevTools          bool
 }
 
 func loadConfig() config {
@@ -35,6 +36,7 @@ func loadConfig() config {
 		FeedsAutoRefresh:  envBoolDefault("FEEDS_AUTO_REFRESH", false),
 		FeedsRefreshHours: envIntOr("FEEDS_REFRESH_HOURS", 24),
 		TrivyCacheDir:     strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
+		DevTools:          envBoolDefault("DEV_TOOLS", false),
 	}
 }
 

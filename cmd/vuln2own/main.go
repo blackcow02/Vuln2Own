@@ -71,6 +71,12 @@ func main() {
 			CompletionTokens: rec.CompletionTokens,
 			LatencyMs:        rec.LatencyMs,
 			OK:               rec.OK,
+			Error:            rec.Error,
+			StatusCode:       rec.StatusCode,
+			RunID:            rec.RunID,
+			CaseID:           rec.CaseID,
+			SessionID:        rec.SessionID,
+			TraceID:          rec.TraceID,
 			CreatedAt:        time.Now(),
 		})
 	}
@@ -140,7 +146,10 @@ func main() {
 	}
 	var svc core.Service = appSvc
 
-	webHandler, err := web.NewHandler(svc, a)
+	if cfg.DevTools {
+		log.Printf("dev tools: on (Ctrl+Alt+F opens the Nexus API call drawer)")
+	}
+	webHandler, err := web.NewHandler(svc, a, web.WithDevTools(cfg.DevTools))
 	if err != nil {
 		log.Fatalf("create web handler: %v", err)
 	}

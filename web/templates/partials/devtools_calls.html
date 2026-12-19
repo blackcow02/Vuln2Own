@@ -1,0 +1,45 @@
+{{define "devtools_calls"}}
+<div class="devtools-summary">
+  <span><strong>{{.Total}}</strong> call(s)</span>
+  <span class="{{if .Errors}}error{{else}}muted{{end}}"><strong>{{.Errors}}</strong> error(s)</span>
+  <span>avg <strong>{{.AvgLatency}}</strong> ms</span>
+  <span><strong>{{.PromptTokens}}</strong>/<strong>{{.CompletionTokens}}</strong> tok in/out</span>
+  <span>{{if .Total}}{{pct .NexusAuto .Total}}% nexus-auto{{else}}—{{end}}</span>
+  {{if .Task}}<span class="badge">task: {{.Task}}</span>{{end}}
+  {{if .ErrorsOnly}}<span class="badge review">errors only</span>{{end}}
+</div>
+{{if .Calls}}
+<div class="table-wrap devtools-table">
+  <table data-nosort="true">
+    <thead>
+      <tr>
+        <th>Time</th><th>Task</th><th>Model served</th><th>Route</th>
+        <th>Tok in/out</th><th>ms</th><th>Status</th><th>Error</th>
+        <th>Run / case / session / trace</th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Calls}}
+      <tr>
+        <td class="mono">{{fmtTime .CreatedAt $.Timezone}}</td>
+        <td>{{.Task}}</td>
+        <td class="mono">{{if .ModelServed}}{{.ModelServed}}{{else}}{{.ModelRequested}}{{end}}{{if and .ModelRequested (ne .ModelRequested .ModelServed)}} <span class="muted">({{.ModelRequested}})</span>{{end}}</td>
+        <td>{{if eq .Routing "nexus-auto"}}<span class="badge resolved">nexus-auto</span>{{else if .Routing}}<span class="badge">{{.Routing}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+        <td class="mono">{{.PromptTokens}}/{{.CompletionTokens}}</td>
+        <td class="mono">{{.LatencyMs}}</td>
+        <td>{{if .OK}}<span class="badge resolved">ok</span>{{else}}<span class="badge critical">{{if .StatusCode}}HTTP {{.StatusCode}}{{else}}failed{{end}}</span>{{end}}</td>
+        <td class="error">{{truncate .Error 120}}</td>
+        <td class="mono muted" style="font-size:11px;line-height:1.35">
+          {{if .RunID}}run {{shortID .RunID}}{{end}}{{if .CaseID}}{{if .RunID}} · {{end}}case {{shortID .CaseID}}{{end}}
+          {{if .SessionID}}<div>sess {{.SessionID}}</div>{{end}}
+          {{if .TraceID}}<div>trace {{.TraceID}}</div>{{end}}
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+<p class="muted" style="padding:10px">No Nexus API calls recorded{{if .ErrorsOnly}} without errors{{end}}{{if .Task}} for task {{.Task}}{{end}} yet. Start a triage run or import a file to see calls here.</p>
+{{end}}
+{{end}}

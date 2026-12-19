@@ -25,15 +25,27 @@ import (
 
 // Handler serves the HTML pages and fragments.
 type Handler struct {
-	svc    core.Service
-	auth   *auth.Authenticator
-	tmpl   *template.Template
-	static http.Handler
+	svc      core.Service
+	auth     *auth.Authenticator
+	tmpl     *template.Template
+	static   http.Handler
+	devTools bool
+}
+
+// HandlerOption configures optional handler features.
+type HandlerOption func(*Handler)
+
+// WithDevTools enables the dev tools drawer and its fragment endpoint.
+func WithDevTools(enabled bool) HandlerOption {
+	return func(h *Handler) { h.devTools = enabled }
 }
 
 // NewHandler parses the embedded templates and returns the web handler.
-func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
+func NewHandler(svc core.Service, a *auth.Authenticator, opts ...HandlerOption) (*Handler, error) {
 	h := &Handler{svc: svc, auth: a}
+	for _, opt := range opts {
+		opt(h)
+	}
 
 	funcs := template.FuncMap{
 		"icon":          iconFunc,
@@ -54,6 +66,7 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"pct":           pct,
 		"shortDigest":   shortDigest,
 		"truncate":      truncate,
+		"shortID":       shortID,
 		"packageOf":     packageOf,
 		"nextDir":       nextDir,
 		"sortIndicator": sortIndicator,
@@ -256,6 +269,7 @@ type baseData struct {
 	LocalTime string
 	Timezone  string
 	Theme     string // data-theme value: "light", "dark" or "" for system
+	DevTools  bool   // dev tools drawer enabled for this user
 }
 
 func (h *Handler) base(sess auth.Session, title, active string) baseData {
@@ -278,6 +292,7 @@ func (h *Handler) base(sess auth.Session, title, active string) baseData {
 		LocalTime: time.Now().In(loc).Format("Mon Jan 2, 2006 15:04 MST"),
 		Timezone:  loc.String(),
 		Theme:     theme,
+		DevTools:  h.devTools && sess.User.Role == core.RoleSecurity,
 	}
 }
 
@@ -496,6 +511,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(path, "/events/") && method == http.MethodGet:
 		h.events(w, r, strings.TrimPrefix(path, "/events/"))
 		return
+	case path == "/dev-tools/calls" && method == http.MethodGet:
+		h.devToolsCalls(w, r)
+		return
 	case path == "/teams" && method == http.MethodGet:
 		h.teamsPage(w, r)
 		return
@@ -545,6 +563,7 @@ type loginData struct {
 	Password     string
 	DemoPassword string
 	Error        string
+	DevTools     bool
 }
 
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
@@ -736,6 +755,14 @@ func (h *Handler) myTeam(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------- vulnerabilities ----------
+
+// shortID shortens long identifiers for compact display (keeps a prefix).
+func shortID(v string) string {
+	if len(v) <= 18 {
+		return v
+	}
+	return v[:18] + "…"
+}
 
 func newsLabel(key string) string {
 	for _, s := range core.NewsSources {
@@ -2008,6 +2035,61 @@ func (h *Handler) triageRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/triage?run="+url.QueryEscape(run.ID), http.StatusSeeOther)
+}
+
+type devToolsData struct {
+	Calls            []core.ModelCall
+	Task             string
+	ErrorsOnly       bool
+	Total            int
+	Errors           int
+	AvgLatency       int
+	PromptTokens     int
+	CompletionTokens int
+	NexusAuto        int
+	Timezone         string
+}
+
+func (h *Handler) devToolsCalls(w http.ResponseWriter, r *http.Request) {
+	if !h.devTools {
+		http.NotFound(w, r)
+		return
+	}
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	task := strings.TrimSpace(q.Get("task"))
+	errorsOnly := q.Get("errors") == "1"
+	calls, err := h.svc.ListModelCalls(r.Context(), 50, task, errorsOnly)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	data := devToolsData{
+		Calls:      calls,
+		Task:       task,
+		ErrorsOnly: errorsOnly,
+		Timezone:   sess.User.Timezone,
+	}
+	latencySum := 0
+	for _, c := range calls {
+		data.Total++
+		if !c.OK {
+			data.Errors++
+		}
+		latencySum += c.LatencyMs
+		data.PromptTokens += c.PromptTokens
+		data.CompletionTokens += c.CompletionTokens
+		if c.Routing == "nexus-auto" {
+			data.NexusAuto++
+		}
+	}
+	if data.Total > 0 {
+		data.AvgLatency = latencySum / data.Total
+	}
+	h.render(w, http.StatusOK, "devtools_calls", data)
 }
 
 func (h *Handler) events(w http.ResponseWriter, r *http.Request, runID string) {

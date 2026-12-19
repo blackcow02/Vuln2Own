@@ -537,3 +537,37 @@ func TestModelCalls(t *testing.T) {
 		t.Fatalf("count = %d, err = %v", n, err)
 	}
 }
+
+func TestListModelCallsRecentFilters(t *testing.T) {
+	st := newTestStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	rows := []ModelCall{
+		{Task: "owner", ModelRequested: "auto", ModelServed: "m1", Routing: "nexus-auto", OK: true, StatusCode: 200, RunID: "run-1", CaseID: "c1", SessionID: "sess-1", TraceID: "tr-1", CreatedAt: now},
+		{Task: "priority", ModelRequested: "auto", Routing: "nexus-auto", OK: false, StatusCode: 429, Error: "HTTP 429: slow down", RunID: "run-1", CaseID: "c1", SessionID: "sess-1", CreatedAt: now.Add(time.Second)},
+		{Task: "digest", ModelRequested: "auto", ModelServed: "m1", Routing: "nexus-auto", OK: true, StatusCode: 200, RunID: "run-1", SessionID: "sess-2", CreatedAt: now.Add(2 * time.Second)},
+	}
+	for _, r := range rows {
+		if err := st.RecordModelCall(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recent, err := st.ListModelCallsRecent(ctx, 2, "", false)
+	if err != nil {
+		t.Fatalf("recent: %v", err)
+	}
+	if len(recent) != 2 || recent[0].Task != "digest" || recent[1].Task != "priority" {
+		t.Fatalf("recent order = %+v", recent)
+	}
+	if recent[1].Error != "HTTP 429: slow down" || recent[1].StatusCode != 429 || recent[1].SessionID != "sess-1" {
+		t.Fatalf("recent detail = %+v", recent[1])
+	}
+	errs, err := st.ListModelCallsRecent(ctx, 10, "", true)
+	if err != nil || len(errs) != 1 || errs[0].Task != "priority" {
+		t.Fatalf("errors only = %+v, err=%v", errs, err)
+	}
+	byTask, err := st.ListModelCallsRecent(ctx, 10, "owner", false)
+	if err != nil || len(byTask) != 1 || byTask[0].TraceID != "tr-1" || byTask[0].CaseID != "c1" {
+		t.Fatalf("task filter = %+v, err=%v", byTask, err)
+	}
+}

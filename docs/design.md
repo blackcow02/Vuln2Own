@@ -313,6 +313,20 @@ OpenAI-compatible server (Ollama, llama.cpp) with `MODEL_DEFAULT`/`ALLOWED_MODEL
 set to the local model; routing is logged as `pinned`. This is not the
 submitted configuration — the demo and deployed app stay on Nexus Auto.
 
+**As built (Nexus call monitoring):** every inference attempt is persisted in
+`model_calls` with task, requested/served model, routing, tokens, latency, ok,
+plus (migration 0015) error text, HTTP status, run ID, case ID, Nexus
+`session_id` (`x-fireworks-session-id` sent on requests) and `trace_id`
+(`x-firerouter-trace-id` from responses). Context comes from
+`infer.WithCallContext`: `vuln2own:<runID>:<caseID>` for a case's four
+judgments, `vuln2own:<runID>:digest:<team>` for digests,
+`vuln2own:merge:<importID>` for fuzzy merges. With `DEV_TOOLS` on (default
+off; `1`/`on`/`true`/`yes` enable) IT Security gets a bottom dev-tools drawer
+on every page toggled by Ctrl+Alt+F; it polls `/dev-tools/calls` every 1s
+while open and lists the newest 50 calls (task filter, errors-only) with
+run/case/session/trace IDs. See
+[ADR 0021](adr/0021-adr-dev-tools-nexus-call-monitor.md).
+
 ## 9. Web UI and auth
 
 htmx + Web Awesome + Lucide, all embedded; seeded demo accounts (quick

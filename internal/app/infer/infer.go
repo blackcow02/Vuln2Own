@@ -37,6 +37,34 @@ type CallRecord struct {
 	CompletionTokens int
 	LatencyMs        int
 	OK               bool
+	Error            string
+	StatusCode       int
+	RunID            string
+	CaseID           string
+	SessionID        string
+	TraceID          string
+}
+
+// CallContext carries the run/case and Nexus session identity for model calls
+// made under a context.
+type CallContext struct {
+	RunID     string
+	CaseID    string
+	SessionID string
+}
+
+type callCtxKey struct{}
+
+// WithCallContext attaches run/case and Nexus session context to ctx. The
+// SessionID is sent as x-fireworks-session-id on inference requests.
+func WithCallContext(ctx context.Context, cc CallContext) context.Context {
+	return context.WithValue(ctx, callCtxKey{}, cc)
+}
+
+// CallContextFrom returns the call context attached to ctx, if any.
+func CallContextFrom(ctx context.Context) CallContext {
+	cc, _ := ctx.Value(callCtxKey{}).(CallContext)
+	return cc
 }
 
 // Logger records model calls. A nil Logger disables logging.
@@ -265,42 +293,48 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 		if c.cfg.APIKey != "" {
 			req.Header.Set("Authorization", "Bearer "+c.cfg.APIKey)
 		}
+		if cc := CallContextFrom(ctx); cc.SessionID != "" {
+			req.Header.Set("x-fireworks-session-id", cc.SessionID)
+		}
 
 		start := time.Now()
 		resp, err := c.http.Do(req)
 		latency := int(time.Since(start).Milliseconds())
 		if err != nil {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, Error: err.Error()})
 			if ctx.Err() != nil {
 				return "", ctx.Err()
 			}
 			lastErr = err
 			continue
 		}
+		traceID := resp.Header.Get("x-firerouter-trace-id")
 		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 		resp.Body.Close()
 		if readErr != nil {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: readErr.Error()})
 			lastErr = readErr
 			continue
 		}
 
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency})
-			lastErr = fmt.Errorf("inference %s: HTTP %d: %s", task, resp.StatusCode, strings.TrimSpace(string(data)))
+			msg := fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: msg})
+			lastErr = fmt.Errorf("inference %s: %s", task, msg)
 			if ra := retryAfter(resp.Header.Get("Retry-After")); ra > 0 {
 				c.cfg.Sleep(ra)
 			}
 			continue
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency})
-			return "", fmt.Errorf("inference %s: HTTP %d: %s", task, resp.StatusCode, strings.TrimSpace(string(data)))
+			msg := fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: msg})
+			return "", fmt.Errorf("inference %s: %s", task, msg)
 		}
 
 		var parsed apiResponse
 		if err := json.Unmarshal(data, &parsed); err != nil {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: "decode response: " + err.Error()})
 			return "", fmt.Errorf("inference %s: decode response: %w", task, err)
 		}
 		served := parsed.Model
@@ -316,6 +350,8 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 			CompletionTokens: parsed.Usage.CompletionTokens,
 			LatencyMs:        latency,
 			OK:               true,
+			StatusCode:       resp.StatusCode,
+			TraceID:          traceID,
 		})
 		if len(parsed.Choices) == 0 {
 			return "", fmt.Errorf("inference %s: response had no choices", task)
@@ -331,6 +367,16 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 func (c *Client) log(ctx context.Context, rec CallRecord) {
 	if c.cfg.Logger == nil {
 		return
+	}
+	cc := CallContextFrom(ctx)
+	if cc.RunID != "" {
+		rec.RunID = cc.RunID
+	}
+	if cc.CaseID != "" {
+		rec.CaseID = cc.CaseID
+	}
+	if cc.SessionID != "" {
+		rec.SessionID = cc.SessionID
 	}
 	_ = c.cfg.Logger(ctx, rec)
 }

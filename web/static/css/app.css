@@ -361,3 +361,22 @@ th.sort-desc::after { content: " ▼"; font-size: 10px; color: var(--accent); }
 .badge.src-osv { background: rgba(12,163,12,.14); color: #7fd07f; border-color: rgba(12,163,12,.4); }
 .badge.src-cisa { background: var(--badge-medium-bg); color: var(--badge-medium-fg); border-color: var(--badge-medium-bd); }
 .badge.src-msrc { background: rgba(160,120,230,.16); color: #c7b0f5; border-color: rgba(160,120,230,.4); }
+
+/* dev tools drawer */
+.devtools-drawer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
+  background: var(--surface-1); border-top: 1px solid var(--border-strong);
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.35);
+  display: flex; flex-direction: column; max-height: 45vh;
+}
+.devtools-drawer[hidden] { display: none; }
+.devtools-head {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 14px; border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.devtools-body { overflow: auto; padding: 8px 14px 12px; }
+.devtools-summary { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 4px 0 8px; font-size: 12px; color: var(--text-secondary); }
+.devtools-table table { font-size: 12px; }
+.devtools-table td, .devtools-table th { padding: 5px 8px; vertical-align: top; }
+.devtools-table td.error { color: var(--badge-critical-fg, #ff8a8a); max-width: 280px; word-break: break-word; }

@@ -30,6 +30,7 @@ type Service interface {
 	TeamDigest(ctx context.Context, team string) (Digest, error)
 	ListRuns(ctx context.Context) ([]RunSummary, error)
 	ModelCallStats(ctx context.Context) (ModelCallStats, error)
+	ListModelCalls(ctx context.Context, limit int, task string, errorsOnly bool) ([]ModelCall, error)
 	ModelRouting(ctx context.Context) (map[string]string, error)
 	UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error
 	UpdateUserTheme(ctx context.Context, userID int64, theme string) error
