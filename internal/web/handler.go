@@ -1652,7 +1652,7 @@ func (h *Handler) scanSubmit(w http.ResponseWriter, r *http.Request) {
 			scanners = append(scanners, sc)
 		}
 	}
-	job, err := h.svc.StartScan(r.Context(), core.ScanRequest{Image: image, Digest: digest, Scanners: scanners})
+	job, err := h.svc.StartScan(r.Context(), core.ScanRequest{Image: image, Digest: digest, Scanners: scanners, Ownership: strings.TrimSpace(r.FormValue("ownership"))})
 	if err != nil {
 		data := h.scansDataFor(r.Context(), sess, "")
 		data.Error = err.Error()
@@ -1792,6 +1792,7 @@ func (h *Handler) scheduleSubmit(w http.ResponseWriter, r *http.Request) {
 		Cadence:   strings.TrimSpace(r.FormValue("cadence")),
 		Days:      days,
 		TimeOfDay: strings.TrimSpace(r.FormValue("time_of_day")),
+		Ownership: strings.TrimSpace(r.FormValue("ownership")),
 		Enabled:   true,
 	}
 	if _, err := h.svc.SaveSchedule(r.Context(), sched); err != nil {

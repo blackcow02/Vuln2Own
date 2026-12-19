@@ -25,8 +25,8 @@
           </label>
           <label>Ownership
             <select name="ownership">
-              <option value="internal" {{if eq .Image.Ownership "internal"}}selected{{end}}>Internal (our container)</option>
-              <option value="external" {{if eq .Image.Ownership "external"}}selected{{end}}>External (third-party we use)</option>
+              <option value="internal" {{if eq .Image.Ownership "internal"}}selected{{end}}>Internal (we can fix)</option>
+              <option value="external" {{if eq .Image.Ownership "external"}}selected{{end}}>External (we cannot fix)</option>
             </select>
           </label>
           <button type="submit" class="primary">{{icon "check"}} Save resource</button>

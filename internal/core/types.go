@@ -201,9 +201,10 @@ type CaseFilter struct {
 
 // ScanRequest asks for an image scan.
 type ScanRequest struct {
-	Image    string   `json:"image"`
-	Digest   string   `json:"digest,omitempty"`
-	Scanners []string `json:"scanners"` // trivy, scout
+	Image     string   `json:"image"`
+	Digest    string   `json:"digest,omitempty"`
+	Scanners  []string `json:"scanners"`            // trivy, scout
+	Ownership string   `json:"ownership,omitempty"` // internal | external
 }
 
 // ScanJob tracks a scan in progress.

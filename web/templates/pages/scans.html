@@ -29,6 +29,12 @@
           <label>Digest (optional)
             <input type="text" name="digest" placeholder="sha256:…">
           </label>
+          <label>Container ownership
+            <select name="ownership">
+              <option value="internal">Internal (we can fix)</option>
+              <option value="external">External (we cannot fix)</option>
+            </select>
+          </label>
           <label>Scanners
             <select name="scanners">
               <option value="trivy" {{if not .TrivyReady}}disabled{{end}}>Trivy{{if not .TrivyReady}} (not ready){{end}}</option>
@@ -67,6 +73,12 @@
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="grow">Image
             <input type="text" name="image" placeholder="node:14" required style="width:100%">
+          </label>
+          <label>Container ownership
+            <select name="ownership">
+              <option value="internal">Internal (we can fix)</option>
+              <option value="external">External (we cannot fix)</option>
+            </select>
           </label>
           <label>Cadence
             <select name="cadence">

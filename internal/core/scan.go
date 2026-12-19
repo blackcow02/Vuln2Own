@@ -44,9 +44,10 @@ type ScanSchedule struct {
 	ID        int64      `json:"id"`
 	ImageID   int64      `json:"image_id"`
 	Image     string     `json:"image"`
-	Cadence   string     `json:"cadence"`     // daily | weekly | monthly
-	Days      []int      `json:"days"`        // weekly: 0=Sun..6=Sat; monthly: 1-31 or -1=last day
-	TimeOfDay string     `json:"time_of_day"` // HH:MM UTC
+	Cadence   string     `json:"cadence"`             // daily | weekly | monthly
+	Days      []int      `json:"days"`                // weekly: 0=Sun..6=Sat; monthly: 1-31 or -1=last day
+	TimeOfDay string     `json:"time_of_day"`         // HH:MM UTC
+	Ownership string     `json:"ownership,omitempty"` // internal | external applied to the image
 	Enabled   bool       `json:"enabled"`
 	LastRunAt *time.Time `json:"last_run_at,omitempty"`
 	NextRunAt *time.Time `json:"next_run_at,omitempty"`

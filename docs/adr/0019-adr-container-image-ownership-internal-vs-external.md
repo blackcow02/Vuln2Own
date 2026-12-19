@@ -17,8 +17,12 @@ as "our technologies" in the Watch tag cloud.
   for automatic classification — images present in the synthetic deploy world
   (`image-labels.json`) are internal; any other scanned image is external.
 - IT Security can override ownership on Resources → container detail (Edit
-  resource → Ownership). `core.Service.UpdateImageOwnership` validates
-  `internal`/`external`/auto.
+  resource → Ownership). Ownership is also chosen when **scanning an image**
+  or **adding a scan schedule** (`ScanRequest.Ownership` /
+  `ScanSchedule.Ownership`, applied to the image record; options read
+  "Internal (we can fix)" / "External (we cannot fix)"). Internal containers
+  are ones we can fix; external containers we cannot fix.
+  `core.Service.UpdateImageOwnership` validates `internal`/`external`/auto.
 - `core.Image.Ownership` carries the effective value; `core.Case.External` is
   set when a case's resource is an external image. External cases show an
   **external container** badge (case card and drawer) instead of "no owner

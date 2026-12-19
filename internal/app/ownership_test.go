@@ -93,3 +93,45 @@ func TestImageOwnershipInternalExternal(t *testing.T) {
 		t.Fatalf("GetCase external = %v, err=%v", detail.External, err)
 	}
 }
+
+func TestOwnershipOnScanAndSchedule(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: t.TempDir()})
+
+	// Invalid ownership is rejected before anything is queued.
+	if _, err := scanSvc.StartScan(ctx, core.ScanRequest{Image: "nginx:1.18", Scanners: []string{"trivy"}, Ownership: "bogus"}); err == nil {
+		t.Fatal("StartScan accepted invalid ownership")
+	}
+	if _, err := scanSvc.SaveSchedule(ctx, core.ScanSchedule{
+		Image: "nginx:1.18", Cadence: "daily", TimeOfDay: "02:00", Ownership: "bogus", Enabled: true,
+	}); err == nil {
+		t.Fatal("SaveSchedule accepted invalid ownership")
+	}
+
+	// Scheduling an image records its ownership on the image.
+	if _, err := scanSvc.SaveSchedule(ctx, core.ScanSchedule{
+		Image: "redis:6.0", Cadence: "daily", TimeOfDay: "02:00", Ownership: "external", Enabled: true,
+	}); err != nil {
+		t.Fatalf("save schedule: %v", err)
+	}
+	img, err := st.GetImage(ctx, "redis:6.0")
+	if err != nil || img.Ownership != "external" {
+		t.Fatalf("scheduled image ownership = %q, err=%v", img.Ownership, err)
+	}
+
+	// Starting a scan records ownership before the scan runs.
+	if _, err := scanSvc.StartScan(ctx, core.ScanRequest{
+		Image: "alpine:3.9", Scanners: []string{"trivy"}, Ownership: "internal",
+	}); err != nil {
+		t.Fatalf("start scan: %v", err)
+	}
+	img, err = st.GetImage(ctx, "alpine:3.9")
+	if err != nil || img.Ownership != "internal" {
+		t.Fatalf("scanned image ownership = %q, err=%v", img.Ownership, err)
+	}
+}

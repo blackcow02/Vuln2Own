@@ -340,6 +340,23 @@ func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.Sca
 	if err != nil {
 		return core.ScanJob{}, err
 	}
+	ownership, err := normalizeOwnership(req.Ownership)
+	if err != nil {
+		return core.ScanJob{}, err
+	}
+	if ownership != "" {
+		img, err := s.store.UpsertImage(ctx, store.ImageRecord{
+			Reference:    canonicalRef(ref),
+			Tag:          ref.Tag,
+			PinnedDigest: ref.Digest,
+		})
+		if err != nil {
+			return core.ScanJob{}, err
+		}
+		if err := s.store.UpdateImageOwnership(ctx, img.ID, ownership); err != nil {
+			return core.ScanJob{}, err
+		}
+	}
 
 	id, err := newID("scan")
 	if err != nil {
@@ -963,6 +980,10 @@ func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (co
 	if err != nil {
 		return core.ScanSchedule{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
 	}
+	ownership, err := normalizeOwnership(sched.Ownership)
+	if err != nil {
+		return core.ScanSchedule{}, err
+	}
 	if sched.ID == 0 {
 		imageID := sched.ImageID
 		if imageID == 0 {
@@ -982,6 +1003,11 @@ func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (co
 				return core.ScanSchedule{}, err
 			}
 			imageID = img.ID
+		}
+		if ownership != "" {
+			if err := s.store.UpdateImageOwnership(ctx, imageID, ownership); err != nil {
+				return core.ScanSchedule{}, err
+			}
 		}
 		rec, err := s.store.CreateSchedule(ctx, store.ScheduleRecord{
 			ImageID:   imageID,
@@ -1123,6 +1149,15 @@ func canonicalRef(r Ref) string {
 		s += "@" + r.Digest
 	}
 	return s
+}
+
+func normalizeOwnership(v string) (string, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	switch v {
+	case "", "internal", "external":
+		return v, nil
+	}
+	return "", fmt.Errorf("%w: ownership must be internal or external", core.ErrInvalid)
 }
 
 func imageRecordToCore(r store.ImageRecord) core.Image {

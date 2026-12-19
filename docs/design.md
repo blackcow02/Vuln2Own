@@ -380,8 +380,9 @@ severity/CVSS, tag and KEV due-date/ransomware badges. See
 (third-party container we use, not owned by the organisation). Ownership is
 stored on `images.ownership` (migration 0012; `""` = auto: images present in
 the deploy world are internal, any other scanned image is external). IT
-Security can override it on Resources → container detail (Edit resource →
-Ownership: Internal / External). External images still appear in the tag cloud
+Security can set it on Resources → container detail (Edit resource →
+Ownership) or when scanning an image / adding a scan schedule (`ScanRequest` /
+`ScanSchedule` `Ownership`; Internal = we can fix, External = we cannot fix). External images still appear in the tag cloud
 and in Vulnerabilities, but their cases are marked **external container**
 instead of "no owner found", are excluded from the Overview "No owner found"
 tile, and are grouped under an **External** row in "Open items by team" (no

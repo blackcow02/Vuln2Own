@@ -10,4 +10,5 @@
 - [x] Container detail shows an Internal/External badge and an Ownership select in Edit resource; containers list marks external images
 - [x] Cases on external images show "external container" instead of "no owner found" (case card + drawer), are excluded from Overview "No owner found", and appear under an External team row
 - [x] External images still count in the Watch tag cloud; `ssl_client` folds into `busybox`
-- [x] Tests for classification, case marking, override and validation
+- [x] Scan form and schedule form include a required ownership select (Internal — we can fix / External — we cannot fix); applied to the image record
+- [x] Tests for classification, case marking, override, validation, and ownership on scan/schedule
