@@ -389,8 +389,8 @@ tile, and are grouped under an **External** row in "Open items by team" (no
 owner is expected). On Vulnerabilities they show an "external container" badge
 and a "cannot fix" status badge; the drawer hides mark-fixed/reassign actions
 with an explanation; `MarkFixed` and `ReassignOwner` reject external cases and
-bulk actions skip them with a message (we cannot fix or own external
-containers). See [ADR 0019](adr/0019-adr-container-image-ownership-internal-vs-external.md).
+bulk actions skip them with a message, and triage runs never assign an owner
+verdict to external cases (we cannot fix or own external containers). See [ADR 0019](adr/0019-adr-container-image-ownership-internal-vs-external.md).
 
 **As built (applications):** applications/services are derived from the
 deploy inventory (`evidence.World.Applications`: CMDB `service`, `deploys.csv`

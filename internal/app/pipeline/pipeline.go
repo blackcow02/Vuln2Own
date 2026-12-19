@@ -53,6 +53,24 @@ func New(st *store.Store, model Model, world *evidence.World, maxConcurrency int
 	}
 }
 
+// isExternalContainer reports whether resource is a tracked container image
+// classified external (third-party container we use, not owned by us).
+func (p *Pipeline) isExternalContainer(ctx context.Context, resource string) bool {
+	img, err := p.store.GetImage(ctx, resource)
+	if err != nil {
+		return false
+	}
+	if img.Ownership == "internal" || img.Ownership == "external" {
+		return img.Ownership == "external"
+	}
+	if p.world != nil {
+		if _, ok := p.world.Images[resource]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
 // Hub exposes the run event hub.
 func (p *Pipeline) Hub() *Hub { return p.hub }
 
@@ -309,11 +327,17 @@ func (p *Pipeline) judgeCase(ctx context.Context, runID string, c core.Case) (co
 
 	const calls = 4
 	v := core.Verdict{NeedsReview: ownerErr != nil || prioErr != nil || reachErr != nil || fixErr != nil}
+	external := p.isExternalContainer(ctx, c.Resource)
 	if ownerErr == nil {
 		v.Owner = strings.TrimSpace(ownerOut.Team)
 		v.Confidence = strings.ToLower(ownerOut.Confidence)
 		v.Reasoning = ownerOut.Reasoning
 		v.StaleRecord = ownerOut.StaleRecord
+	}
+	if external {
+		// External containers are not owned by us: never assign an owner.
+		v.Owner = ""
+		v.Confidence = ""
 	}
 	if prioErr == nil {
 		v.Priority = strings.ToLower(prioOut.Priority)
@@ -331,7 +355,7 @@ func (p *Pipeline) judgeCase(ctx context.Context, runID string, c core.Case) (co
 	if err := p.store.UpsertVerdict(ctx, c.ID, v); err != nil {
 		return c, calls, err
 	}
-	if ownerErr == nil && v.Owner != "" {
+	if ownerErr == nil && v.Owner != "" && !external {
 		if err := p.store.UpdateCaseOwner(ctx, c.ID, v.Owner, v.Confidence); err != nil {
 			return c, calls, err
 		}

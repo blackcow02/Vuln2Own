@@ -281,3 +281,57 @@ func TestSubscribeUnknownRun(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestRunSyncNeverAssignsOwnerToExternalContainer(t *testing.T) {
+	st, p, _ := setup(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	img, err := st.UpsertImage(ctx, store.ImageRecord{Reference: "php:8.5-fpm-alpine3.24", Tag: "8.5-fpm-alpine3.24"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateImageOwnership(ctx, img.ID, "external"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertFinding(ctx, store.FindingRecord{
+		Finding: core.Finding{
+			ID: "f2", Source: core.SourceTrivy, ResourceType: core.ResourceContainer,
+			Asset: "php:8.5-fpm-alpine3.24", Package: "busybox", CVE: "CVE-2026-140044", Severity: core.SeverityHigh,
+		},
+		Status: "open", FirstSeenAt: now, LastSeenAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateCase(ctx, core.Case{
+		ID: "c2", Title: "busybox on php:8.5-fpm-alpine3.24", Status: "open",
+		Severity: core.SeverityHigh, CVE: "CVE-2026-140044", Resource: "php:8.5-fpm-alpine3.24",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.LinkFindingToCase(ctx, "c2", "f2"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.RunSync(ctx, "run-ext", false); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	v, err := st.GetVerdict(ctx, "c2")
+	if err != nil {
+		t.Fatalf("verdict: %v", err)
+	}
+	if v.Owner != "" || v.Confidence != "" {
+		t.Fatalf("external verdict owner = %q/%q, want empty", v.Owner, v.Confidence)
+	}
+	c, err := st.GetCaseRow(ctx, "c2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Team != "" {
+		t.Fatalf("external case team = %q, want empty", c.Team)
+	}
+	// The internal server case in the same run still gets its owner.
+	c1, _ := st.GetCaseRow(ctx, "c1")
+	if c1.Team != "HR Systems" {
+		t.Fatalf("internal case team = %q, want HR Systems", c1.Team)
+	}
+}
