@@ -1,0 +1,40 @@
+{{define "myteam.html"}}
+{{template "head" .}}
+<div class="shell">
+  {{template "sidebar" .}}
+  <div class="main-col">
+    {{template "topbar" .}}
+    <div class="main">
+      <div class="page-head">
+        <div>
+          <h1>My team · {{.Team}}</h1>
+          <p class="muted">Only the cases that belong to {{.Team}}.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="row spread">
+          <h2>Team digest</h2>
+          {{if .Digest}}<button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('digest-msg').innerText)">{{icon "copy"}} Copy</button>{{end}}
+        </div>
+        {{if .Digest}}
+        <p id="digest-msg" class="secondary" style="white-space:pre-line">{{.Digest}}</p>
+        {{else}}
+        <p class="muted">No digest yet. A digest is written after a triage run covers {{.Team}}.</p>
+        {{end}}
+      </div>
+
+      <h2>Cases ({{len .Cases}})</h2>
+      {{if .Cases}}
+      <div class="grid-cards">
+        {{range .Cases}}{{template "case_card" .}}{{end}}
+      </div>
+      {{else}}
+      <div class="panel empty">No current cases for {{.Team}}.</div>
+      {{end}}
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+{{end}}

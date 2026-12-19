@@ -359,7 +359,7 @@ role and local time in their timezone. Accounts seeded in every environment:
 **As built (Slice 6):** htmx 2, the htmx SSE extension, 32 Lucide SVGs and a
 custom dark CSS theme are vendored under `web/static/` and embedded (ADR 0016
 supersedes the Web Awesome part of ADR 0011). Pages: Overview (`/`),
-Vulnerabilities (`/vulnerabilities`, table/cards toggle,
+My team (`/my-team`, engineer home — hidden from the sidebar), Vulnerabilities (`/vulnerabilities`, table/cards toggle,
 URL-state filters, case drawer `/cases/{id}` with reassign and mark-fixed
 actions), Resources (`/resources`, servers/containers tabs, resource pages),
 Scans & reports (`/scans`, scan form with polling job status, report upload,
@@ -367,8 +367,8 @@ schedules CRUD, tracked images), Triage runs (`/triage`, run button, live wall
 over SSE `/events/{run}`, past runs, Nexus routing stats), Teams (`/teams`,
 digests with copy), Settings (`/settings`, Scout creds, default schedule,
 timezone, read-only model routing). Engineers are scoped to their own team;
-Security-only pages redirect engineers to `/` (Overview, which is
-team-scoped for engineers); the former My team page was removed. A **Setup** wizard
+Security-only pages redirect engineers to `/my-team` (not shown in the
+sidebar). A **Setup** wizard
 (`/setup`) opens after the first IT Security sign-in until dismissed or until
 the model key and at least one scanner are ready; it shows the Fireworks key
 status, scanner status/install buttons, and data links. Dismissal is stored in

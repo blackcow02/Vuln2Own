@@ -353,7 +353,7 @@ func (h *Handler) requireSecurity(w http.ResponseWriter, r *http.Request) (auth.
 		if r.Header.Get("HX-Request") == "true" {
 			http.Error(w, "forbidden", http.StatusForbidden)
 		} else {
-			http.Redirect(w, r, "/", http.StatusSeeOther)
+			http.Redirect(w, r, "/my-team", http.StatusSeeOther)
 		}
 		return auth.Session{}, false
 	}
@@ -417,6 +417,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case path == "/setup/done" && method == http.MethodPost:
 		h.setupDone(w, r)
+		return
+	case path == "/my-team" && method == http.MethodGet:
+		h.myTeam(w, r)
 		return
 	case path == "/watch" && method == http.MethodGet:
 		h.watch(w, r)
@@ -748,6 +751,34 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------- my team ----------
+
+type myTeamData struct {
+	baseData
+	Team   string
+	Digest string
+	Cases  []core.Case
+}
+
+func (h *Handler) myTeam(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if sess.User.Role == core.RoleSecurity {
+		http.Redirect(w, r, "/teams", http.StatusSeeOther)
+		return
+	}
+	ctx := r.Context()
+	team := sess.User.Team
+	data := myTeamData{baseData: h.base(sess, "My team", "myteam"), Team: team}
+	if d, err := h.svc.TeamDigest(ctx, team); err == nil {
+		data.Digest = d.Message
+	}
+	if cases, err := h.svc.ListCases(ctx, core.CaseFilter{Status: "current", Team: team}); err == nil {
+		data.Cases = cases
+	}
+	h.render(w, http.StatusOK, "myteam.html", data)
+}
 
 // ---------- vulnerabilities ----------
 
