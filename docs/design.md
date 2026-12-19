@@ -64,9 +64,9 @@ on first boot. `fly.toml` sets one machine, one volume, `min_machines_running
 deploy; `docs/demo/script.md` follows the hackathon video segments. Fly deploy
 itself and the public GitHub repo are still open tasks.
 
-**As built (versioning):** the binary reports `v0.01.<YYYYMMDD><NN>-beta` —
-base `v0.01`, the UTC build date, and a per-day two-digit build sequence
-(`01`, `02`, …). `scripts/build.sh` stamps `internal/version.Date` and `.Seq`
+**As built (versioning):** the binary reports `v0.01.<NN>-beta-<YYYYMMDD>` —
+base `v0.01`, a per-day two-digit build sequence (`01`, `02`, …), `-beta`,
+and the UTC build date. `scripts/build.sh` stamps `internal/version.Date` and `.Seq`
 via `-ldflags -X`; the counter lives in the gitignored
 `tmp/.build-seq-<date>` (override with `BUILD_DATE` / `BUILD_SEQ` for
 reproducible builds). The version is logged at startup, returned by

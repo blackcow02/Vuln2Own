@@ -222,12 +222,12 @@ Notes:
 ## Versioning
 
 The binary reports its version at startup, on `GET /version`, and in the
-sidebar footer, e.g. `v0.01.2026121901-beta`: `v0.01` base, UTC build date
-(`YYYYMMDD`) and a per-day build sequence number (`01`, `02`, … kept in
+sidebar footer, e.g. `v0.01.07-beta-20261219`: `v0.01` base, per-day build sequence number
+(`01`, `02`, …) and UTC build date (`YYYYMMDD`) — the sequence is kept in
 `tmp/.build-seq-<date>`; override with `BUILD_DATE` / `BUILD_SEQ`). Build:
 
 ```bash
-./scripts/build.sh          # builds all platforms into tmp/ as v0.01.<YYYYMMDD><NN>-beta
+./scripts/build.sh          # builds all platforms into tmp/ as v0.01.<NN>-beta-<YYYYMMDD>
 ```
 
 ## Tests
