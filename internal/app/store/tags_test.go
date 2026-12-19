@@ -85,4 +85,7 @@ func TestCaseTagCountsAndFilter(t *testing.T) {
 	if got := ids(core.CaseFilter{Status: "current", Tag: "php"}); len(got) != 0 {
 		t.Fatalf("tag=php -> %v, want none", got)
 	}
+	if got := ids(core.CaseFilter{Status: "current", Tags: []string{"openssl", "mysql"}}); len(got) != 2 {
+		t.Fatalf("tags=openssl,mysql -> %v, want c-ssl and c-mysql", got)
+	}
 }

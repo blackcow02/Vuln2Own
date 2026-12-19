@@ -73,10 +73,21 @@ func caseConditions(f core.CaseFilter) ([]string, []any) {
 	if f.KEV {
 		conds = append(conds, `cases.kev = 1`)
 	}
+	tagList := f.Tags
 	if f.Tag != "" {
+		tagList = append([]string{f.Tag}, tagList...)
+	}
+	if len(tagList) > 0 {
 		var prefixes []string
-		for _, p := range core.TagPrefixes(f.Tag) {
-			prefixes = append(prefixes, `LOWER(f2.package) LIKE '`+p+`%'`)
+		seenP := map[string]bool{}
+		for _, tag := range tagList {
+			for _, p := range core.TagPrefixes(tag) {
+				if seenP[p] {
+					continue
+				}
+				seenP[p] = true
+				prefixes = append(prefixes, `LOWER(f2.package) LIKE '`+p+`%'`)
+			}
 		}
 		if len(prefixes) > 0 {
 			conds = append(conds, `EXISTS (

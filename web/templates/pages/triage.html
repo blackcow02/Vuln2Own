@@ -24,6 +24,7 @@
           <span class="muted">Cards appear as each case is judged · click a card for details</span>
         </div>
         <div class="wall" id="triage-wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
+        <div hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="done" hx-swap="innerHTML" style="display:none"></div>
       </div>
       {{else}}
       <div class="panel">
@@ -39,13 +40,6 @@
 </div>
 <div id="drawer"></div>
 {{template "foot" .}}
-<script>
-document.body.addEventListener('htmx:sseClose', function (e) {
-  if (e.detail && e.detail.type === 'message' && e.target && e.target.id === 'triage-wall') {
-    htmx.ajax('GET', '/triage', { target: '#past-runs', swap: 'outerHTML' });
-  }
-});
-</script>
 {{end}}
 
 {{define "triage_runs"}}

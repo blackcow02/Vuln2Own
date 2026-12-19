@@ -370,7 +370,9 @@ OSV, CISA alerts RSS, MSRC Update Guide RSS — written to `data/feeds/news/`
 (`NEWS_DIR`) by `scripts/fetch-news.py` and loaded at startup (offline-first;
 re-run the script to refresh, like the KEV/EPSS feeds). Source chips
 (`src=kev|nvd|osv|cisa|msrc`) and a date window (`since=7|30|90|all`) narrow
-the stream; clicking a tag filters both the stream and the cases panel; each
+the stream; clicking tags toggles them in a multi-select (`?tag=a,b`, any
+match) that filters both the stream and the cases panel (Vulnerabilities
+accepts comma-separated tags too); each
 news item links to its source (NVD/OSV/advisory URL) and carries source,
 severity/CVSS, tag and KEV due-date/ransomware badges. See
 [ADR 0018](adr/0018-adr-watch-page-tech-tags-and-bundled-news-feeds.md).
@@ -411,9 +413,10 @@ applications list via datalist. See
 and never moved to `running`; the Past runs table was only rendered on page
 load so a completed run still showed `queued`. `RunSync` now sets `running`
 on start and `finishRun` sets `done`/`failed`; when the wall receives the
-final `done` SSE event (`htmx:sseClose`), the page re-fetches the Past runs
-panel (`HX-Request` returns the `triage_runs` fragment) so the row updates
-without a manual reload.
+final `done` SSE event, a hidden `sse-swap="done"` target swaps in an
+`hx-trigger="load"` element that re-fetches `/triage` (`HX-Request` returns
+the `triage_runs` fragment) into `#past-runs`, so the row updates without a
+manual reload.
 
 **Fix (SSE reconnect loop):** when a run finished, the SSE stream closed and
 the browser EventSource reconnected, replaying the whole run history into the

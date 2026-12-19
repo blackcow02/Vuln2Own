@@ -44,6 +44,8 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"statusClass":   statusClass,
 		"tagSize":       tagSize,
 		"newsLabel":     newsLabel,
+		"watchBaseURL":  watchBaseURL,
+		"watchTagURL":   watchTagURL,
 		"canEditHost":   canEditHost,
 		"canEditImage":  canEditImage,
 		"appVersion":    version.Full,
@@ -762,7 +764,8 @@ func tagSize(count, max int) string {
 
 type watchData struct {
 	baseData
-	Tag          string
+	Selected     []string
+	SelectedText string
 	Src          string
 	Since        int
 	SinceOptions []int
@@ -775,13 +778,57 @@ type watchData struct {
 	FeedDate     string
 }
 
+// watchBaseURL builds a /watch URL for the selected tags, source and window.
+func watchBaseURL(selected []string, src string, since int) string {
+	v := url.Values{}
+	if len(selected) > 0 {
+		v.Set("tag", strings.Join(selected, ","))
+	}
+	if src != "" {
+		v.Set("src", src)
+	}
+	if since > 0 {
+		v.Set("since", strconv.Itoa(since))
+	} else {
+		v.Set("since", "all")
+	}
+	return "/watch?" + v.Encode()
+}
+
+// watchTagURL toggles tag in the selection and returns the resulting URL.
+func watchTagURL(selected []string, tag, src string, since int) string {
+	var next []string
+	found := false
+	for _, t := range selected {
+		if t == tag {
+			found = true
+			continue
+		}
+		next = append(next, t)
+	}
+	if !found {
+		next = append(next, tag)
+	}
+	return watchBaseURL(next, src, since)
+}
+
 func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
 	sess, ok := h.requireUser(w, r)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
-	tag := core.TagFor(q.Get("tag"))
+	var selected []string
+	seenTag := map[string]bool{}
+	for _, raw := range q["tag"] {
+		for _, part := range strings.Split(raw, ",") {
+			t := core.TagFor(part)
+			if t != "" && !seenTag[t] {
+				seenTag[t] = true
+				selected = append(selected, t)
+			}
+		}
+	}
 	src := strings.ToLower(strings.TrimSpace(q.Get("src")))
 	validSrc := map[string]bool{"": true, "all": true}
 	for _, s := range core.NewsSources {
@@ -829,8 +876,17 @@ func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
 		if cutoff != "" && it.Date != "" && it.Date < cutoff {
 			continue
 		}
-		if tag != "" && !hasString(it.Tags, tag) {
-			continue
+		if len(selected) > 0 {
+			match := false
+			for _, t := range selected {
+				if hasString(it.Tags, t) {
+					match = true
+					break
+				}
+			}
+			if !match {
+				continue
+			}
 		}
 		counts[it.Source]++
 		if src == "all" || src == "" || it.Source == src {
@@ -841,7 +897,7 @@ func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
 		filtered = filtered[:100]
 	}
 	cf := scope
-	cf.Tag = tag
+	cf.Tags = selected
 	cases, err := h.svc.ListCases(r.Context(), cf)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -852,7 +908,8 @@ func (h *Handler) watch(w http.ResponseWriter, r *http.Request) {
 	}
 	data := watchData{
 		baseData:     h.base(sess, "Watch", "watch"),
-		Tag:          tag,
+		Selected:     selected,
+		SelectedText: strings.Join(selected, " + "),
 		Src:          src,
 		Since:        since,
 		SinceOptions: []int{7, 30, 90, 0},
@@ -897,7 +954,18 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Confidence: q.Get("confidence"),
 		Query:      q.Get("q"),
 		KEV:        q.Get("kev") == "1",
-		Tag:        core.TagFor(q.Get("tag")),
+	}
+	for _, raw := range q["tag"] {
+		for _, part := range strings.Split(raw, ",") {
+			if t := core.TagFor(part); t != "" {
+				if filter.Tag == "" {
+					filter.Tag = t
+				}
+				if !hasString(filter.Tags, t) {
+					filter.Tags = append(filter.Tags, t)
+				}
+			}
+		}
 	}
 	if filter.Status == "" {
 		filter.Status = "current"
@@ -948,7 +1016,9 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 	if filter.KEV {
 		vals.Set("kev", "1")
 	}
-	if filter.Tag != "" {
+	if len(filter.Tags) > 0 {
+		vals.Set("tag", strings.Join(filter.Tags, ","))
+	} else if filter.Tag != "" {
 		vals.Set("tag", filter.Tag)
 	}
 	data := vulnData{
@@ -1973,10 +2043,11 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request, runID string) {
 			fragment := h.sseFragment(ev)
 			writeSSE(w, fragment)
 			if ev.Kind == "run-done" {
-				// Tell the browser (htmx sse-close="done") to stop
-				// reconnecting; otherwise EventSource reconnects and the
-				// run history is replayed in an endless loop.
-				_, _ = io.WriteString(w, "event: done\ndata: done\n\n")
+				// Send a final "done" event: the wall's sse-close="done"
+				// stops EventSource from reconnecting, and the done swap
+				// target triggers an htmx reload of the Past runs panel.
+				_, _ = io.WriteString(w, "event: done\n")
+				writeSSE(w, `<div hx-get="/triage" hx-trigger="load" hx-target="#past-runs" hx-swap="outerHTML"></div>`)
 				flusher.Flush()
 				return
 			}
