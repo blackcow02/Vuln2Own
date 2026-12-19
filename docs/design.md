@@ -399,8 +399,9 @@ images and exposed via `core.Service.ListApplications`. A container image can
 be used by **multiple applications**: `images.services_json` (migration 0013,
 `core.Image.Services`) stores the list; `UpdateImageServices` validates names
 against the applications list and updates world labels; image teams are the
-union of its applications' teams. Container detail edits applications with
-checkboxes; the containers list shows them joined; server detail offers the
+union of its applications' teams. Inventory images inherit their applications
+automatically from the deploy log/image labels until edited. Container detail
+edits applications with checkboxes; the containers list shows them joined; server detail offers the
 applications list via datalist. See
 [ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
 

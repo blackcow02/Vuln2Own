@@ -21,6 +21,10 @@ resource editor previously stored one free-text "owning service" per image.
   joined display string. `core.Service.UpdateImageServices` validates names
   against the applications list, persists the list, and updates the in-memory
   world labels (`SetImageServices`).
+- Tracked images that are in the deploy inventory **inherit their
+  applications automatically** from `deploys.csv` / image labels when no
+  explicit list has been saved; IT Security can override with the checkboxes
+  (which persists `services_json`).
 - Container detail (Resources) replaces the single "Owning service" text box
   with checkboxes of applications (showing each application's teams/servers);
   an image's teams are the union of its applications' teams. The container

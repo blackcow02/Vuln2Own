@@ -148,13 +148,22 @@ func (a *App) ListImages(ctx context.Context) ([]core.Image, error) {
 		return nil, err
 	}
 	appTeams := map[string][]string{}
+	imageApps := map[string][]string{}
 	if a.world != nil {
 		for _, app := range a.world.Applications() {
 			appTeams[app.Name] = app.Teams
+			for _, ref := range app.Images {
+				imageApps[ref] = append(imageApps[ref], app.Name)
+			}
 		}
 	}
 	for i := range images {
 		images[i].Ownership = a.effectiveOwnership(images[i])
+		// Images in the deploy inventory inherit the applications that deploy
+		// them (from deploys.csv / image labels) unless explicitly edited.
+		if len(images[i].Services) == 0 && len(imageApps[images[i].Reference]) > 0 {
+			images[i].Services = imageApps[images[i].Reference]
+		}
 		if a.world != nil {
 			if lbl, ok := a.world.Images[images[i].Reference]; ok && lbl.Team != "" && len(images[i].Services) == 0 {
 				images[i].Teams = []string{lbl.Team}

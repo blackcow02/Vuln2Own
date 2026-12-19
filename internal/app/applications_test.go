@@ -45,6 +45,24 @@ func TestApplicationsAndMultiServiceImages(t *testing.T) {
 		t.Errorf("data-etl application = %+v", etl)
 	}
 
+	// Images in the deploy inventory inherit their applications automatically.
+	inventory, err := st.UpsertImage(ctx, store.ImageRecord{Reference: "python:3.9-slim", Tag: "3.9-slim"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = inventory
+	images, err := a.ListImages(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, img := range images {
+		if img.Reference == "python:3.9-slim" {
+			if len(img.Services) != 2 || img.Services[0] != "data-etl" || img.Services[1] != "data-warehouse" {
+				t.Fatalf("python:3.9-slim services = %v, want [data-etl data-warehouse]", img.Services)
+			}
+		}
+	}
+
 	// alpine:3.9 is used by two applications with different teams.
 	alpine, err := st.UpsertImage(ctx, store.ImageRecord{Reference: "alpine:3.9", Tag: "3.9"})
 	if err != nil {
@@ -57,7 +75,7 @@ func TestApplicationsAndMultiServiceImages(t *testing.T) {
 	if err != nil || len(got.Services) != 2 || got.Services[0] != "ci-runners" || got.Services[1] != "fin-batch" {
 		t.Fatalf("stored services = %+v, err=%v", got.Services, err)
 	}
-	images, err := a.ListImages(ctx)
+	images, err = a.ListImages(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
