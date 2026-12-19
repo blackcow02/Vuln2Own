@@ -394,3 +394,6 @@ th.sort-desc::after { content: " ▼"; font-size: 10px; color: var(--accent); }
 .badge.under_review { background: var(--badge-medium-bg); color: var(--badge-medium-fg); border-color: var(--badge-medium-bd); }
 .badge.not_fixable { background: var(--badge-low-bg); color: var(--badge-low-fg); }
 .badge.accepted_risk { background: var(--badge-manual-bg); color: var(--badge-manual-fg); border-color: var(--badge-manual-bd); }
+.news-item a.news-link { color: var(--accent); text-decoration: none; }
+.news-item a.news-link:hover { text-decoration: underline; }
+.news-item a.news-link .ext { font-size: 11px; opacity: .8; }

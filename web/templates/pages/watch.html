@@ -30,7 +30,7 @@
             {{range .Items}}
             <div class="news-item">
               <div class="row spread">
-                <strong>{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}</a>{{else}}{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}{{end}}</strong>
+                <strong>{{if .URL}}<a class="news-link" href="{{.URL}}" target="_blank" rel="noopener" title="Open {{if .CVE}}{{.CVE}}{{else}}source{{end}} detail">{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}} <span class="ext">↗</span></a>{{else}}{{if .CVE}}{{.CVE}}{{else}}{{.Title}}{{end}}{{end}}</strong>
                 <span class="muted">{{.Date}}</span>
               </div>
               {{if and .CVE .Title}}<div class="secondary" style="margin-top:2px">{{.Title}}</div>{{end}}
