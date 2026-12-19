@@ -71,6 +71,17 @@
   <div class="section">
     <h3>Actions</h3>
     <p class="muted">External container — not owned by us, so we cannot fix it or assign an owner. Mark it <strong>Internal</strong> on the container resource if that changes.</p>
+    {{if .CanAct}}
+    <form class="form-grid" style="margin-top:8px" hx-post="/cases/{{.Detail.ID}}/status" hx-target="#drawer" hx-swap="innerHTML">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label>Set status
+        <select name="status">
+          {{range .Statuses}}<option value="{{.}}" {{if eq . $.Detail.Status}}selected{{end}}>{{statusLabel .}}</option>{{end}}
+        </select>
+      </label>
+      <button type="submit">Update status</button>
+    </form>
+    {{end}}
   </div>
   {{else if .CanAct}}
   <div class="section">
@@ -102,6 +113,15 @@
       <button type="submit">Reassign</button>
     </form>
     {{end}}
+    <form class="form-grid" style="margin-top:12px" hx-post="/cases/{{.Detail.ID}}/status" hx-target="#drawer" hx-swap="innerHTML">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label>Set status
+        <select name="status">
+          {{range .Statuses}}<option value="{{.}}" {{if eq . $.Detail.Status}}selected{{end}}>{{statusLabel .}}</option>{{end}}
+        </select>
+      </label>
+      <button type="submit">Update status</button>
+    </form>
   </div>
   {{end}}
 

@@ -442,11 +442,49 @@ func (a *App) ReassignOwner(ctx context.Context, id, owner, note string, actorUs
 	if err := a.store.UpdateCaseOwner(ctx, id, owner, confidence); err != nil {
 		return core.CaseDetail{}, err
 	}
+	// Assigning an owner acknowledges a new case.
+	if owner != "" && existing.Status == "new" {
+		if err := a.store.UpdateCaseStatus(ctx, id, "open"); err != nil {
+			return core.CaseDetail{}, err
+		}
+	}
 	if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
 		CaseID:      id,
 		Kind:        "reassigned",
 		ActorUserID: actorUserID,
 		Note:        historyNote,
+	}); err != nil {
+		return core.CaseDetail{}, err
+	}
+	return a.GetCase(ctx, id)
+}
+
+// SetCaseStatus manually moves a case to another status (e.g. under review,
+// not fixable, accepted risk, or resolved). External containers cannot be
+// marked fixed or resolved because we cannot fix them.
+func (a *App) SetCaseStatus(ctx context.Context, id, status string, actorUserID int64) (core.CaseDetail, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	if !core.ValidCaseStatus(status) {
+		return core.CaseDetail{}, fmt.Errorf("%w: unknown status %q", core.ErrInvalid, status)
+	}
+	row, err := a.store.GetCaseRow(ctx, id)
+	if err != nil {
+		return core.CaseDetail{}, err
+	}
+	if a.externalImageRefs(ctx)[row.Resource] && (status == "fixed_awaiting_scan" || status == "resolved") {
+		return core.CaseDetail{}, fmt.Errorf("%w: external container — we cannot fix this", core.ErrInvalid)
+	}
+	if row.Status == status {
+		return a.GetCase(ctx, id)
+	}
+	if err := a.store.UpdateCaseStatus(ctx, id, status); err != nil {
+		return core.CaseDetail{}, err
+	}
+	if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
+		CaseID:      id,
+		Kind:        "status_changed",
+		ActorUserID: actorUserID,
+		Note:        row.Status + " → " + status,
 	}); err != nil {
 		return core.CaseDetail{}, err
 	}

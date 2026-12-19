@@ -523,7 +523,7 @@ func (im *Importer) ensureCase(ctx context.Context, f core.Finding, now time.Tim
 		c := core.Case{
 			ID:       caseID,
 			Title:    f.Package + " on " + f.Asset,
-			Status:   "open",
+			Status:   "new",
 			Severity: f.Severity,
 			CVE:      f.CVE,
 			Resource: f.Asset,

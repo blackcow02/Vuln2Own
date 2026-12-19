@@ -27,6 +27,7 @@ type Service interface {
 	GetCase(ctx context.Context, id string) (CaseDetail, error)
 	ReassignOwner(ctx context.Context, id, owner, note string, actorUserID int64) (CaseDetail, error)
 	MarkFixed(ctx context.Context, id string, fixed bool, actorUserID int64) (CaseDetail, error)
+	SetCaseStatus(ctx context.Context, id, status string, actorUserID int64) (CaseDetail, error)
 	TeamDigest(ctx context.Context, team string) (Digest, error)
 	ListRuns(ctx context.Context) ([]RunSummary, error)
 	ModelCallStats(ctx context.Context) (ModelCallStats, error)

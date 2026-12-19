@@ -466,6 +466,18 @@ than one case failed with `UNIQUE constraint failed: evidence.id`. Migration
 0014 rebuilds the table with a composite primary key `(case_id, id)` so
 evidence IDs are per-case; existing rows are copied across.
 
+**As built (status lifecycle):** cases have seven statuses — `new` (initial),
+`open` (acknowledged / owner assigned), `under_review`, `fixed_awaiting_scan`,
+`resolved`, `not_fixable`, `accepted_risk`. New cases from imports and scans
+start `new`; owner assignment (triage or manual) moves `new → open`. Manual
+changes go through `SetCaseStatus` (history event `status_changed`), available
+in the case drawer and as a Vulnerabilities bulk action (`set_status`);
+external containers can never be `fixed_awaiting_scan` or `resolved` (skipped
+in bulk with a message). `Current` filters the active statuses (`new`,
+`open`, `under_review`, `fixed_awaiting_scan`); each status also has its own
+filter option; `Resolved` is `resolved`; `All` shows everything. See
+[ADR 0024](adr/0024-adr-case-status-lifecycle-and-bulk-status.md).
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

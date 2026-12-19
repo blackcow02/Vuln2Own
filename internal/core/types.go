@@ -110,7 +110,7 @@ type EventItem struct {
 type Case struct {
 	ID         string   `json:"id"`
 	Title      string   `json:"title"`
-	Status     string   `json:"status"` // open | fixed_awaiting_scan | resolved
+	Status     string   `json:"status"` // new | open | under_review | fixed_awaiting_scan | resolved | not_fixable | accepted_risk
 	Severity   Severity `json:"severity"`
 	CVE        string   `json:"cve,omitempty"`
 	Resource   string   `json:"resource"`
@@ -121,6 +121,27 @@ type Case struct {
 	KEV        bool     `json:"kev"`
 	EPSS       float64  `json:"epss"`
 	External   bool     `json:"external,omitempty"` // container image not owned by the organisation
+}
+
+// CaseStatuses lists the valid case statuses in lifecycle order.
+var CaseStatuses = []string{
+	"new",
+	"open",
+	"under_review",
+	"fixed_awaiting_scan",
+	"resolved",
+	"not_fixable",
+	"accepted_risk",
+}
+
+// ValidCaseStatus reports whether s is one of CaseStatuses.
+func ValidCaseStatus(s string) bool {
+	for _, st := range CaseStatuses {
+		if st == s {
+			return true
+		}
+	}
+	return false
 }
 
 // TagCount is one technology tag and the number of cases carrying it.

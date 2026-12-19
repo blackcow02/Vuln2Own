@@ -374,7 +374,7 @@ func TestScanResolvesAndReopensFindings(t *testing.T) {
 	if _, err := svc.ScanImage(ctx, "node:14", ScanOptions{Scanners: []string{"trivy"}, Force: true}); err != nil {
 		t.Fatalf("first scan: %v", err)
 	}
-	if c := findCase("CVE-2020-1234"); c.Status != "open" {
+	if c := findCase("CVE-2020-1234"); c.Status != "new" {
 		t.Fatalf("initial status = %q", c.Status)
 	}
 
@@ -388,8 +388,8 @@ func TestScanResolvesAndReopensFindings(t *testing.T) {
 	if resolvedCase.Status != "resolved" {
 		t.Fatalf("status after drop = %q, want resolved", resolvedCase.Status)
 	}
-	if c := findCase("CVE-2021-44228"); c.Status != "open" {
-		t.Fatalf("unrelated case status = %q, want open", c.Status)
+	if c := findCase("CVE-2021-44228"); c.Status != "new" {
+		t.Fatalf("unrelated case status = %q, want new", c.Status)
 	}
 	events, err := st.ListCaseEvents(ctx, resolvedCase.ID)
 	if err != nil {

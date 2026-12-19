@@ -24,8 +24,14 @@
           {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{.Dir}}">{{end}}
           <label>Status
             <select name="status">
-              <option value="current" {{if eq .Filter.Status "current"}}selected{{end}}>Current</option>
+              <option value="current" {{if eq .Filter.Status "current"}}selected{{end}}>Current (active)</option>
+              <option value="new" {{if eq .Filter.Status "new"}}selected{{end}}>New</option>
+              <option value="open" {{if eq .Filter.Status "open"}}selected{{end}}>Open</option>
+              <option value="under_review" {{if eq .Filter.Status "under_review"}}selected{{end}}>Under review</option>
+              <option value="fixed_awaiting_scan" {{if eq .Filter.Status "fixed_awaiting_scan"}}selected{{end}}>Fixed · awaiting next scan</option>
               <option value="resolved" {{if eq .Filter.Status "resolved"}}selected{{end}}>Resolved</option>
+              <option value="not_fixable" {{if eq .Filter.Status "not_fixable"}}selected{{end}}>Not fixable</option>
+              <option value="accepted_risk" {{if eq .Filter.Status "accepted_risk"}}selected{{end}}>Accepted risk</option>
               <option value="all" {{if eq .Filter.Status "all"}}selected{{end}}>All</option>
             </select>
           </label>
@@ -87,6 +93,18 @@
             {{if .CanBulkAssign}}<option value="reassign">Reassign team</option>{{end}}
             <option value="mark_fixed">Mark fixed (awaiting re-test)</option>
             <option value="unmark_fixed">Undo mark fixed</option>
+            <option value="set_status">Set status</option>
+          </select>
+        </label>
+        <label id="bulk-status-label" style="display:none">Status
+          <select name="status">
+            <option value="new">New</option>
+            <option value="open">Open</option>
+            <option value="under_review">Under review</option>
+            <option value="fixed_awaiting_scan">Fixed · awaiting next scan</option>
+            <option value="resolved">Resolved</option>
+            <option value="not_fixable">Not fixable</option>
+            <option value="accepted_risk">Accepted risk</option>
           </select>
         </label>
         {{if .CanBulkAssign}}

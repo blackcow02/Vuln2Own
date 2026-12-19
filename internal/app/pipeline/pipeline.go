@@ -371,6 +371,13 @@ func (p *Pipeline) judgeCase(ctx context.Context, runID string, c core.Case) (co
 		}
 		c.Team = v.Owner
 		c.Confidence = v.Confidence
+		// Assigning an owner acknowledges a new case.
+		if c.Status == "new" {
+			if err := p.store.UpdateCaseStatus(ctx, c.ID, "open"); err != nil {
+				return c, calls, err
+			}
+			c.Status = "open"
+		}
 	}
 	if prioErr == nil && v.Priority != "" {
 		if err := p.store.UpdateCasePriority(ctx, c.ID, v.Priority); err != nil {

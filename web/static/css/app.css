@@ -388,3 +388,9 @@ th.sort-desc::after { content: " ▼"; font-size: 10px; color: var(--accent); }
 .devtools-detail { border-top: 1px solid var(--border); padding: 8px 14px; max-height: 30vh; overflow: auto; background: var(--surface-2); }
 .devtools-detail-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .devtools-pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; line-height: 1.4; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin: 0; max-height: 22vh; overflow: auto; }
+
+/* case status badges */
+.badge.new { background: rgba(57,135,229,.16); color: #8fb8f0; border-color: rgba(57,135,229,.4); }
+.badge.under_review { background: var(--badge-medium-bg); color: var(--badge-medium-fg); border-color: var(--badge-medium-bd); }
+.badge.not_fixable { background: var(--badge-low-bg); color: var(--badge-low-fg); }
+.badge.accepted_risk { background: var(--badge-manual-bg); color: var(--badge-manual-fg); border-color: var(--badge-manual-bd); }

@@ -189,6 +189,10 @@ function updateBulkBar() {
   if (action && ownerLabel) {
     ownerLabel.style.display = action.value === 'reassign' ? '' : 'none';
   }
+  var statusLabel = document.getElementById('bulk-status-label');
+  if (action && statusLabel) {
+    statusLabel.style.display = action.value === 'set_status' ? '' : 'none';
+  }
 }
 document.addEventListener('change', function (e) {
   if (e.target.id === 'select-all') {

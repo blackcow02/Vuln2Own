@@ -351,3 +351,23 @@ func TestRunSyncNeverAssignsOwnerToExternalContainer(t *testing.T) {
 		t.Fatalf("internal case team = %q, want HR Systems", c1.Team)
 	}
 }
+
+func TestRunSyncAcknowledgesNewCaseOnOwnerAssignment(t *testing.T) {
+	st, p, _ := setup(t)
+	ctx := context.Background()
+	if err := st.CreateCase(ctx, core.Case{
+		ID: "c-new", Title: "new case", Status: "new", Severity: core.SeverityHigh, Resource: "hr-app-03",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.RunSync(ctx, "run-new", false); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	c, err := st.GetCaseRow(ctx, "c-new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Team != "HR Systems" || c.Status != "open" {
+		t.Fatalf("new case after triage = team %q status %q, want HR Systems/open", c.Team, c.Status)
+	}
+}

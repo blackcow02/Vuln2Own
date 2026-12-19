@@ -54,10 +54,16 @@ func caseConditions(f core.CaseFilter) ([]string, []any) {
 		args  []any
 	)
 	switch f.Status {
+	case "", "all":
 	case "current":
-		conds = append(conds, `cases.status != 'resolved'`)
+		conds = append(conds, `cases.status IN ('new','open','under_review','fixed_awaiting_scan')`)
 	case "resolved":
 		conds = append(conds, `cases.status = 'resolved'`)
+	default:
+		if core.ValidCaseStatus(f.Status) {
+			conds = append(conds, `cases.status = ?`)
+			args = append(args, f.Status)
+		}
 	}
 	if f.Severity != "" {
 		conds = append(conds, `cases.severity = ?`)

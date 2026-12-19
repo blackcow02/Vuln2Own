@@ -129,10 +129,18 @@ func sevClass(s any) string {
 
 func statusClass(s string) string {
 	switch s {
+	case "new":
+		return "new"
+	case "under_review":
+		return "under_review"
 	case "fixed_awaiting_scan":
 		return "awaiting"
 	case "resolved":
 		return "resolved"
+	case "not_fixable":
+		return "not_fixable"
+	case "accepted_risk":
+		return "accepted_risk"
 	default:
 		return ""
 	}
@@ -140,12 +148,20 @@ func statusClass(s string) string {
 
 func statusLabel(s string) string {
 	switch s {
+	case "new":
+		return "New"
+	case "open", "":
+		return "Open"
+	case "under_review":
+		return "Under review"
 	case "fixed_awaiting_scan":
 		return "Fixed · awaiting next scan"
 	case "resolved":
 		return "Resolved"
-	case "open", "":
-		return "Open"
+	case "not_fixable":
+		return "Not fixable"
+	case "accepted_risk":
+		return "Accepted risk"
 	default:
 		return s
 	}
@@ -427,6 +443,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/fixed") && method == http.MethodPost:
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/fixed")
 		h.caseMarkFixed(w, r, id)
+		return
+	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/status") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/status")
+		h.caseSetStatus(w, r, id)
 		return
 	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/comments") && method == http.MethodPost:
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/comments")
@@ -1181,6 +1201,37 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, base+sep+"msg="+url.QueryEscape(msg), http.StatusSeeOther)
 			return
 		}
+	case "set_status":
+		status := strings.ToLower(strings.TrimSpace(r.FormValue("status")))
+		if !core.ValidCaseStatus(status) {
+			fail("choose a status")
+			return
+		}
+		skippedExternal := 0
+		for _, id := range ids {
+			existing, err := h.svc.GetCase(r.Context(), id)
+			if err != nil {
+				fail(err.Error())
+				return
+			}
+			if sess.User.Role != core.RoleSecurity && existing.Team != sess.User.Team {
+				fail("this case belongs to another team")
+				return
+			}
+			if existing.External && (status == "fixed_awaiting_scan" || status == "resolved") {
+				skippedExternal++
+				continue
+			}
+			if _, err := h.svc.SetCaseStatus(r.Context(), id, status, sess.User.ID); err != nil {
+				fail("bulk set status: " + err.Error())
+				return
+			}
+		}
+		if skippedExternal > 0 {
+			msg := fmt.Sprintf("%d external container case(s) skipped — we cannot fix them", skippedExternal)
+			http.Redirect(w, r, base+sep+"msg="+url.QueryEscape(msg), http.StatusSeeOther)
+			return
+		}
 	default:
 		fail("unknown bulk action")
 		return
@@ -1191,6 +1242,7 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 type caseDrawerData struct {
 	baseData
 	Detail       core.CaseDetail
+	Statuses     []string
 	Teams        []string
 	Comments     []core.Comment
 	CommentError string
@@ -1204,6 +1256,7 @@ func (h *Handler) drawerData(ctx context.Context, sess auth.Session, detail core
 	return caseDrawerData{
 		baseData:   h.base(sess, "Case "+detail.ID, ""),
 		Detail:     detail,
+		Statuses:   core.CaseStatuses,
 		Teams:      h.teams(ctx, sess),
 		Comments:   comments,
 		CanAct:     isSecurity || detail.Team == sess.User.Team,
@@ -1267,6 +1320,32 @@ func (h *Handler) caseMarkFixed(w http.ResponseWriter, r *http.Request, id strin
 	}
 	fixed := r.FormValue("fixed") == "true"
 	detail, err := h.svc.MarkFixed(r.Context(), id, fixed, sess.User.ID)
+	if err != nil {
+		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
+		return
+	}
+	w.Header().Set("HX-Trigger", "cases-refresh")
+	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
+}
+
+func (h *Handler) caseSetStatus(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	existing, err := h.svc.GetCase(r.Context(), id)
+	if err != nil {
+		h.render(w, http.StatusNotFound, "sse_error", map[string]string{"Message": "Case not found."})
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && existing.Team != sess.User.Team {
+		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "This case belongs to another team."})
+		return
+	}
+	detail, err := h.svc.SetCaseStatus(r.Context(), id, r.FormValue("status"), sess.User.ID)
 	if err != nil {
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
 		return
