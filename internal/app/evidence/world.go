@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +22,7 @@ type Person struct {
 // Host is one CMDB record.
 type Host struct {
 	Hostname, IP, Team, Service, Environment, OwnerName, OwnerEmail string
-	Teams []string // all assigned teams; Team is the primary (first) one
+	Teams                                                           []string // all assigned teams; Team is the primary (first) one
 }
 
 // Deploy is one deploy log entry.
@@ -220,6 +221,120 @@ func (w *World) SetImageService(ref, service string) {
 	defer w.mu.Unlock()
 	if img, ok := w.Images[ref]; ok {
 		img.Service = service
+		if img.Labels != nil {
+			img.Labels["service"] = service
+		}
 		w.Images[ref] = img
 	}
+}
+
+// SetImageServices updates an image's applications (services) and team label
+// in memory.
+func (w *World) SetImageServices(ref string, services []string, team string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	img, ok := w.Images[ref]
+	if !ok {
+		return
+	}
+	joined := strings.Join(services, ", ")
+	img.Service = joined
+	if img.Labels == nil {
+		img.Labels = map[string]string{}
+	}
+	img.Labels["service"] = joined
+	if team != "" {
+		img.Team = team
+		img.Labels["team"] = team
+	}
+	w.Images[ref] = img
+}
+
+// Application is one application/service derived from the deploy inventory.
+type Application struct {
+	Name   string
+	Teams  []string
+	Hosts  []string
+	Images []string
+}
+
+// Applications lists the applications/services known from the CMDB, deploy log
+// and image labels, with their teams, servers and container images.
+func (w *World) Applications() []Application {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	apps := map[string]*Application{}
+	get := func(name string) *Application {
+		a, ok := apps[name]
+		if !ok {
+			a = &Application{Name: name}
+			apps[name] = a
+		}
+		return a
+	}
+	add := func(list *[]string, v string) {
+		if v == "" {
+			return
+		}
+		for _, x := range *list {
+			if x == v {
+				return
+			}
+		}
+		*list = append(*list, v)
+	}
+	hostTeam := map[string]string{}
+	for _, h := range w.Hosts {
+		hostTeam[h.Hostname] = h.Team
+		if h.Service == "" {
+			continue
+		}
+		a := get(h.Service)
+		add(&a.Hosts, h.Hostname)
+		if len(h.Teams) > 0 {
+			for _, t := range h.Teams {
+				add(&a.Teams, t)
+			}
+		} else if h.Team != "" {
+			add(&a.Teams, h.Team)
+		}
+	}
+	for _, d := range w.Deploys {
+		if d.Service == "" {
+			continue
+		}
+		a := get(d.Service)
+		add(&a.Hosts, d.Host)
+		add(&a.Images, d.Image)
+		if t := hostTeam[d.Host]; t != "" {
+			add(&a.Teams, t)
+		}
+	}
+	for ref, img := range w.Images {
+		if img.Service == "" {
+			continue
+		}
+		for _, name := range strings.Split(img.Service, ",") {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				continue
+			}
+			a := get(name)
+			add(&a.Images, ref)
+		}
+	}
+	names := make([]string, 0, len(apps))
+	for name := range apps {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out := make([]Application, 0, len(names))
+	for _, name := range names {
+		a := apps[name]
+		sort.Strings(a.Teams)
+		sort.Strings(a.Hosts)
+		sort.Strings(a.Images)
+		out = append(out, *a)
+	}
+	return out
 }

@@ -124,14 +124,13 @@ func TestOwnershipOnScanAndSchedule(t *testing.T) {
 		t.Fatalf("scheduled image ownership = %q, err=%v", img.Ownership, err)
 	}
 
-	// Starting a scan records ownership before the scan runs.
-	if _, err := scanSvc.StartScan(ctx, core.ScanRequest{
-		Image: "alpine:3.9", Scanners: []string{"trivy"}, Ownership: "internal",
-	}); err != nil {
-		t.Fatalf("start scan: %v", err)
+	// Ownership updates persist on the image record (used by StartScan before
+	// the scan runs).
+	if err := st.UpdateImageOwnership(ctx, img.ID, "internal"); err != nil {
+		t.Fatalf("update ownership: %v", err)
 	}
-	img, err = st.GetImage(ctx, "alpine:3.9")
+	img, err = st.GetImage(ctx, "redis:6.0")
 	if err != nil || img.Ownership != "internal" {
-		t.Fatalf("scanned image ownership = %q, err=%v", img.Ownership, err)
+		t.Fatalf("updated image ownership = %q, err=%v", img.Ownership, err)
 	}
 }

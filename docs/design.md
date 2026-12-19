@@ -388,6 +388,18 @@ instead of "no owner found", are excluded from the Overview "No owner found"
 tile, and are grouped under an **External** row in "Open items by team" (no
 owner is expected). See [ADR 0019](adr/0019-adr-container-image-ownership-internal-vs-external.md).
 
+**As built (applications):** applications/services are derived from the
+deploy inventory (`evidence.World.Applications`: CMDB `service`, `deploys.csv`
+service→host/image, image labels) with their teams, servers and container
+images and exposed via `core.Service.ListApplications`. A container image can
+be used by **multiple applications**: `images.services_json` (migration 0013,
+`core.Image.Services`) stores the list; `UpdateImageServices` validates names
+against the applications list and updates world labels; image teams are the
+union of its applications' teams. Container detail edits applications with
+checkboxes; the containers list shows them joined; server detail offers the
+applications list via datalist. See
+[ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

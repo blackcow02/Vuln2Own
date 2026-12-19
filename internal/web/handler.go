@@ -1354,13 +1354,14 @@ func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
 
 type resourceServerData struct {
 	baseData
-	Host     core.HostInfo
-	Teams    []string
-	CanEdit  bool
-	Cases    []core.Case
-	Comments []core.Comment
-	Message  string
-	Error    string
+	Host         core.HostInfo
+	Teams        []string
+	Applications []core.Application
+	CanEdit      bool
+	Cases        []core.Case
+	Comments     []core.Comment
+	Message      string
+	Error        string
 }
 
 func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName string) {
@@ -1399,28 +1400,31 @@ func (h *Handler) resourceServer(w http.ResponseWriter, r *http.Request, rawName
 	}
 	sort.Strings(teams)
 	comments, _ := h.svc.ListComments(r.Context(), "host", host.Hostname)
+	apps, _ := h.svc.ListApplications(r.Context())
 	h.render(w, http.StatusOK, "resource_server.html", resourceServerData{
-		baseData: h.base(sess, host.Hostname, "resources"),
-		Host:     *host,
-		Teams:    teams,
-		CanEdit:  canEditHost(sess.User, *host),
-		Cases:    cases,
-		Comments: comments,
-		Message:  q.Get("msg"),
-		Error:    q.Get("error"),
+		baseData:     h.base(sess, host.Hostname, "resources"),
+		Host:         *host,
+		Teams:        teams,
+		CanEdit:      canEditHost(sess.User, *host),
+		Applications: apps,
+		Cases:        cases,
+		Comments:     comments,
+		Message:      q.Get("msg"),
+		Error:        q.Get("error"),
 	})
 }
 
 type resourceContainerData struct {
 	baseData
-	Image     core.Image
-	Reports   core.ImageReports
-	Cases     []core.Case
-	Schedules []core.ScanSchedule
-	Comments  []core.Comment
-	CanEdit   bool
-	Message   string
-	Error     string
+	Image        core.Image
+	Applications []core.Application
+	Reports      core.ImageReports
+	Cases        []core.Case
+	Schedules    []core.ScanSchedule
+	Comments     []core.Comment
+	CanEdit      bool
+	Message      string
+	Error        string
 }
 
 func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawRef string) {
@@ -1462,6 +1466,7 @@ func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawR
 		}
 	}
 	data.CanEdit = canEditImage(sess.User, data.Image)
+	data.Applications, _ = h.svc.ListApplications(r.Context())
 	data.Comments, _ = h.svc.ListComments(r.Context(), "image", data.Image.Reference)
 	q := r.URL.Query()
 	data.Message = q.Get("msg")
@@ -1554,7 +1559,12 @@ func (h *Handler) resourceContainerEdit(w http.ResponseWriter, r *http.Request, 
 		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
 		return
 	}
-	if err := h.svc.UpdateImageService(r.Context(), id, r.FormValue("service")); err != nil {
+	if apps, ok := r.Form["applications"]; ok {
+		if err := h.svc.UpdateImageServices(r.Context(), id, apps); err != nil {
+			http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+			return
+		}
+	} else if err := h.svc.UpdateImageService(r.Context(), id, r.FormValue("service")); err != nil {
 		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
 	}

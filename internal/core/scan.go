@@ -10,8 +10,18 @@ type Image struct {
 	PinnedDigest      string   `json:"pinned_digest,omitempty"`
 	LastScannedDigest string   `json:"last_scanned_digest,omitempty"`
 	Service           string   `json:"service,omitempty"`
+	Services          []string `json:"services,omitempty"` // applications/services using this image
 	Ownership         string   `json:"ownership,omitempty"` // internal | external
 	Teams             []string `json:"teams,omitempty"`
+}
+
+// Application is a service/application from the deploy inventory, tied to
+// the servers it runs on and the container images it uses.
+type Application struct {
+	Name   string   `json:"name"`
+	Teams  []string `json:"teams,omitempty"`
+	Hosts  []string `json:"hosts,omitempty"`
+	Images []string `json:"images,omitempty"`
 }
 
 // ReportDiff is the difference between consecutive reports from the same

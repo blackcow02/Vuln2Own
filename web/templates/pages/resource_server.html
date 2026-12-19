@@ -45,8 +45,11 @@
             </div>
             {{end}}
           </div>
-          <label>Service
-            <input type="text" name="service" value="{{.Host.Service}}">
+          <label>Application / service
+            <input type="text" name="service" value="{{.Host.Service}}" list="applications-list">
+            <datalist id="applications-list">
+              {{range .Applications}}<option value="{{.Name}}">{{if .Teams}}{{joinStrings .Teams ", "}}{{end}}</option>{{end}}
+            </datalist>
           </label>
           <label>Environment
             <input type="text" name="environment" value="{{.Host.Environment}}" placeholder="prod / staging / dev">

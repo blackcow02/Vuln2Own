@@ -1,0 +1,1 @@
+ALTER TABLE images ADD COLUMN services_json TEXT NOT NULL DEFAULT '[]';

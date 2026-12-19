@@ -147,15 +147,93 @@ func (a *App) ListImages(ctx context.Context) ([]core.Image, error) {
 	if err != nil {
 		return nil, err
 	}
+	appTeams := map[string][]string{}
+	if a.world != nil {
+		for _, app := range a.world.Applications() {
+			appTeams[app.Name] = app.Teams
+		}
+	}
 	for i := range images {
 		images[i].Ownership = a.effectiveOwnership(images[i])
 		if a.world != nil {
-			if lbl, ok := a.world.Images[images[i].Reference]; ok && lbl.Team != "" {
+			if lbl, ok := a.world.Images[images[i].Reference]; ok && lbl.Team != "" && len(images[i].Services) == 0 {
 				images[i].Teams = []string{lbl.Team}
+			}
+			var teams []string
+			seen := map[string]bool{}
+			for _, svc := range images[i].Services {
+				for _, t := range appTeams[svc] {
+					if t != "" && !seen[t] {
+						seen[t] = true
+						teams = append(teams, t)
+					}
+				}
+			}
+			if len(teams) > 0 {
+				images[i].Teams = teams
 			}
 		}
 	}
 	return images, nil
+}
+
+// ListApplications returns the applications/services from the deploy inventory.
+func (a *App) ListApplications(ctx context.Context) ([]core.Application, error) {
+	if a.world == nil {
+		return []core.Application{}, nil
+	}
+	apps := a.world.Applications()
+	out := make([]core.Application, 0, len(apps))
+	for _, app := range apps {
+		out = append(out, core.Application{
+			Name: app.Name, Teams: app.Teams, Hosts: app.Hosts, Images: app.Images,
+		})
+	}
+	return out, nil
+}
+
+// UpdateImageServices sets the applications/services that use a container image.
+func (a *App) UpdateImageServices(ctx context.Context, imageID int64, services []string) error {
+	img, err := a.store.GetImageByID(ctx, imageID)
+	if err != nil {
+		return err
+	}
+	known := map[string][]string{}
+	if a.world != nil {
+		for _, app := range a.world.Applications() {
+			known[app.Name] = app.Teams
+		}
+	}
+	var clean []string
+	seen := map[string]bool{}
+	var teams []string
+	teamSeen := map[string]bool{}
+	for _, svc := range services {
+		svc = strings.TrimSpace(svc)
+		if svc == "" || seen[svc] {
+			continue
+		}
+		if len(known) > 0 {
+			if _, ok := known[svc]; !ok {
+				return fmt.Errorf("%w: unknown application %q", core.ErrInvalid, svc)
+			}
+		}
+		seen[svc] = true
+		clean = append(clean, svc)
+		for _, t := range known[svc] {
+			if t != "" && !teamSeen[t] {
+				teamSeen[t] = true
+				teams = append(teams, t)
+			}
+		}
+	}
+	if err := a.store.UpdateImageServices(ctx, imageID, clean); err != nil {
+		return err
+	}
+	if a.world != nil {
+		a.world.SetImageServices(img.Reference, clean, strings.Join(teams, ", "))
+	}
+	return nil
 }
 
 // effectiveOwnership resolves an image's ownership: an explicit internal or

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/core"
@@ -19,6 +20,7 @@ type ImageRecord struct {
 	PinnedDigest      string
 	LastScannedDigest string
 	Service           string
+	Services          []string
 	Ownership         string // "" = auto (internal if in deploy inventory, else external)
 }
 
@@ -44,7 +46,7 @@ func (s *Store) UpsertImage(ctx context.Context, img ImageRecord) (ImageRecord, 
 // GetImage returns the image with the given reference.
 func (s *Store) GetImage(ctx context.Context, reference string) (ImageRecord, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT
-		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership
+		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership, services_json
 		FROM images WHERE reference = ?`, reference)
 	rec, err := scanImage(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -59,7 +61,7 @@ func (s *Store) GetImage(ctx context.Context, reference string) (ImageRecord, er
 // GetImageByID returns the image with the given id.
 func (s *Store) GetImageByID(ctx context.Context, id int64) (ImageRecord, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT
-		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership
+		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership, services_json
 		FROM images WHERE id = ?`, id)
 	rec, err := scanImage(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -74,7 +76,7 @@ func (s *Store) GetImageByID(ctx context.Context, id int64) (ImageRecord, error)
 // ListImages returns all tracked images ordered by reference.
 func (s *Store) ListImages(ctx context.Context) ([]ImageRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT
-		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership
+		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership, services_json
 		FROM images ORDER BY reference`)
 	if err != nil {
 		return nil, fmt.Errorf("list images: %w", err)
@@ -114,12 +116,19 @@ func scanImage(row rowScanner) (ImageRecord, error) {
 		rec           ImageRecord
 		pinnedDigest  sql.NullString
 		scannedDigest sql.NullString
+		servicesJSON  sql.NullString
 	)
-	if err := row.Scan(&rec.ID, &rec.Reference, &rec.Tag, &pinnedDigest, &scannedDigest, &rec.Service, &rec.Ownership); err != nil {
+	if err := row.Scan(&rec.ID, &rec.Reference, &rec.Tag, &pinnedDigest, &scannedDigest, &rec.Service, &rec.Ownership, &servicesJSON); err != nil {
 		return ImageRecord{}, err
 	}
 	rec.PinnedDigest = pinnedDigest.String
 	rec.LastScannedDigest = scannedDigest.String
+	if servicesJSON.Valid && servicesJSON.String != "" {
+		_ = json.Unmarshal([]byte(servicesJSON.String), &rec.Services)
+	}
+	if len(rec.Services) == 0 && rec.Service != "" {
+		rec.Services = []string{rec.Service}
+	}
 	return rec, nil
 }
 
@@ -568,6 +577,30 @@ func (s *Store) UpdateImageService(ctx context.Context, id int64, service string
 		service, formatTime(time.Now()), id)
 	if err != nil {
 		return fmt.Errorf("update image service: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
+// UpdateImageServices stores the applications/services that use an image.
+func (s *Store) UpdateImageServices(ctx context.Context, id int64, services []string) error {
+	if services == nil {
+		services = []string{}
+	}
+	data, err := json.Marshal(services)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE images SET services_json = ?, service = ?, updated_at = ? WHERE id = ?`,
+		string(data), strings.Join(services, ", "), formatTime(time.Now()), id)
+	if err != nil {
+		return fmt.Errorf("update image services: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {

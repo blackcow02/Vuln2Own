@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -61,7 +62,7 @@ func TestImages(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get image by id: %v", err)
 	}
-	if byID != updated {
+	if !reflect.DeepEqual(byID, updated) {
 		t.Fatalf("get by id = %+v, want %+v", byID, updated)
 	}
 
