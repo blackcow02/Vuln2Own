@@ -2,32 +2,37 @@ package main
 
 import (
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/blackcow02/vuln2own/internal/auth"
 )
 
 type config struct {
-	Addr          string
-	DBPath        string
-	APIURL        string
-	SecureCookie  bool
-	DemoPassword  string
-	SynthDir      string
-	FeedsDir      string
-	TrivyCacheDir string
+	Addr              string
+	DBPath            string
+	APIURL            string
+	SecureCookie      bool
+	DemoPassword      string
+	SynthDir          string
+	FeedsDir          string
+	FeedsAutoRefresh  bool
+	FeedsRefreshHours int
+	TrivyCacheDir     string
 }
 
 func loadConfig() config {
 	return config{
-		Addr:          normalizeAddr(os.Getenv("ADDR")),
-		DBPath:        envOr("DB_PATH", "./vuln2own.db"),
-		APIURL:        strings.TrimSpace(os.Getenv("API_URL")),
-		SecureCookie:  envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
-		DemoPassword:  envOr("DEMO_PASSWORD", auth.DemoPassword),
-		SynthDir:      envOr("SYNTH_DIR", "data/synthetic"),
-		FeedsDir:      envOr("FEEDS_DIR", "data/feeds"),
-		TrivyCacheDir: strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
+		Addr:              normalizeAddr(os.Getenv("ADDR")),
+		DBPath:            envOr("DB_PATH", "./vuln2own.db"),
+		APIURL:            strings.TrimSpace(os.Getenv("API_URL")),
+		SecureCookie:      envBool("COOKIE_SECURE") || os.Getenv("FLY_APP_NAME") != "",
+		DemoPassword:      envOr("DEMO_PASSWORD", auth.DemoPassword),
+		SynthDir:          envOr("SYNTH_DIR", "data/synthetic"),
+		FeedsDir:          envOr("FEEDS_DIR", "data/feeds"),
+		FeedsAutoRefresh:  envBoolDefault("FEEDS_AUTO_REFRESH", true),
+		FeedsRefreshHours: envIntOr("FEEDS_REFRESH_HOURS", 24),
+		TrivyCacheDir:     strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
 	}
 }
 
@@ -57,4 +62,30 @@ func envBool(key string) bool {
 		return true
 	}
 	return false
+}
+
+func envBoolDefault(key string, fallback bool) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	if v == "" {
+		return fallback
+	}
+	switch v {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	return fallback
+}
+
+func envIntOr(key string, fallback int) int {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
 }

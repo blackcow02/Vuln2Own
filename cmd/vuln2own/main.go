@@ -84,8 +84,14 @@ func main() {
 
 	feeds, err := enrich.Load(cfg.FeedsDir)
 	if err != nil {
-		log.Printf("feeds not loaded (%v); KEV/EPSS will be empty", err)
-		feeds = nil
+		log.Printf("feeds not loaded (%v); starting empty and refreshing in background", err)
+		feeds = enrich.Empty()
+	}
+	if cfg.FeedsAutoRefresh {
+		log.Printf("feeds auto-refresh: on (stale after %dh, FEEDS_AUTO_REFRESH=off to disable)", cfg.FeedsRefreshHours)
+		go enrich.AutoRefresh(ctx, feeds, cfg.FeedsDir, time.Duration(cfg.FeedsRefreshHours)*time.Hour, log.Printf)
+	} else {
+		log.Printf("feeds auto-refresh: off (using bundled feeds in %s)", cfg.FeedsDir)
 	}
 
 	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds})

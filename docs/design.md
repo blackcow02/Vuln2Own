@@ -243,6 +243,12 @@ are unchanged. **Decisions:**
   feeds) and link the finding to it.
 - Not yet built: scanner DB warm-up status in the UI. `TRIVY_DB_VERSION` is
   an env override (default empty) used in the cache key.
+- KEV/EPSS feeds auto-refresh: at startup if the bundled feed is older than 24h
+  (or missing) the latest is downloaded into `data/feeds` atomically and reloaded
+  into the shared `enrich.Feeds` (mutex-protected); a daily ticker repeats it.
+  Failed downloads keep the bundled/previous feeds. Controlled by
+  `FEEDS_AUTO_REFRESH` (default on; set false/off for the demo) and
+  `FEEDS_REFRESH_HOURS` (default 24).
 
 **As built (scanner onboarding):** `scan.Service` exposes `ScannerStatuses`
 (available / ready / path / reason / hint / DB ready) and `InstallScanner`

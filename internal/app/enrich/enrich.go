@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // KEVEntry is one CISA Known Exploited Vulnerabilities entry.
@@ -27,8 +28,10 @@ type KEVEntry struct {
 	Ransomware       string `json:"knownRansomwareCampaignUse"`
 }
 
-// Feeds holds the bundled KEV and EPSS lookups.
+// Feeds holds the bundled KEV and EPSS lookups. Safe for concurrent lookups
+// and Reload.
 type Feeds struct {
+	mu             sync.RWMutex
 	KEV            map[string]KEVEntry
 	EPSS           map[string]float64
 	EPSSPercentile map[string]float64
@@ -41,6 +44,16 @@ type kevFile struct {
 	CatalogVersion  string     `json:"catalogVersion"`
 	DateReleased    string     `json:"dateReleased"`
 	Vulnerabilities []KEVEntry `json:"vulnerabilities"`
+}
+
+// Empty returns an initialised, empty Feeds (used when the files are missing
+// so a background refresh can populate them).
+func Empty() *Feeds {
+	return &Feeds{
+		KEV:            make(map[string]KEVEntry),
+		EPSS:           make(map[string]float64),
+		EPSSPercentile: make(map[string]float64),
+	}
 }
 
 // Load reads kev.json and epss.csv.gz (or epss.csv) from dir.
@@ -169,6 +182,8 @@ func (f *Feeds) Lookup(cve string) (kev bool, epss float64) {
 	if f == nil {
 		return false, 0
 	}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
 	cve = strings.ToUpper(strings.TrimSpace(cve))
 	_, kev = f.KEV[cve]
 	epss = f.EPSS[cve]
