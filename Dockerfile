@@ -31,4 +31,4 @@ VOLUME ["/data"]
 EXPOSE 8080
 
 # Warm the Trivy DB in the background on first boot, then run the app.
-CMD ["/bin/sh", "-c", "trivy image --format json --download-db-only >/dev/null 2>&1 & exec /usr/local/bin/vuln2own"]
+CMD ["/bin/sh", "-c", "trivy image --format json --download-db-only >/dev/null 2>&1 & exec /usr/local/bin/vuln2own serve"]

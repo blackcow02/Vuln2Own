@@ -294,3 +294,27 @@ scripts/             fetch-feeds.sh, scan-images.sh, install-scanners.sh
   uploads work without them.
 - Services page and live CrowdStrike/GitHub/registry connections are future
   work.
+
+## Desktop mode (Wails)
+
+The `wails-experimental-app` branch adds a native desktop window via
+[Wails v2](https://wails.io): the same binary serves the embedded UI in a
+native webview.
+
+```bash
+./vuln2own-linux-amd64          # open the desktop app (desktop build)
+./vuln2own-linux-amd64 serve    # run the web server (default in server builds)
+./vuln2own-linux-amd64 version  # print version
+```
+
+Build (Linux needs GTK3 + WebKit2GTK 4.1 dev packages):
+
+```bash
+sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+./scripts/build-desktop.sh   # tmp/vuln2own-linux-amd64 + tmp/vuln2own-windows-amd64.exe
+```
+
+Runtime on Kubuntu/Ubuntu: `libgtk-3-0 libwebkit2gtk-4.1-0`. The Windows
+`.exe` cross-compiles without CGO and needs the WebView2 runtime (present with
+Edge on Windows 10/11). `scripts/build.sh` still builds the static
+cross-platform server binaries; Docker/Fly run `vuln2own serve`.

@@ -1,6 +1,6 @@
 # Plan (proposed): Optional Wails desktop mode (`vuln2own` bare → desktop app, `vuln2own serve` → web server)
 
-- Status: Proposed (not implemented)
+- Status: Implemented (see ADR 0025 and feature 0019)
 - Date: 2026-12-19
 - Branch/worktree: `wails-experimental-app`
 
