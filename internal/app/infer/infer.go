@@ -43,6 +43,8 @@ type CallRecord struct {
 	CaseID           string
 	SessionID        string
 	TraceID          string
+	RequestBody      string
+	ResponseBody     string
 }
 
 // CallContext carries the run/case and Nexus session identity for model calls
@@ -81,6 +83,9 @@ type Config struct {
 	HTTPClient     *http.Client
 	Logger         Logger
 	Sleep          func(time.Duration)
+	// CapturePayloads stores the request body and response text on each
+	// CallRecord (used by the dev tools drawer; off by default).
+	CapturePayloads bool
 }
 
 // ConfigFromEnv reads the inference settings from the environment.
@@ -273,11 +278,24 @@ func (c *Client) acquire(ctx context.Context) error {
 	}
 }
 
+const maxCapturedPayload = 64 << 10 // 64 KiB per request/response capture
+
+func truncatePayload(s string) string {
+	if len(s) <= maxCapturedPayload {
+		return s
+	}
+	return s[:maxCapturedPayload] + "… (truncated)"
+}
+
 // do performs one HTTP request with transport-level retries for 429 and 5xx.
 func (c *Client) do(ctx context.Context, task, model string, messages []chatMessage) (string, error) {
 	body, err := json.Marshal(apiRequest{Model: model, Messages: messages, Temperature: 0})
 	if err != nil {
 		return "", err
+	}
+	capturedReq := ""
+	if c.cfg.CapturePayloads {
+		capturedReq = truncatePayload(string(body))
 	}
 
 	var lastErr error
@@ -301,7 +319,7 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 		resp, err := c.http.Do(req)
 		latency := int(time.Since(start).Milliseconds())
 		if err != nil {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, Error: err.Error()})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, Error: err.Error(), RequestBody: capturedReq})
 			if ctx.Err() != nil {
 				return "", ctx.Err()
 			}
@@ -312,14 +330,14 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 		resp.Body.Close()
 		if readErr != nil {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: readErr.Error()})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: readErr.Error(), RequestBody: capturedReq})
 			lastErr = readErr
 			continue
 		}
 
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
 			msg := fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: msg})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: msg, RequestBody: capturedReq, ResponseBody: truncatePayload(string(data))})
 			lastErr = fmt.Errorf("inference %s: %s", task, msg)
 			if ra := retryAfter(resp.Header.Get("Retry-After")); ra > 0 {
 				c.cfg.Sleep(ra)
@@ -328,18 +346,26 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			msg := fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: msg})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: msg, RequestBody: capturedReq, ResponseBody: truncatePayload(string(data))})
 			return "", fmt.Errorf("inference %s: %s", task, msg)
 		}
 
 		var parsed apiResponse
 		if err := json.Unmarshal(data, &parsed); err != nil {
-			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: "decode response: " + err.Error()})
+			c.log(ctx, CallRecord{Task: task, ModelRequested: model, Routing: routing(model), LatencyMs: latency, StatusCode: resp.StatusCode, TraceID: traceID, Error: "decode response: " + err.Error(), RequestBody: capturedReq, ResponseBody: truncatePayload(string(data))})
 			return "", fmt.Errorf("inference %s: decode response: %w", task, err)
 		}
 		served := parsed.Model
 		if served == "" {
 			served = model
+		}
+		respBody := ""
+		if c.cfg.CapturePayloads {
+			if len(parsed.Choices) > 0 {
+				respBody = truncatePayload(parsed.Choices[0].Message.Content)
+			} else {
+				respBody = truncatePayload(string(data))
+			}
 		}
 		c.log(ctx, CallRecord{
 			Task:             task,
@@ -352,6 +378,8 @@ func (c *Client) do(ctx context.Context, task, model string, messages []chatMess
 			OK:               true,
 			StatusCode:       resp.StatusCode,
 			TraceID:          traceID,
+			RequestBody:      capturedReq,
+			ResponseBody:     respBody,
 		})
 		if len(parsed.Choices) == 0 {
 			return "", fmt.Errorf("inference %s: response had no choices", task)

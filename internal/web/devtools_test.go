@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -91,4 +92,63 @@ func TestDevToolsCallsGatingAndRender(t *testing.T) {
 	if strings.Contains(body, "<html") {
 		t.Fatal("fragment should not be a full page")
 	}
+}
+
+func TestDevToolsHistoryAndCallDetail(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := auth.Seed(ctx, st, auth.DemoPassword); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordModelCall(ctx, store.ModelCall{
+		Task: "owner", ModelRequested: "auto", ModelServed: "deepseek-test", Routing: "nexus-auto",
+		PromptTokens: 10, CompletionTokens: 5, LatencyMs: 100, OK: true, StatusCode: 200,
+		RequestBody: `{"model":"auto","messages":[]}`, ResponseBody: `{"team":"HR Systems"}`,
+		CreatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	recent, err := st.ListModelCallsRecent(ctx, 5, "", false)
+	if err != nil || len(recent) != 1 {
+		t.Fatal(err)
+	}
+	svc, err := app.New(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := auth.New(st, false)
+	h, err := NewHandler(svc, a, WithDevTools(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, err := a.Login(ctx, "security@demo.com", auth.DemoPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie := &http.Cookie{Name: auth.CookieName, Value: sess.Token}
+
+	req := httptest.NewRequest(http.MethodGet, "/dev-tools/history", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "deepseek-test") || !strings.Contains(rec.Body.String(), "owner") {
+		t.Fatalf("history = %d %q", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/dev-tools/calls/"+itoa(recent[0].ID), nil)
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "HR Systems") || !strings.Contains(body, "messages") || !strings.Contains(body, "Request") {
+		t.Fatalf("call detail = %d %q", rec.Code, body)
+	}
+}
+
+func itoa(n int64) string {
+	return strconv.FormatInt(n, 10)
 }

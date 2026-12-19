@@ -645,6 +645,49 @@ func (a *App) ListModelCalls(ctx context.Context, limit int, task string, errors
 	return out, nil
 }
 
+// ModelCallHistory returns all-time aggregates of model calls per task and
+// served model.
+func (a *App) ModelCallHistory(ctx context.Context) (core.ModelCallHistory, error) {
+	tasks, models, err := a.store.ModelCallHistory(ctx)
+	if err != nil {
+		return core.ModelCallHistory{}, err
+	}
+	out := core.ModelCallHistory{
+		Tasks:  make([]core.ModelCallTaskStat, 0, len(tasks)),
+		Models: make([]core.ModelCallModelStat, 0, len(models)),
+	}
+	for _, t := range tasks {
+		out.Total += t.Calls
+		out.Errors += t.Errors
+		out.Tasks = append(out.Tasks, core.ModelCallTaskStat{
+			Task: t.Task, Calls: t.Calls, Errors: t.Errors,
+			AvgLatencyMs: t.AvgLatencyMs, MaxLatencyMs: t.MaxLatencyMs,
+			PromptTokens: t.PromptTokens, CompletionTokens: t.CompletionTokens,
+			NexusAuto: t.NexusAuto, WithSession: t.WithSession, WithTrace: t.WithTrace,
+		})
+	}
+	for _, m := range models {
+		out.Models = append(out.Models, core.ModelCallModelStat{Model: m.Model, Routing: m.Routing, Calls: m.Calls})
+	}
+	return out, nil
+}
+
+// GetModelCall returns one model call with any captured request/response
+// payloads.
+func (a *App) GetModelCall(ctx context.Context, id int64) (core.ModelCall, error) {
+	r, err := a.store.GetModelCall(ctx, id)
+	if err != nil {
+		return core.ModelCall{}, err
+	}
+	return core.ModelCall{
+		ID: r.ID, Task: r.Task, ModelRequested: r.ModelRequested, ModelServed: r.ModelServed,
+		Routing: r.Routing, PromptTokens: r.PromptTokens, CompletionTokens: r.CompletionTokens,
+		LatencyMs: r.LatencyMs, OK: r.OK, Error: r.Error, StatusCode: r.StatusCode,
+		RunID: r.RunID, CaseID: r.CaseID, SessionID: r.SessionID, TraceID: r.TraceID,
+		RequestBody: r.RequestBody, ResponseBody: r.ResponseBody, CreatedAt: r.CreatedAt,
+	}, nil
+}
+
 // ModelRouting returns the effective model per task (read-only).
 func (a *App) ModelRouting(ctx context.Context) (map[string]string, error) {
 	out := make(map[string]string, len(a.modelRouting))

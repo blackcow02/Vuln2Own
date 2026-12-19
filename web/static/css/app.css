@@ -380,3 +380,11 @@ th.sort-desc::after { content: " ▼"; font-size: 10px; color: var(--accent); }
 .devtools-table table { font-size: 12px; }
 .devtools-table td, .devtools-table th { padding: 5px 8px; vertical-align: top; }
 .devtools-table td.error { color: var(--badge-critical-fg, #ff8a8a); max-width: 280px; word-break: break-word; }
+.devtools-tabs { display: flex; gap: 4px; }
+.devtools-tabs button { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 999px; padding: 3px 11px; font-size: 12px; cursor: pointer; }
+.devtools-tabs button.sel { border-color: var(--accent); color: var(--text-primary); background: rgba(57,135,229,.18); }
+.devtools-table tr.clickable { cursor: pointer; }
+.devtools-table tr.clickable:hover { background: var(--surface-2); }
+.devtools-detail { border-top: 1px solid var(--border); padding: 8px 14px; max-height: 30vh; overflow: auto; background: var(--surface-2); }
+.devtools-detail-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.devtools-pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; line-height: 1.4; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin: 0; max-height: 22vh; overflow: auto; }

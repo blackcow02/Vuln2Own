@@ -61,6 +61,7 @@ func main() {
 	}
 
 	inferCfg := infer.ConfigFromEnv()
+	inferCfg.CapturePayloads = cfg.DevTools
 	inferCfg.Logger = func(ctx context.Context, rec infer.CallRecord) error {
 		return st.RecordModelCall(ctx, store.ModelCall{
 			Task:             rec.Task,
@@ -77,6 +78,8 @@ func main() {
 			CaseID:           rec.CaseID,
 			SessionID:        rec.SessionID,
 			TraceID:          rec.TraceID,
+			RequestBody:      rec.RequestBody,
+			ResponseBody:     rec.ResponseBody,
 			CreatedAt:        time.Now(),
 		})
 	}

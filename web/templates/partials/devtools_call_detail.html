@@ -1,0 +1,26 @@
+{{define "devtools_call_detail"}}
+<div class="devtools-detail-head">
+  <strong>#{{.Call.ID}} · {{.Call.Task}}</strong>
+  <span class="muted">{{fmtTime .Call.CreatedAt .Timezone}} · {{if .Call.OK}}<span class="badge resolved">ok</span>{{else}}<span class="badge critical">failed</span>{{end}}{{if .Call.StatusCode}} HTTP {{.Call.StatusCode}}{{end}} · {{.Call.LatencyMs}} ms · {{.Call.PromptTokens}}/{{.Call.CompletionTokens}} tok</span>
+  <button type="button" class="icon-btn" style="margin-left:auto" onclick="document.getElementById('devtools-detail').hidden=true;document.getElementById('devtools-detail').innerHTML=''">×</button>
+</div>
+{{if .Call.Error}}<div class="error" style="margin-bottom:6px">{{.Call.Error}}</div>{{end}}
+<div class="row wrap" style="gap:6px;margin-bottom:6px;font-size:11px">
+  {{if .Call.ModelServed}}<span class="badge">{{.Call.ModelServed}}</span>{{end}}
+  {{if .Call.Routing}}<span class="badge">{{.Call.Routing}}</span>{{end}}
+  {{if .Call.RunID}}<span class="badge">run {{shortID .Call.RunID}}</span>{{end}}
+  {{if .Call.CaseID}}<span class="badge">case {{shortID .Call.CaseID}}</span>{{end}}
+  {{if .Call.SessionID}}<span class="badge">sess {{.Call.SessionID}}</span>{{end}}
+  {{if .Call.TraceID}}<span class="badge">trace {{.Call.TraceID}}</span>{{end}}
+</div>
+{{if .Call.RequestBody}}
+<div class="muted" style="font-size:11px;margin-bottom:2px">Request</div>
+<pre class="devtools-pre">{{.Call.RequestBody}}</pre>
+{{else}}
+<p class="muted">No request payload captured (payload capture is on when DEV_TOOLS is enabled; older rows have none).</p>
+{{end}}
+{{if .Call.ResponseBody}}
+<div class="muted" style="font-size:11px;margin:6px 0 2px">Response</div>
+<pre class="devtools-pre">{{.Call.ResponseBody}}</pre>
+{{end}}
+{{end}}

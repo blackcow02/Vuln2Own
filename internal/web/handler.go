@@ -514,6 +514,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/dev-tools/calls" && method == http.MethodGet:
 		h.devToolsCalls(w, r)
 		return
+	case path == "/dev-tools/history" && method == http.MethodGet:
+		h.devToolsHistory(w, r)
+		return
+	case strings.HasPrefix(path, "/dev-tools/calls/") && method == http.MethodGet:
+		h.devToolsCallDetail(w, r, strings.TrimPrefix(path, "/dev-tools/calls/"))
+		return
 	case path == "/teams" && method == http.MethodGet:
 		h.teamsPage(w, r)
 		return
@@ -2090,6 +2096,55 @@ func (h *Handler) devToolsCalls(w http.ResponseWriter, r *http.Request) {
 		data.AvgLatency = latencySum / data.Total
 	}
 	h.render(w, http.StatusOK, "devtools_calls", data)
+}
+
+type devToolsHistoryData struct {
+	core.ModelCallHistory
+	Timezone string
+}
+
+func (h *Handler) devToolsHistory(w http.ResponseWriter, r *http.Request) {
+	if !h.devTools {
+		http.NotFound(w, r)
+		return
+	}
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	hist, err := h.svc.ModelCallHistory(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	h.render(w, http.StatusOK, "devtools_history", devToolsHistoryData{ModelCallHistory: hist, Timezone: sess.User.Timezone})
+}
+
+type devToolsCallDetailData struct {
+	Call     core.ModelCall
+	Timezone string
+}
+
+func (h *Handler) devToolsCallDetail(w http.ResponseWriter, r *http.Request, idStr string) {
+	if !h.devTools {
+		http.NotFound(w, r)
+		return
+	}
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimSpace(idStr), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	call, err := h.svc.GetModelCall(r.Context(), id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	h.render(w, http.StatusOK, "devtools_call_detail", devToolsCallDetailData{Call: call, Timezone: sess.User.Timezone})
 }
 
 func (h *Handler) events(w http.ResponseWriter, r *http.Request, runID string) {

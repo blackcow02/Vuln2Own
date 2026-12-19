@@ -1,0 +1,44 @@
+{{define "devtools_history"}}
+<div class="devtools-summary">
+  <span><strong>{{.Total}}</strong> call(s) all time</span>
+  <span class="{{if .Errors}}error{{else}}muted{{end}}"><strong>{{.Errors}}</strong> error(s)</span>
+</div>
+{{if .Tasks}}
+<div class="table-wrap devtools-table">
+  <table data-nosort="true">
+    <thead>
+      <tr><th>Task</th><th>Calls</th><th>Errors</th><th>Avg ms</th><th>Max ms</th><th>Tok in/out</th><th>nexus-auto</th><th>session</th><th>trace</th></tr>
+    </thead>
+    <tbody>
+    {{range .Tasks}}
+      <tr>
+        <td>{{.Task}}</td>
+        <td class="mono">{{.Calls}}</td>
+        <td class="mono">{{if .Errors}}<span class="badge critical">{{.Errors}}</span>{{else}}0{{end}}</td>
+        <td class="mono">{{.AvgLatencyMs}}</td>
+        <td class="mono">{{.MaxLatencyMs}}</td>
+        <td class="mono">{{.PromptTokens}}/{{.CompletionTokens}}</td>
+        <td class="mono">{{pct .NexusAuto .Calls}}%</td>
+        <td class="mono">{{.WithSession}}/{{.Calls}}</td>
+        <td class="mono">{{.WithTrace}}/{{.Calls}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>
+<div class="devtools-summary" style="margin-top:10px"><span class="muted">Served models</span></div>
+<div class="table-wrap devtools-table">
+  <table data-nosort="true">
+    <thead><tr><th>Model</th><th>Routing</th><th>Calls</th></tr></thead>
+    <tbody>
+    {{range .Models}}
+      <tr><td class="mono">{{.Model}}</td><td>{{if eq .Routing "nexus-auto"}}<span class="badge resolved">nexus-auto</span>{{else}}<span class="badge">{{.Routing}}</span>{{end}}</td><td class="mono">{{.Calls}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>
+<p class="muted" style="margin-top:8px;font-size:11px">Session/trace coverage counts calls that carry Nexus session/trace IDs (captured since the dev-tools build).</p>
+{{else}}
+<p class="muted" style="padding:10px">No Nexus API calls recorded yet.</p>
+{{end}}
+{{end}}

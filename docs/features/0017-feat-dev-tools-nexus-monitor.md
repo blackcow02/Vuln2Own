@@ -12,4 +12,6 @@
 - [x] Pipeline/digest/merge attach run, case and session context (`vuln2own:<run>:<case>`, `…:digest:<team>`, `vuln2own:merge:<importID>`)
 - [x] `ListModelCalls` service + `ListModelCallsRecent` store (newest first, task filter, errors-only)
 - [x] Drawer fragment shows summary + recent calls with model, routing, tokens, latency, status/error and run/case/session/trace IDs
+- [x] History tab shows all-time per-task and per-model aggregates (migration 0016 + store/app history methods)
+- [x] Payload capture when DEV_TOOLS on: request/response stored per call (64 KiB cap) and shown via click-through call detail panel
 - [x] Tests: infer headers/trace/error logging, store recent filters, handler gating/render, DEV_TOOLS config

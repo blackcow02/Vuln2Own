@@ -15,8 +15,12 @@
 <div id="devtools-drawer" class="devtools-drawer" hidden>
   <div class="devtools-head">
     <strong>Nexus API calls</strong> <span class="badge">DEV TOOLS</span>
+    <div class="devtools-tabs">
+      <button type="button" id="devtools-tab-live" class="sel">Live calls</button>
+      <button type="button" id="devtools-tab-history">History</button>
+    </div>
     <span class="muted" style="font-size:11px">Ctrl+Alt+F toggles · Esc closes</span>
-    <div class="row" style="gap:10px;margin-left:auto">
+    <div class="row" id="devtools-filters" style="gap:10px;margin-left:auto">
       <label class="row" style="gap:4px;font-size:12px">Task
         <select id="devtools-task">
           <option value="">All</option>
@@ -33,6 +37,7 @@
     </div>
   </div>
   <div id="devtools-body" class="devtools-body"><p class="muted" style="padding:10px">Loading…</p></div>
+  <div id="devtools-detail" class="devtools-detail" hidden></div>
 </div>
 <script>
 (function () {
@@ -40,23 +45,43 @@
   if (!drawer) return;
   var taskSel = document.getElementById('devtools-task');
   var errBox = document.getElementById('devtools-errors');
+  var tabLive = document.getElementById('devtools-tab-live');
+  var tabHistory = document.getElementById('devtools-tab-history');
+  var filters = document.getElementById('devtools-filters');
   var timer = null;
-  function poll() {
+  var tab = 'live';
+  function load() {
+    var detail = document.getElementById('devtools-detail');
+    detail.hidden = true; detail.innerHTML = '';
+    if (tab === 'history') {
+      htmx.ajax('GET', '/dev-tools/history', { target: '#devtools-body', swap: 'innerHTML' });
+      return;
+    }
     var q = [];
     if (taskSel.value) q.push('task=' + encodeURIComponent(taskSel.value));
     if (errBox.checked) q.push('errors=1');
     htmx.ajax('GET', '/dev-tools/calls' + (q.length ? '?' + q.join('&') : ''), { target: '#devtools-body', swap: 'innerHTML' });
+  }
+  function startTimer() { if (!timer && tab === 'live') timer = setInterval(load, 1000); }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function setTab(t) {
+    tab = t;
+    tabLive.classList.toggle('sel', t === 'live');
+    tabHistory.classList.toggle('sel', t === 'history');
+    filters.style.display = t === 'live' ? '' : 'none';
+    if (t === 'live') startTimer(); else stopTimer();
+    load();
   }
   function setOpen(open) {
     drawer.hidden = !open;
     drawer.classList.toggle('open', open);
     if (open) {
       try { sessionStorage.setItem('devtools', '1'); } catch (e) {}
-      poll();
-      if (!timer) timer = setInterval(poll, 1000);
+      load();
+      startTimer();
     } else {
       try { sessionStorage.removeItem('devtools'); } catch (e) {}
-      if (timer) { clearInterval(timer); timer = null; }
+      stopTimer();
     }
   }
   document.addEventListener('keydown', function (e) {
@@ -67,8 +92,10 @@
       setOpen(false);
     }
   });
-  taskSel.addEventListener('change', poll);
-  errBox.addEventListener('change', poll);
+  tabLive.addEventListener('click', function () { setTab('live'); });
+  tabHistory.addEventListener('click', function () { setTab('history'); });
+  taskSel.addEventListener('change', load);
+  errBox.addEventListener('change', load);
   document.getElementById('devtools-close').addEventListener('click', function () { setOpen(false); });
   try { if (sessionStorage.getItem('devtools') === '1') setOpen(true); } catch (e) {}
 })();

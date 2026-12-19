@@ -338,3 +338,30 @@ func TestCallSessionHeadersTraceAndErrors(t *testing.T) {
 		t.Fatalf("error record = %+v", erec)
 	}
 }
+
+func TestCapturePayloads(t *testing.T) {
+	c, records := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		writeReply(w, "model-x", `{"ok":true,"msg":"payload-hi"}`, 5, 3)
+	}, func(cfg *Config) { cfg.CapturePayloads = true })
+	var out testOut
+	if err := c.Call(context.Background(), "owner", "sys-prompt", "user-msg", &out); err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	rec := (*records)[0]
+	if !strings.Contains(rec.RequestBody, "sys-prompt") || !strings.Contains(rec.RequestBody, "user-msg") {
+		t.Fatalf("request payload = %q", rec.RequestBody)
+	}
+	if rec.ResponseBody != `{"ok":true,"msg":"payload-hi"}` {
+		t.Fatalf("response payload = %q", rec.ResponseBody)
+	}
+
+	off, offRecords := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		writeReply(w, "model-x", `{"ok":true}`, 1, 1)
+	}, nil)
+	if err := off.Call(context.Background(), "owner", "sys", "usr", &out); err != nil {
+		t.Fatal(err)
+	}
+	if (*offRecords)[0].RequestBody != "" || (*offRecords)[0].ResponseBody != "" {
+		t.Fatalf("payloads captured when disabled: %+v", (*offRecords)[0])
+	}
+}

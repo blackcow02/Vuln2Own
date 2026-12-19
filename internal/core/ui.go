@@ -34,7 +34,38 @@ type ModelCall struct {
 	CaseID           string    `json:"case_id,omitempty"`
 	SessionID        string    `json:"session_id,omitempty"`
 	TraceID          string    `json:"trace_id,omitempty"`
+	RequestBody      string    `json:"request_body,omitempty"`
+	ResponseBody     string    `json:"response_body,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
+}
+
+// ModelCallTaskStat is a per-task aggregate of model calls.
+type ModelCallTaskStat struct {
+	Task             string `json:"task"`
+	Calls            int    `json:"calls"`
+	Errors           int    `json:"errors"`
+	AvgLatencyMs     int    `json:"avg_latency_ms"`
+	MaxLatencyMs     int    `json:"max_latency_ms"`
+	PromptTokens     int    `json:"prompt_tokens"`
+	CompletionTokens int    `json:"completion_tokens"`
+	NexusAuto        int    `json:"nexus_auto"`
+	WithSession      int    `json:"with_session"`
+	WithTrace        int    `json:"with_trace"`
+}
+
+// ModelCallModelStat is a count of calls by served model and routing.
+type ModelCallModelStat struct {
+	Model   string `json:"model"`
+	Routing string `json:"routing"`
+	Calls   int    `json:"calls"`
+}
+
+// ModelCallHistory is the all-time aggregate of model calls.
+type ModelCallHistory struct {
+	Total  int                  `json:"total"`
+	Errors int                  `json:"errors"`
+	Tasks  []ModelCallTaskStat  `json:"tasks"`
+	Models []ModelCallModelStat `json:"models"`
 }
 
 // ModelCallStats summarises model_calls for the Nexus routing split.

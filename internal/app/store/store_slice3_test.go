@@ -571,3 +571,49 @@ func TestListModelCallsRecentFilters(t *testing.T) {
 		t.Fatalf("task filter = %+v, err=%v", byTask, err)
 	}
 }
+
+func TestModelCallHistoryAndPayload(t *testing.T) {
+	st := newTestStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	for _, c := range []ModelCall{
+		{Task: "owner", ModelRequested: "auto", ModelServed: "m1", Routing: "nexus-auto", PromptTokens: 10, CompletionTokens: 5, LatencyMs: 100, OK: true, SessionID: "s1", TraceID: "t1", RequestBody: `{"model":"auto"}`, ResponseBody: `{"ok":true}`, CreatedAt: now},
+		{Task: "owner", ModelRequested: "auto", Routing: "nexus-auto", LatencyMs: 300, OK: false, Error: "HTTP 429", StatusCode: 429, SessionID: "s1", CreatedAt: now},
+		{Task: "fix", ModelRequested: "auto", ModelServed: "m2", Routing: "nexus-auto", PromptTokens: 20, CompletionTokens: 8, LatencyMs: 200, OK: true, TraceID: "t2", CreatedAt: now},
+	} {
+		if err := st.RecordModelCall(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tasks, models, err := st.ModelCallHistory(ctx)
+	if err != nil {
+		t.Fatalf("history: %v", err)
+	}
+	if len(tasks) != 2 {
+		t.Fatalf("tasks = %+v", tasks)
+	}
+	var owner ModelCallTaskStat
+	for _, ts := range tasks {
+		if ts.Task == "owner" {
+			owner = ts
+		}
+	}
+	if owner.Calls != 2 || owner.Errors != 1 || owner.AvgLatencyMs != 200 || owner.MaxLatencyMs != 300 ||
+		owner.PromptTokens != 10 || owner.WithSession != 2 || owner.WithTrace != 1 || owner.NexusAuto != 2 {
+		t.Fatalf("owner stat = %+v", owner)
+	}
+	if len(models) != 3 || models[0].Model != "auto" || models[0].Calls != 1 || models[1].Model != "m1" {
+		t.Fatalf("models = %+v", models)
+	}
+	recent, err := st.ListModelCallsRecent(ctx, 10, "", false)
+	if err != nil || len(recent) != 3 {
+		t.Fatalf("recent = %+v err=%v", recent, err)
+	}
+	detail, err := st.GetModelCall(ctx, recent[2].ID) // owner success is oldest
+	if err != nil {
+		t.Fatalf("get model call: %v", err)
+	}
+	if detail.RequestBody != `{"model":"auto"}` || detail.ResponseBody != `{"ok":true}` {
+		t.Fatalf("detail payload = %+v", detail)
+	}
+}

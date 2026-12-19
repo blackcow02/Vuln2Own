@@ -39,7 +39,15 @@ without exposing it in normal use.
 - **UI:** summary (calls, errors, avg latency, tokens, nexus-auto %) + compact
   table of the newest 50 calls: time, task, model served, routing badge,
   tokens, latency, status/error, run/case/session/trace IDs; task filter and
-  errors-only toggle. Full history stays in `model_calls`; no pruning yet.
+  errors-only toggle. A **History** tab shows all-time aggregates per task
+  (calls, errors, avg/max latency, tokens, nexus-auto %, session/trace
+  coverage) and per served model/routing. Full history stays in `model_calls`;
+  no pruning yet.
+- **Payload capture (migration 0016):** when `DEV_TOOLS` is on, the infer
+  client also stores the request body and response text (truncated to 64 KiB
+  each) on the `model_calls` row; clicking a live call row opens a detail
+  panel with the metadata and Request/Response payloads. Off by default and
+  older rows have none.
 
 ## Consequences
 

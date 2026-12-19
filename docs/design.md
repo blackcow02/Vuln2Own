@@ -332,8 +332,10 @@ judgments, `vuln2own:<runID>:digest:<team>` for digests,
 off; `1`/`on`/`true`/`yes` enable) IT Security gets a bottom dev-tools drawer
 on every page toggled by Ctrl+Alt+F; it polls `/dev-tools/calls` every 1s
 while open and lists the newest 50 calls (task filter, errors-only) with
-run/case/session/trace IDs. See
-[ADR 0021](adr/0021-adr-dev-tools-nexus-call-monitor.md).
+run/case/session/trace IDs; a History tab shows all-time per-task and
+per-model aggregates, and clicking a call shows its captured Request/Response
+payloads (migration 0016; payload capture only when `DEV_TOOLS` is on, 64 KiB
+cap). See [ADR 0021](adr/0021-adr-dev-tools-nexus-call-monitor.md).
 
 ## 9. Web UI and auth
 

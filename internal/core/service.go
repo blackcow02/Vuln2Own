@@ -31,6 +31,8 @@ type Service interface {
 	ListRuns(ctx context.Context) ([]RunSummary, error)
 	ModelCallStats(ctx context.Context) (ModelCallStats, error)
 	ListModelCalls(ctx context.Context, limit int, task string, errorsOnly bool) ([]ModelCall, error)
+	ModelCallHistory(ctx context.Context) (ModelCallHistory, error)
+	GetModelCall(ctx context.Context, id int64) (ModelCall, error)
 	ModelRouting(ctx context.Context) (map[string]string, error)
 	UpdateUserTimezone(ctx context.Context, userID int64, timezone string) error
 	UpdateUserTheme(ctx context.Context, userID int64, theme string) error

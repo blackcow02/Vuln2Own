@@ -20,7 +20,7 @@
     </thead>
     <tbody>
     {{range .Calls}}
-      <tr>
+      <tr class="clickable" hx-get="/dev-tools/calls/{{.ID}}" hx-target="#devtools-detail" hx-swap="innerHTML" hx-on:click="document.getElementById('devtools-detail').hidden=false">
         <td class="mono">{{fmtTime .CreatedAt $.Timezone}}</td>
         <td>{{.Task}}</td>
         <td class="mono">{{if .ModelServed}}{{.ModelServed}}{{else}}{{.ModelRequested}}{{end}}{{if and .ModelRequested (ne .ModelRequested .ModelServed)}} <span class="muted">({{.ModelRequested}})</span>{{end}}</td>
