@@ -120,6 +120,7 @@ type Case struct {
 	Priority   string   `json:"priority,omitempty"`
 	KEV        bool     `json:"kev"`
 	EPSS       float64  `json:"epss"`
+	External   bool     `json:"external,omitempty"` // container image not owned by the organisation
 }
 
 // TagCount is one technology tag and the number of cases carrying it.

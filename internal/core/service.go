@@ -36,6 +36,7 @@ type Service interface {
 	ListHosts(ctx context.Context) ([]HostInfo, error)
 	UpdateHost(ctx context.Context, h HostInfo) (HostInfo, error)
 	UpdateImageService(ctx context.Context, imageID int64, service string) error
+	UpdateImageOwnership(ctx context.Context, imageID int64, ownership string) error
 	ScannerStatuses(ctx context.Context) ([]ScannerStatus, error)
 	InstallScanner(ctx context.Context, name string) error
 	SetupStatus(ctx context.Context) (SetupStatus, error)

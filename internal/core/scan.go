@@ -10,6 +10,7 @@ type Image struct {
 	PinnedDigest      string   `json:"pinned_digest,omitempty"`
 	LastScannedDigest string   `json:"last_scanned_digest,omitempty"`
 	Service           string   `json:"service,omitempty"`
+	Ownership         string   `json:"ownership,omitempty"` // internal | external
 	Teams             []string `json:"teams,omitempty"`
 }
 

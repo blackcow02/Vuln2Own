@@ -19,6 +19,7 @@ type ImageRecord struct {
 	PinnedDigest      string
 	LastScannedDigest string
 	Service           string
+	Ownership         string // "" = auto (internal if in deploy inventory, else external)
 }
 
 // UpsertImage inserts an image or updates tag, pinned digest and service for
@@ -43,7 +44,7 @@ func (s *Store) UpsertImage(ctx context.Context, img ImageRecord) (ImageRecord, 
 // GetImage returns the image with the given reference.
 func (s *Store) GetImage(ctx context.Context, reference string) (ImageRecord, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT
-		id, reference, tag, pinned_digest, last_scanned_digest, service
+		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership
 		FROM images WHERE reference = ?`, reference)
 	rec, err := scanImage(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -58,7 +59,7 @@ func (s *Store) GetImage(ctx context.Context, reference string) (ImageRecord, er
 // GetImageByID returns the image with the given id.
 func (s *Store) GetImageByID(ctx context.Context, id int64) (ImageRecord, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT
-		id, reference, tag, pinned_digest, last_scanned_digest, service
+		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership
 		FROM images WHERE id = ?`, id)
 	rec, err := scanImage(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -73,7 +74,7 @@ func (s *Store) GetImageByID(ctx context.Context, id int64) (ImageRecord, error)
 // ListImages returns all tracked images ordered by reference.
 func (s *Store) ListImages(ctx context.Context) ([]ImageRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT
-		id, reference, tag, pinned_digest, last_scanned_digest, service
+		id, reference, tag, pinned_digest, last_scanned_digest, service, ownership
 		FROM images ORDER BY reference`)
 	if err != nil {
 		return nil, fmt.Errorf("list images: %w", err)
@@ -114,7 +115,7 @@ func scanImage(row rowScanner) (ImageRecord, error) {
 		pinnedDigest  sql.NullString
 		scannedDigest sql.NullString
 	)
-	if err := row.Scan(&rec.ID, &rec.Reference, &rec.Tag, &pinnedDigest, &scannedDigest, &rec.Service); err != nil {
+	if err := row.Scan(&rec.ID, &rec.Reference, &rec.Tag, &pinnedDigest, &scannedDigest, &rec.Service, &rec.Ownership); err != nil {
 		return ImageRecord{}, err
 	}
 	rec.PinnedDigest = pinnedDigest.String
@@ -567,6 +568,23 @@ func (s *Store) UpdateImageService(ctx context.Context, id int64, service string
 		service, formatTime(time.Now()), id)
 	if err != nil {
 		return fmt.Errorf("update image service: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
+// UpdateImageOwnership sets an image's ownership ("", "internal" or "external").
+func (s *Store) UpdateImageOwnership(ctx context.Context, id int64, ownership string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE images SET ownership = ?, updated_at = ? WHERE id = ?`,
+		ownership, formatTime(time.Now()), id)
+	if err != nil {
+		return fmt.Errorf("update image ownership: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {

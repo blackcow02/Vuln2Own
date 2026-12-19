@@ -147,14 +147,49 @@ func (a *App) ListImages(ctx context.Context) ([]core.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.world != nil {
-		for i := range images {
+	for i := range images {
+		images[i].Ownership = a.effectiveOwnership(images[i])
+		if a.world != nil {
 			if lbl, ok := a.world.Images[images[i].Reference]; ok && lbl.Team != "" {
 				images[i].Teams = []string{lbl.Team}
 			}
 		}
 	}
 	return images, nil
+}
+
+// effectiveOwnership resolves an image's ownership: an explicit internal or
+// external setting wins; otherwise images in the deploy inventory are internal
+// and any other scanned image is an external container.
+func (a *App) effectiveOwnership(img core.Image) string {
+	if img.Ownership == "internal" || img.Ownership == "external" {
+		return img.Ownership
+	}
+	if a.world != nil {
+		if _, ok := a.world.Images[img.Reference]; !ok {
+			return "external"
+		}
+	}
+	return "internal"
+}
+
+// externalImageRefs returns the set of tracked image references marked
+// external (not owned by the organisation).
+func (a *App) externalImageRefs(ctx context.Context) map[string]bool {
+	if a.scan == nil {
+		return nil
+	}
+	images, err := a.ListImages(ctx)
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, img := range images {
+		if img.Ownership == "external" {
+			out[img.Reference] = true
+		}
+	}
+	return out
 }
 
 // GetImageReports returns report history, diffs and scanner agreement.
@@ -230,6 +265,13 @@ func (a *App) ListCases(ctx context.Context, f core.CaseFilter) ([]core.Case, er
 	if cases == nil {
 		cases = []core.Case{}
 	}
+	if ext := a.externalImageRefs(ctx); len(ext) > 0 {
+		for i := range cases {
+			if ext[cases[i].Resource] {
+				cases[i].External = true
+			}
+		}
+	}
 	return cases, err
 }
 
@@ -238,6 +280,9 @@ func (a *App) GetCase(ctx context.Context, id string) (core.CaseDetail, error) {
 	row, err := a.store.GetCaseRow(ctx, id)
 	if err != nil {
 		return core.CaseDetail{}, err
+	}
+	if ext := a.externalImageRefs(ctx); ext[row.Resource] {
+		row.External = true
 	}
 	detail := core.CaseDetail{Case: row}
 
@@ -667,6 +712,18 @@ func (a *App) UpdateHost(ctx context.Context, h core.HostInfo) (core.HostInfo, e
 		})
 	}
 	return h, nil
+}
+
+// UpdateImageOwnership sets whether a container image is internal or external
+// ("" resets to the automatic inventory-based default).
+func (a *App) UpdateImageOwnership(ctx context.Context, imageID int64, ownership string) error {
+	ownership = strings.ToLower(strings.TrimSpace(ownership))
+	switch ownership {
+	case "", "internal", "external":
+	default:
+		return fmt.Errorf("invalid ownership %q: use internal or external", ownership)
+	}
+	return a.store.UpdateImageOwnership(ctx, imageID, ownership)
 }
 
 // UpdateImageService sets the owning service shown for a tracked container image.

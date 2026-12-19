@@ -16,7 +16,7 @@
 
   <dl class="kv">
     <dt>Package</dt><dd>{{packageOf .Detail.Title .Detail.Resource}}</dd>
-    <dt>Owner</dt><dd>{{if .Detail.Team}}{{.Detail.Team}}{{else}}<span class="muted">unknown</span>{{end}}{{if .Detail.Confidence}} <span class="badge {{if eq .Detail.Confidence "manual"}}manual{{end}}">{{.Detail.Confidence}}</span>{{end}}</dd>
+    <dt>Owner</dt><dd>{{if .Detail.Team}}{{.Detail.Team}}{{else if .Detail.External}}external container (not owned){{else}}<span class="muted">unknown</span>{{end}}{{if .Detail.Confidence}} <span class="badge {{if eq .Detail.Confidence "manual"}}manual{{end}}">{{.Detail.Confidence}}</span>{{end}}</dd>
     <dt>Priority</dt><dd>{{if .Detail.Priority}}{{.Detail.Priority}}{{else}}<span class="muted">—</span>{{end}}</dd>
     <dt>Reachability</dt><dd>{{if .Detail.Verdict.Reachability}}{{.Detail.Verdict.Reachability}}{{else}}<span class="muted">—</span>{{end}}</dd>
     <dt>EPSS</dt><dd>{{if .Detail.EPSS}}{{printf "%.3f" .Detail.EPSS}}{{else}}<span class="muted">—</span>{{end}}</dd>

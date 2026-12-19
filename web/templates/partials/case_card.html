@@ -14,7 +14,7 @@
     {{if .KEV}}<span class="badge kev">{{icon "shield-alert"}} KEV</span>{{end}}
     {{if .EPSS}}<span class="badge">EPSS {{printf "%.2f" .EPSS}}</span>{{end}}
     {{if .Priority}}<span class="badge">priority {{.Priority}}</span>{{end}}
-    {{if .Team}}<span class="badge">{{icon "users"}} {{.Team}}{{if .Confidence}} · {{.Confidence}}{{end}}</span>{{else}}<span class="badge review">no owner found</span>{{end}}
+    {{if .Team}}<span class="badge">{{icon "users"}} {{.Team}}{{if .Confidence}} · {{.Confidence}}{{end}}</span>{{else if .External}}<span class="badge">external container</span>{{else}}<span class="badge review">no owner found</span>{{end}}
   </div>
 </div>
 {{end}}

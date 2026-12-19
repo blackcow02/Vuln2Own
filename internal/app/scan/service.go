@@ -1133,6 +1133,7 @@ func imageRecordToCore(r store.ImageRecord) core.Image {
 		PinnedDigest:      r.PinnedDigest,
 		LastScannedDigest: r.LastScannedDigest,
 		Service:           r.Service,
+		Ownership:         r.Ownership,
 	}
 }
 

@@ -7,7 +7,7 @@
     <div class="main">
       <div class="page-head">
         <div>
-          <h1>{{icon "container"}} {{.Image.Reference}}</h1>
+          <h1>{{icon "container"}} {{.Image.Reference}} {{if eq .Image.Ownership "external"}}<span class="badge review">external container</span>{{else}}<span class="badge">internal container</span>{{end}}</h1>
           <p class="muted">Tag {{.Image.Tag}}{{if .Image.PinnedDigest}} · pinned {{shortDigest .Image.PinnedDigest}}{{end}} · last scanned {{if .Image.LastScannedDigest}}{{shortDigest .Image.LastScannedDigest}}{{else}}never{{end}}</p>
         </div>
         <a class="btn" href="/resources?tab=containers">Back to containers</a>
@@ -22,6 +22,12 @@
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="grow">Owning service
             <input type="text" name="service" value="{{.Image.Service}}" placeholder="hr-portal" style="width:100%">
+          </label>
+          <label>Ownership
+            <select name="ownership">
+              <option value="internal" {{if eq .Image.Ownership "internal"}}selected{{end}}>Internal (our container)</option>
+              <option value="external" {{if eq .Image.Ownership "external"}}selected{{end}}>External (third-party we use)</option>
+            </select>
           </label>
           <button type="submit" class="primary">{{icon "check"}} Save resource</button>
         </form>

@@ -669,12 +669,16 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		if c.KEV {
 			data.KEV++
 		}
-		if c.Team == "" {
+		if c.Team == "" && !c.External {
 			data.NoOwner++
 		}
 		team := c.Team
 		if team == "" {
-			team = "Unassigned"
+			if c.External {
+				team = "External"
+			} else {
+				team = "Unassigned"
+			}
 		}
 		byTeam[team]++
 		if detail, err := h.svc.GetCase(ctx, c.ID); err == nil && detail.Verdict.NeedsReview {
@@ -1553,6 +1557,12 @@ func (h *Handler) resourceContainerEdit(w http.ResponseWriter, r *http.Request, 
 	if err := h.svc.UpdateImageService(r.Context(), id, r.FormValue("service")); err != nil {
 		http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
+	}
+	if v, ok := r.Form["ownership"]; ok && len(v) > 0 {
+		if err := h.svc.UpdateImageOwnership(r.Context(), id, v[0]); err != nil {
+			http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+			return
+		}
 	}
 	http.Redirect(w, r, dest+"?msg="+url.QueryEscape("Resource updated"), http.StatusSeeOther)
 }

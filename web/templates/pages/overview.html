@@ -31,7 +31,7 @@
           <thead><tr><th>Team</th><th>Open cases</th></tr></thead>
           <tbody>
           {{range .TeamCounts}}
-            <tr><td>{{if eq .Team "Unassigned"}}<a href="/vulnerabilities?team=__unowned__&status=current">{{.Team}}</a>{{else}}<a href="/vulnerabilities?team={{urlquery .Team}}&status=current">{{.Team}}</a>{{end}}</td><td>{{.Count}}</td></tr>
+            <tr><td>{{if eq .Team "Unassigned"}}<a href="/vulnerabilities?team=__unowned__&status=current">{{.Team}}</a>{{else if eq .Team "External"}}{{.Team}}{{else}}<a href="/vulnerabilities?team={{urlquery .Team}}&status=current">{{.Team}}</a>{{end}}</td><td>{{.Count}}</td></tr>
           {{end}}
           </tbody>
         </table>

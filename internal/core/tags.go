@@ -82,6 +82,7 @@ var tagAliases = []tagAlias{
 	{prefix: "python", tag: "python"},
 	{prefix: "node", tag: "node"},
 	{prefix: "busybox", tag: "busybox"},
+	{prefix: "ssl_client", tag: "busybox"},
 	{prefix: "zlib", tag: "zlib"},
 	{prefix: "dbus", tag: "dbus"},
 	{prefix: "chrome", tag: "chrome"},

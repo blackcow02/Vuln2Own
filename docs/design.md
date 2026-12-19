@@ -375,6 +375,18 @@ news item links to its source (NVD/OSV/advisory URL) and carries source,
 severity/CVSS, tag and KEV due-date/ransomware badges. See
 [ADR 0018](adr/0018-adr-watch-page-tech-tags-and-bundled-news-feeds.md).
 
+**As built (container ownership):** tracked container images are classified
+**internal** (our container — in the deploy inventory) or **external**
+(third-party container we use, not owned by the organisation). Ownership is
+stored on `images.ownership` (migration 0012; `""` = auto: images present in
+the deploy world are internal, any other scanned image is external). IT
+Security can override it on Resources → container detail (Edit resource →
+Ownership: Internal / External). External images still appear in the tag cloud
+and in Vulnerabilities, but their cases are marked **external container**
+instead of "no owner found", are excluded from the Overview "No owner found"
+tile, and are grouped under an **External** row in "Open items by team" (no
+owner is expected). See [ADR 0019](adr/0019-adr-container-image-ownership-internal-vs-external.md).
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

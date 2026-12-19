@@ -32,8 +32,8 @@ type HostInfo struct {
 	IP          string   `json:"ip"`
 	Team        string   `json:"team"` // primary team (first of Teams)
 	Teams       []string `json:"teams,omitempty"`
-	Service     string `json:"service"`
-	Environment string `json:"environment"`
-	OwnerName   string `json:"owner_name"`
-	OwnerEmail  string `json:"owner_email"`
+	Service     string   `json:"service"`
+	Environment string   `json:"environment"`
+	OwnerName   string   `json:"owner_name"`
+	OwnerEmail  string   `json:"owner_email"`
 }

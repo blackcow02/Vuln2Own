@@ -64,7 +64,7 @@
           <tbody>
           {{range .Images}}
             <tr class="clickable" data-href="/resources/container/{{.Reference}}" onclick="window.location=this.dataset.href">
-              <td><strong>{{.Reference}}</strong></td>
+              <td><strong>{{.Reference}}</strong>{{if eq .Ownership "external"}} <span class="badge review">external</span>{{end}}</td>
               <td>{{.Tag}}</td>
               <td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td>
               <td>{{if .Service}}{{.Service}}{{else}}<span class="muted">—</span>{{end}}</td>
