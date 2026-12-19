@@ -407,6 +407,12 @@ custom); the containers list shows them joined; server detail offers the
 applications list via datalist. See
 [ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
 
+**Fix (evidence IDs):** `evidence` originally had a global `id` primary key
+while each case's evidence IDs restart at `ev-1`, so a triage run over more
+than one case failed with `UNIQUE constraint failed: evidence.id`. Migration
+0014 rebuilds the table with a composite primary key `(case_id, id)` so
+evidence IDs are per-case; existing rows are copied across.
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`
