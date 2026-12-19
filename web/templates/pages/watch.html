@@ -39,7 +39,7 @@
                 <span class="badge src-{{.Source}}">{{newsLabel .Source}}</span>
                 {{if .Severity}}<span class="badge {{sevClass .Severity}}">{{.Severity}}</span>{{end}}
                 {{if .CVSS}}<span class="badge">CVSS {{.CVSS}}</span>{{end}}
-                {{range .Tags}}<a class="badge tag-link" href="{{watchTagURL $.Selected . $.Src $.Since}}">{{.}}</a>{{end}}
+                {{range .Tags}}<a class="badge tag-link" href="{{watchTagURL $.Selected . $.Src $.Since}}" onclick="event.preventDefault();window.location.href=this.getAttribute('href');" onauxclick="if(event.button===1){event.preventDefault();window.location.href=this.getAttribute('href');}">{{.}}</a>{{end}}
                 {{if .Ransomware}}<span class="badge kev">known ransomware use</span>{{end}}
                 {{if .DueDate}}<span class="muted">due {{.DueDate}}</span>{{end}}
               </div>
@@ -56,7 +56,7 @@
             {{if .Tags}}
             <div class="tag-cloud">
               {{range .Tags}}
-              <a class="tag-chip {{tagSize .Count $.MaxTagCount}} {{if hasString $.Selected .Tag}}sel{{end}}" href="{{watchTagURL $.Selected .Tag $.Src $.Since}}" title="{{if hasString $.Selected .Tag}}Click to remove{{else}}Click to add{{end}}">{{.Tag}} <span class="n">{{.Count}}</span></a>
+              <a class="tag-chip {{tagSize .Count $.MaxTagCount}} {{if hasString $.Selected .Tag}}sel{{end}}" href="{{watchTagURL $.Selected .Tag $.Src $.Since}}" onclick="event.preventDefault();window.location.href=this.getAttribute('href');" onauxclick="if(event.button===1){event.preventDefault();window.location.href=this.getAttribute('href');}" title="{{if hasString $.Selected .Tag}}Click to remove{{else}}Click to add{{end}}">{{.Tag}} <span class="n">{{.Count}}</span></a>
               {{end}}
             </div>
             {{else}}
