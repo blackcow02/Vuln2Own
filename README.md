@@ -161,7 +161,7 @@ gitignored — copy `.env.example` to start).
 | `FEEDS_DIR` | `data/feeds` | Bundled KEV/EPSS feeds |
 | `TRIVY_CACHE_DIR` | — | Trivy cache directory (DB + analysis cache) |
 | `TRIVY_DB_VERSION` | — | Optional DB version component of the scan cache key |
-| `FEEDS_AUTO_REFRESH` | `true` | Refresh KEV/EPSS at startup when older than 24h and daily while running (`false`/`0`/`off` disables) |
+| `FEEDS_AUTO_REFRESH` | `false` | Refresh KEV/EPSS at startup when older than 24h and daily while running (default off; set `true`/`1` to enable) |
 | `FEEDS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for feed refresh |
 | `SCANNER_BIN_DIR` | `~/.local/share/vuln2own/bin` | Where the in-app installer puts scanner binaries |
 | `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |

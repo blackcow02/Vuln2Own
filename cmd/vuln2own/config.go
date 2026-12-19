@@ -30,7 +30,7 @@ func loadConfig() config {
 		DemoPassword:      envOr("DEMO_PASSWORD", auth.DemoPassword),
 		SynthDir:          envOr("SYNTH_DIR", "data/synthetic"),
 		FeedsDir:          envOr("FEEDS_DIR", "data/feeds"),
-		FeedsAutoRefresh:  envBoolDefault("FEEDS_AUTO_REFRESH", true),
+		FeedsAutoRefresh:  envBoolDefault("FEEDS_AUTO_REFRESH", false),
 		FeedsRefreshHours: envIntOr("FEEDS_REFRESH_HOURS", 24),
 		TrivyCacheDir:     strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
 	}

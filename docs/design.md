@@ -247,7 +247,7 @@ are unchanged. **Decisions:**
   (or missing) the latest is downloaded into `data/feeds` atomically and reloaded
   into the shared `enrich.Feeds` (mutex-protected); a daily ticker repeats it.
   Failed downloads keep the bundled/previous feeds. Controlled by
-  `FEEDS_AUTO_REFRESH` (default on; set false/off for the demo) and
+  `FEEDS_AUTO_REFRESH` (default off for production; set true/1 to enable) and
   `FEEDS_REFRESH_HOURS` (default 24).
 
 **As built (scanner onboarding):** `scan.Service` exposes `ScannerStatuses`
