@@ -23,9 +23,12 @@ acknowledged.
   reassign). Reopen on reappearance and "undo mark fixed" still go to `open`.
 - **Manual status changes:** `App.SetCaseStatus(ctx, id, status, actor)` with
   history event `status_changed` (`old → new`). Available in the case drawer
-  (Set status form, IT Security or the case's team) and as a Vulnerabilities
-  **bulk action** (`set_status`, same permissions; external cases are skipped
-  with a message).
+  (Set status form) and as a Vulnerabilities **bulk action** (`set_status`).
+  **Permissions:** IT Security can set any status; the owning team (or
+  `can_bulk_assign` in bulk) can set `new`, `open`, `under_review`,
+  `fixed_awaiting_scan` and `not_fixable`; only IT Security can set `resolved`
+  or `accepted_risk` (enforced server-side; disallowed options are hidden in
+  the UI). External cases are skipped for fixed/resolved with a message.
 - **External containers** can never be `fixed_awaiting_scan` or `resolved`
   (server rejects; drawer/bulk skip) — other statuses (e.g. `accepted_risk`,
   `not_fixable`) are allowed.

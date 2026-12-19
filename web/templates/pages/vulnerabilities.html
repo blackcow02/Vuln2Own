@@ -102,9 +102,11 @@
             <option value="open">Open</option>
             <option value="under_review">Under review</option>
             <option value="fixed_awaiting_scan">Fixed · awaiting next scan</option>
-            <option value="resolved">Resolved</option>
             <option value="not_fixable">Not fixable</option>
+            {{if eq .User.Role "security"}}
+            <option value="resolved">Resolved</option>
             <option value="accepted_risk">Accepted risk</option>
+            {{end}}
           </select>
         </label>
         {{if .CanBulkAssign}}

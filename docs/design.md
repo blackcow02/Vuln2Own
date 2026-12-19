@@ -471,7 +471,10 @@ evidence IDs are per-case; existing rows are copied across.
 `resolved`, `not_fixable`, `accepted_risk`. New cases from imports and scans
 start `new`; owner assignment (triage or manual) moves `new → open`. Manual
 changes go through `SetCaseStatus` (history event `status_changed`), available
-in the case drawer and as a Vulnerabilities bulk action (`set_status`);
+in the case drawer and as a Vulnerabilities bulk action (`set_status`); the
+owning team can set new/open/under_review/fixed_awaiting_scan/not_fixable,
+while only IT Security can set `resolved` or `accepted_risk` (enforced
+server-side, hidden in the UI);
 external containers can never be `fixed_awaiting_scan` or `resolved` (skipped
 in bulk with a message). `Current` filters the active statuses (`new`,
 `open`, `under_review`, `fixed_awaiting_scan`); each status also has its own

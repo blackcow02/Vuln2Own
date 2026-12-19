@@ -782,6 +782,20 @@ func (h *Handler) myTeam(w http.ResponseWriter, r *http.Request) {
 
 // ---------- vulnerabilities ----------
 
+// statusAllowedForRole reports whether a role may set a case status. Owning
+// teams can move work along (new/open/under_review/fixed_awaiting_scan/
+// not_fixable); only IT Security can resolve or accept risk.
+func statusAllowedForRole(role core.Role, status string) bool {
+	if role == core.RoleSecurity {
+		return true
+	}
+	switch status {
+	case "resolved", "accepted_risk":
+		return false
+	}
+	return true
+}
+
 // shortID shortens long identifiers for compact display (keeps a prefix).
 func shortID(v string) string {
 	if len(v) <= 18 {
@@ -1218,6 +1232,10 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 				fail("this case belongs to another team")
 				return
 			}
+			if !statusAllowedForRole(sess.User.Role, status) {
+				fail("only IT Security can set status " + status)
+				return
+			}
 			if existing.External && (status == "fixed_awaiting_scan" || status == "resolved") {
 				skippedExternal++
 				continue
@@ -1253,10 +1271,16 @@ type caseDrawerData struct {
 func (h *Handler) drawerData(ctx context.Context, sess auth.Session, detail core.CaseDetail) caseDrawerData {
 	isSecurity := sess.User.Role == core.RoleSecurity
 	comments, _ := h.svc.ListComments(ctx, "case", detail.ID)
+	var statuses []string
+	for _, st := range core.CaseStatuses {
+		if statusAllowedForRole(sess.User.Role, st) {
+			statuses = append(statuses, st)
+		}
+	}
 	return caseDrawerData{
 		baseData:   h.base(sess, "Case "+detail.ID, ""),
 		Detail:     detail,
-		Statuses:   core.CaseStatuses,
+		Statuses:   statuses,
 		Teams:      h.teams(ctx, sess),
 		Comments:   comments,
 		CanAct:     isSecurity || detail.Team == sess.User.Team,
@@ -1345,7 +1369,12 @@ func (h *Handler) caseSetStatus(w http.ResponseWriter, r *http.Request, id strin
 		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "This case belongs to another team."})
 		return
 	}
-	detail, err := h.svc.SetCaseStatus(r.Context(), id, r.FormValue("status"), sess.User.ID)
+	newStatus := strings.ToLower(strings.TrimSpace(r.FormValue("status")))
+	if !statusAllowedForRole(sess.User.Role, newStatus) {
+		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "Only IT Security can set this status."})
+		return
+	}
+	detail, err := h.svc.SetCaseStatus(r.Context(), id, newStatus, sess.User.ID)
 	if err != nil {
 		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
 		return

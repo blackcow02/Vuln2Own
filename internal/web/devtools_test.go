@@ -13,6 +13,7 @@ import (
 	"github.com/blackcow02/vuln2own/internal/app"
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/auth"
+	"github.com/blackcow02/vuln2own/internal/core"
 )
 
 func TestDevToolsCallsGatingAndRender(t *testing.T) {
@@ -151,4 +152,20 @@ func TestDevToolsHistoryAndCallDetail(t *testing.T) {
 
 func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
+}
+
+func TestStatusAllowedForRole(t *testing.T) {
+	for _, st := range []string{"new", "open", "under_review", "fixed_awaiting_scan", "not_fixable"} {
+		if !statusAllowedForRole(core.RoleEngineer, st) {
+			t.Errorf("engineer should be allowed to set %s", st)
+		}
+	}
+	for _, st := range []string{"resolved", "accepted_risk"} {
+		if statusAllowedForRole(core.RoleEngineer, st) {
+			t.Errorf("engineer should not be allowed to set %s", st)
+		}
+		if !statusAllowedForRole(core.RoleSecurity, st) {
+			t.Errorf("security should be allowed to set %s", st)
+		}
+	}
 }
