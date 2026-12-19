@@ -30,7 +30,7 @@ Closed Models).
   reachability, fix) with strict JSON validation and a `needs_review` flag on
   failures.
 - **Team digests:** one message per team, ready to copy.
-- **UI:** server-rendered htmx pages (Overview, My team, Vulnerabilities with
+- **UI:** server-rendered htmx pages (Overview, Vulnerabilities with
   filters and bulk assign, Resources, Scans & reports, Triage runs with a live
   SSE wall, Teams, Users, Settings) with role-scoped demo accounts.
 - **Users:** IT Security can add accounts and deactivate/reactivate them on the
@@ -94,7 +94,7 @@ Demo flow:
 3. **Triage runs** → Start triage run and watch the wall fill over SSE.
 4. **Vulnerabilities** → open a case, read the evidence and reasoning, reassign
    or mark fixed.
-5. Sign in as an engineer → **My team** shows only that team's cases and digest.
+5. Sign in as an engineer → Overview and Vulnerabilities show only that team's cases.
 
 ### Scanners (optional)
 
