@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vuln2Own — Watch mock-up</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d0d0d; --s1:#1a1a19; --s2:#222220; --tx:#f0efec; --sec:#c3c2b7; --mut:#898781; --bd:rgba(255,255,255,.12); --acc:#3987e5; --good:#0ca30c; --warn:#fab219; --ser:#ec835a; --crit:#d03b3b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 18px; background:var(--bg); color:var(--tx); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--mut); margin:0 0 20px; }
+  .layout { display:grid; grid-template-columns: 1.6fr 1fr; gap:16px; max-width:1100px; margin:0 auto; align-items:start; }
+  .panel { background:var(--s1); border:1px solid var(--bd); border-radius:10px; padding:14px; }
+  .panel h2 { font-size:13px; margin:0 0 10px; }
+  .cloud { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--bd); border-radius:999px; padding:4px 12px; background:var(--s2); color:var(--sec); cursor:pointer; text-decoration:none; }
+  .chip:hover { border-color:var(--acc); color:var(--tx); }
+  .chip.sel { background:rgba(57,135,229,.18); border-color:var(--acc); color:var(--tx); }
+  .chip .n { background:var(--bg); border-radius:999px; padding:0 7px; font-size:11px; color:var(--mut); }
+  .chip.t-xl { font-size:17px; padding:6px 16px; color:var(--tx); }
+  .chip.t-lg { font-size:15px; }
+  .chip.t-md { font-size:13px; }
+  .chip.t-sm { font-size:12px; }
+  .item { border:1px solid var(--bd); border-radius:8px; padding:8px 10px; margin-bottom:8px; background:var(--s2); }
+  .item .top { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .item .cve { font-weight:650; }
+  .item .date { color:var(--mut); font-size:11px; }
+  .item .desc { color:var(--sec); font-size:12px; margin-top:3px; }
+  .badge { display:inline-flex; align-items:center; gap:4px; padding:1px 8px; border-radius:999px; font-size:10px; font-weight:600; border:1px solid var(--bd); color:var(--sec); background:var(--s1); white-space:nowrap; }
+  .badge.ransom { background:rgba(208,59,59,.18); color:#ff8a8a; border-color:rgba(208,59,59,.5); }
+  .badge.kev { background:rgba(208,59,59,.18); color:#ff8a8a; }
+  .badge.sev { background:rgba(236,131,90,.16); color:#f5a985; }
+  .case { border:1px solid var(--bd); border-radius:8px; padding:8px 10px; margin-bottom:8px; background:var(--s2); cursor:pointer; }
+  .case:hover { border-color:var(--acc); }
+  .case .row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .muted { color:var(--mut); font-size:11px; }
+  .clear { color:var(--acc); text-decoration:none; font-size:12px; }
+  .empty { color:var(--mut); padding:14px; text-align:center; border:1px dashed var(--bd); border-radius:8px; }
+  @media (max-width:800px) { .layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<h1>Watch</h1>
+<p class="sub">What's being exploited now, in the technologies you run. Tags come from your scanned packages; the stream is the latest CISA KEV additions.</p>
+
+<div class="layout">
+  <div>
+    <div class="panel">
+      <h2>KEV additions <span class="muted">· feed 2026.12.17 · last 30 days</span></h2>
+      <div id="stream">
+        <div class="item" data-tags="windows">
+          <div class="top"><span class="cve">CVE-2026-96951</span><span class="date">added 2026-12-16 · due 2027-01-06</span></div>
+          <div class="desc">Microsoft Windows Command Injection Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">windows</span><span class="badge ransom">known ransomware use</span></div>
+        </div>
+        <div class="item" data-tags="windows">
+          <div class="top"><span class="cve">CVE-2026-85880</span><span class="date">added 2026-12-14 · due 2027-01-04</span></div>
+          <div class="desc">Microsoft Windows Heap-Based Buffer Overflow Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">windows</span><span class="badge ransom">known ransomware use</span></div>
+        </div>
+        <div class="item" data-tags="linux">
+          <div class="top"><span class="cve">CVE-2026-52910</span><span class="date">added 2026-12-12 · due 2027-01-02</span></div>
+          <div class="desc">Linux Kernel BPF Reuseport Race Condition Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">linux</span></div>
+        </div>
+        <div class="item" data-tags="php">
+          <div class="top"><span class="cve">CVE-2026-12345</span><span class="date">added 2026-12-10 · due 2026-12-31</span></div>
+          <div class="desc">PHP CGI Argument Injection Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">php</span><span class="badge ransom">known ransomware use</span></div>
+        </div>
+        <div class="item" data-tags="iis">
+          <div class="top"><span class="cve">CVE-2026-2233</span><span class="date">added 2026-12-08 · due 2026-12-29</span></div>
+          <div class="desc">Internet Information Services Remote Code Execution Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">iis</span></div>
+        </div>
+        <div class="item" data-tags="mysql">
+          <div class="top"><span class="cve">CVE-2026-51111</span><span class="date">added 2026-12-05 · due 2026-12-26</span></div>
+          <div class="desc">MySQL Server Unspecified Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">mysql</span></div>
+        </div>
+        <div class="item" data-tags="openssl">
+          <div class="top"><span class="cve">CVE-2026-99510</span><span class="date">added 2026-12-02 · due 2026-12-23</span></div>
+          <div class="desc">OpenSSL Denial of Service Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">openssl</span></div>
+        </div>
+        <div class="item" data-tags="dotnet">
+          <div class="top"><span class="cve">CVE-2026-77410</span><span class="date">added 2026-11-28 · due 2026-12-19</span></div>
+          <div class="desc">.NET Remote Code Execution Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">.net</span></div>
+        </div>
+        <div class="item" data-tags="postgres">
+          <div class="top"><span class="cve">CVE-2026-44400</span><span class="date">added 2026-11-25 · due 2026-12-16</span></div>
+          <div class="desc">PostgreSQL Memory Corruption Vulnerability</div>
+          <div class="top" style="margin-top:6px"><span class="badge">postgres</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Tag cloud <span class="muted">· current cases by package</span></h2>
+      <div class="cloud" id="cloud">
+        <a class="chip t-xl" href="#" data-tag="windows">windows <span class="n">6</span></a>
+        <a class="chip t-lg" href="#" data-tag="linux">linux <span class="n">5</span></a>
+        <a class="chip t-md" href="#" data-tag="openssl">openssl <span class="n">4</span></a>
+        <a class="chip t-md" href="#" data-tag="php">php <span class="n">3</span></a>
+        <a class="chip t-sm" href="#" data-tag=".net">.net <span class="n">3</span></a>
+        <a class="chip t-sm" href="#" data-tag="mysql">mysql <span class="n">2</span></a>
+        <a class="chip t-sm" href="#" data-tag="postgres">postgres <span class="n">2</span></a>
+        <a class="chip t-sm" href="#" data-tag="iis">iis <span class="n">1</span></a>
+        <a class="chip t-sm" href="#" data-tag="curl">curl <span class="n">2</span></a>
+        <a class="chip t-sm" href="#" data-tag="busybox">busybox <span class="n">3</span></a>
+        <a class="chip t-sm" href="#" data-tag="zlib">zlib <span class="n">1</span></a>
+        <a class="chip t-sm" href="#" data-tag="chrome">chrome <span class="n">1</span></a>
+        <a class="chip t-sm" href="#" data-tag="dell">dell <span class="n">2</span></a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Cases · <span id="tag-name">all tags</span></h2>
+        <a class="clear hidden" id="clear" href="#">clear</a>
+      </div>
+      <div id="cases">
+        <div class="case" data-tags="windows"><div class="row"><span>CVE-2026-96951</span><span class="badge sev">high</span></div><div class="muted">Windows Server 2019 on hr-app-02 · HR Systems</div></div>
+        <div class="case" data-tags="windows"><div class="row"><span>CVE-2026-85880</span><span class="badge sev">high</span></div><div class="muted">Windows Server 2019 on hr-app-02 · HR Systems</div></div>
+        <div class="case" data-tags="linux"><div class="row"><span>CVE-2026-52910</span><span class="badge sev">high</span></div><div class="muted">linux-signed on data-etl-03 · Data</div></div>
+        <div class="case" data-tags="linux"><div class="row"><span>CVE-2026-46300</span><span class="badge sev">high</span></div><div class="muted">linux-signed on plat-cache-02 · Platform</div></div>
+        <div class="case" data-tags="linux busybox"><div class="row"><span>CVE-2026-140044</span><span class="badge sev">high</span></div><div class="muted">busybox on php:8.5-fpm-alpine3.24 · Platform</div></div>
+        <div class="case" data-tags="windows"><div class="row"><span>CVE-2026-105519</span><span class="badge sev">high</span></div><div class="muted">Windows Server 2016 on pay-db-02 · Payments</div></div>
+        <div class="case" data-tags="windows"><div class="row"><span>CVE-2026-81963</span><span class="badge sev">medium</span></div><div class="muted">Windows Server 2022 on portal-web-01 · Customer Portal</div></div>
+        <div class="case" data-tags="windows"><div class="row"><span>CVE-2026-32202</span><span class="badge sev">high</span></div><div class="muted">Windows Server 2019 on hr-db-01 · HR Systems</div></div>
+        <div class="case" data-tags="linux"><div class="row"><span>CVE-2026-53266</span><span class="badge sev">medium</span></div><div class="muted">linux on fin-batch-01 · Finance Ops</div></div>
+        <div class="case" data-tags="php"><div class="row"><span>CVE-2026-12345</span><span class="badge sev">high</span></div><div class="muted">php on php:8.5-fpm-alpine3.24 · Platform</div></div>
+        <div class="case" data-tags="dotnet"><div class="row"><span>CVE-2026-77410</span><span class="badge sev">high</span></div><div class="muted">.net on win-app-01 · IT (sample)</div></div>
+        <div class="case" data-tags="mysql"><div class="row"><span>CVE-2026-51111</span><span class="badge sev">high</span></div><div class="muted">mysql on db-prod-01 · Data</div></div>
+        <div class="case" data-tags="postgres"><div class="row"><span>CVE-2026-44400</span><span class="badge sev">medium</span></div><div class="muted">postgres on pay-db-02 · Payments</div></div>
+        <div class="case" data-tags="iis"><div class="row"><span>CVE-2026-2233</span><span class="badge sev">high</span></div><div class="muted">iis on web-iis-01 · Customer Portal</div></div>
+        <div class="case" data-tags="openssl"><div class="row"><span>CVE-2026-99510</span><span class="badge sev">high</span></div><div class="muted">libssl1.1 on node:14 · HR Systems</div></div>
+        <div class="case" data-tags="curl"><div class="row"><span>CVE-2020-1234</span><span class="badge sev">high</span></div><div class="muted">curl on node:14 · HR Systems</div></div>
+        <div class="case" data-tags="busybox"><div class="row"><span>CVE-2026-38754</span><span class="badge sev">high</span></div><div class="muted">busybox-binsh on php:8.5-fpm-alpine3.24 · Platform</div></div>
+        <div class="case" data-tags="zlib"><div class="row"><span>CVE-2020-9999</span><span class="badge sev">medium</span></div><div class="muted">zlib1g on node:14 · HR Systems</div></div>
+        <div class="case" data-tags="chrome"><div class="row"><span>CVE-2026-60011</span><span class="badge sev">medium</span></div><div class="muted">chrome on ws-lab-01 · IT (sample)</div></div>
+        <div class="case" data-tags="dell"><div class="row"><span>CVE-2026-70012</span><span class="badge sev">medium</span></div><div class="muted">dell supportassist on ws-lab-01 · IT (sample)</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="muted" style="max-width:1100px;margin:16px auto 0">Mock-up only. In the app: tags come live from the findings of your scans/imports (packages and CrowdStrike products, normalised — e.g. libssl1.1 → openssl, Windows Server 2019 → windows, linux-signed → linux); the KEV stream comes from the bundled CISA KEV feed sorted by date added; clicking a tag filters both columns; clicking a case opens the same case drawer as Vulnerabilities.</p>
+
+<script>
+  function select(tag) {
+    document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('sel', c.dataset.tag === tag); });
+    document.getElementById('tag-name').textContent = tag || 'all tags';
+    document.getElementById('clear').classList.toggle('hidden', !tag);
+    document.querySelectorAll('#stream .item, #cases .case').forEach(function (el) {
+      el.style.display = (!tag || (el.dataset.tags || '').split(' ').includes(tag)) ? '' : 'none';
+    });
+  }
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function (e) { e.preventDefault(); select(c.dataset.tag === document.querySelector('.chip.sel')?.dataset.tag ? '' : c.dataset.tag); });
+  });
+  document.getElementById('clear').addEventListener('click', function (e) { e.preventDefault(); select(''); });
+</script>
+</body>
+</html>
