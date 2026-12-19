@@ -47,6 +47,14 @@ func (s *Store) CreateRun(ctx context.Context, r RunRecord) error {
 	return nil
 }
 
+// SetRunStatus updates a run's status (e.g. queued → running).
+func (s *Store) SetRunStatus(ctx context.Context, id, status string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE runs SET status = ? WHERE id = ?`, status, id); err != nil {
+		return fmt.Errorf("set run status: %w", err)
+	}
+	return nil
+}
+
 // FinishRun updates a run's final fields by id.
 func (s *Store) FinishRun(ctx context.Context, r RunRecord) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE runs SET

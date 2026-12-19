@@ -177,6 +177,9 @@ func TestRunSyncJudgesCaseAndDigests(t *testing.T) {
 	if c.Team != "HR Systems" || c.Priority != "critical" || c.Confidence != "high" {
 		t.Fatalf("case not updated: %+v", c)
 	}
+	if run, err := st.GetRun(ctx, "run1"); err != nil || run.Status != "done" {
+		t.Fatalf("run status = %q, err=%v, want done", run.Status, err)
+	}
 
 	ev, err := st.ListEvidence(ctx, "c1")
 	if err != nil || len(ev) == 0 {

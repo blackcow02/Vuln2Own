@@ -407,6 +407,14 @@ custom); the containers list shows them joined; server detail offers the
 applications list via datalist. See
 [ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
 
+**Fix (run status + live past-runs refresh):** runs were created `queued`
+and never moved to `running`; the Past runs table was only rendered on page
+load so a completed run still showed `queued`. `RunSync` now sets `running`
+on start and `finishRun` sets `done`/`failed`; when the wall receives the
+final `done` SSE event (`htmx:sseClose`), the page re-fetches the Past runs
+panel (`HX-Request` returns the `triage_runs` fragment) so the row updates
+without a manual reload.
+
 **Fix (SSE reconnect loop):** when a run finished, the SSE stream closed and
 the browser EventSource reconnected, replaying the whole run history into the
 live wall forever. The server now sends a final `event: done` after

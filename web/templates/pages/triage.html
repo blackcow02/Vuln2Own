@@ -23,7 +23,7 @@
           <h2>Live wall · <span class="mono">{{.RunID}}</span></h2>
           <span class="muted">Cards appear as each case is judged · click a card for details</span>
         </div>
-        <div class="wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
+        <div class="wall" id="triage-wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
       </div>
       {{else}}
       <div class="panel">
@@ -33,7 +33,23 @@
       </div>
       {{end}}
 
-      <div class="panel">
+      {{template "triage_runs" .}}
+    </div>
+  </div>
+</div>
+<div id="drawer"></div>
+{{template "foot" .}}
+<script>
+document.body.addEventListener('htmx:sseClose', function (e) {
+  if (e.detail && e.detail.type === 'message' && e.target && e.target.id === 'triage-wall') {
+    htmx.ajax('GET', '/triage', { target: '#past-runs', swap: 'outerHTML' });
+  }
+});
+</script>
+{{end}}
+
+{{define "triage_runs"}}
+      <div class="panel" id="past-runs">
         <div class="row spread">
           <h2>Past runs</h2>
           <span class="muted">
@@ -62,9 +78,4 @@
           </table>
         </div>
       </div>
-    </div>
-  </div>
-</div>
-<div id="drawer"></div>
-{{template "foot" .}}
 {{end}}

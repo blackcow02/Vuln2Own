@@ -117,6 +117,10 @@ func (p *Pipeline) RunSync(ctx context.Context, runID string, full bool) error {
 		}
 	} else if err != nil {
 		return err
+	} else {
+		if serr := p.store.SetRunStatus(ctx, runID, "running"); serr != nil {
+			return serr
+		}
 	}
 	p.hub.emit(runID, core.Event{Kind: "run-started"})
 

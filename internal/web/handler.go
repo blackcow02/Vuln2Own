@@ -1917,6 +1917,10 @@ func (h *Handler) triagePage(w http.ResponseWriter, r *http.Request) {
 	if stats, err := h.svc.ModelCallStats(r.Context()); err == nil {
 		data.Stats = stats
 	}
+	if r.Header.Get("HX-Request") == "true" {
+		h.render(w, http.StatusOK, "triage_runs", data)
+		return
+	}
 	h.render(w, http.StatusOK, "triage.html", data)
 }
 
