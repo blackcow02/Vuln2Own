@@ -130,7 +130,7 @@
   <div class="section">
     <h3>History</h3>
     {{range .Detail.History}}
-    <div class="muted">{{fmtTime .At $.Timezone}} · {{.Kind}}{{if .By}} · {{.By}}{{end}}{{if .Note}} — {{.Note}}{{end}}</div>
+    <div class="muted">{{fmtTime .At $.Timezone}} · {{if eq .Kind "judged"}}auto-triaged{{else}}{{.Kind}}{{end}}{{if .By}} · {{.By}}{{end}}{{if .Note}} — {{.Note}}{{end}}</div>
     {{else}}
     <p class="muted">No history yet.</p>
     {{end}}

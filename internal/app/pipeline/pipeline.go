@@ -376,8 +376,7 @@ func (p *Pipeline) judgeCase(ctx context.Context, runID string, c core.Case) (co
 		_ = p.store.AddFindingEvent(ctx, store.FindingEvent{
 			FindingID: fid,
 			CaseID:    c.ID,
-			Kind:      "judged",
-			Note:      "auto-triaged by " + runID,
+			Kind:      "auto-triaged by " + runID,
 			At:        p.now(),
 		})
 	}

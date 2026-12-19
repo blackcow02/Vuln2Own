@@ -186,7 +186,7 @@ func TestRunSyncJudgesCaseAndDigests(t *testing.T) {
 	}
 	foundJudged := false
 	for _, ev := range events {
-		if ev.Kind == "judged" && strings.Contains(ev.Note, "auto-triaged by run1") {
+		if strings.Contains(ev.Kind, "auto-triaged by run1") {
 			foundJudged = true
 		}
 	}
