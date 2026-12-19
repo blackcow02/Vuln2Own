@@ -1015,14 +1015,30 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "forbidden: bulk assign permission required", http.StatusForbidden)
 			return
 		}
+		skippedExternal := 0
 		for _, id := range ids {
+			existing, err := h.svc.GetCase(r.Context(), id)
+			if err != nil {
+				fail(err.Error())
+				return
+			}
+			if existing.External && owner != "" {
+				skippedExternal++
+				continue
+			}
 			if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
 				fail("bulk reassign: " + err.Error())
 				return
 			}
 		}
+		if skippedExternal > 0 {
+			msg := fmt.Sprintf("%d external container case(s) skipped — cannot assign an owner", skippedExternal)
+			http.Redirect(w, r, base+sep+"msg="+url.QueryEscape(msg), http.StatusSeeOther)
+			return
+		}
 	case "mark_fixed", "unmark_fixed":
 		fixed := action == "mark_fixed"
+		skippedExternal := 0
 		for _, id := range ids {
 			existing, err := h.svc.GetCase(r.Context(), id)
 			if err != nil {
@@ -1032,6 +1048,10 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 			if sess.User.Role != core.RoleSecurity && existing.Team != sess.User.Team {
 				fail("this case belongs to another team")
 				return
+			}
+			if fixed && existing.External {
+				skippedExternal++
+				continue
 			}
 			if existing.Status == "resolved" {
 				continue
@@ -1046,6 +1066,11 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 				fail("bulk mark fixed: " + err.Error())
 				return
 			}
+		}
+		if skippedExternal > 0 {
+			msg := fmt.Sprintf("%d external container case(s) skipped — we cannot fix them", skippedExternal)
+			http.Redirect(w, r, base+sep+"msg="+url.QueryEscape(msg), http.StatusSeeOther)
+			return
 		}
 	default:
 		fail("unknown bulk action")

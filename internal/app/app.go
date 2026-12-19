@@ -404,6 +404,9 @@ func (a *App) ReassignOwner(ctx context.Context, id, owner, note string, actorUs
 	if err != nil {
 		return core.CaseDetail{}, err
 	}
+	if owner != "" && a.externalImageRefs(ctx)[existing.Resource] {
+		return core.CaseDetail{}, fmt.Errorf("%w: external container — cannot assign an owner", core.ErrInvalid)
+	}
 	prev := existing.Team
 	prevLabel := prev
 	if prevLabel == "" {
@@ -445,8 +448,12 @@ func (a *App) ReassignOwner(ctx context.Context, id, owner, note string, actorUs
 
 // MarkFixed marks a case as fixed awaiting the next scan (or undoes it).
 func (a *App) MarkFixed(ctx context.Context, id string, fixed bool, actorUserID int64) (core.CaseDetail, error) {
-	if _, err := a.store.GetCaseRow(ctx, id); err != nil {
+	row, err := a.store.GetCaseRow(ctx, id)
+	if err != nil {
 		return core.CaseDetail{}, err
+	}
+	if fixed && a.externalImageRefs(ctx)[row.Resource] {
+		return core.CaseDetail{}, fmt.Errorf("%w: external container — we cannot fix this", core.ErrInvalid)
 	}
 	status := "open"
 	kind := "unmarked_fixed"

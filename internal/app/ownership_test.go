@@ -92,6 +92,18 @@ func TestImageOwnershipInternalExternal(t *testing.T) {
 	if err != nil || !detail.External {
 		t.Fatalf("GetCase external = %v, err=%v", detail.External, err)
 	}
+
+	// External container cases cannot be marked fixed or assigned an owner.
+	if _, err := a.MarkFixed(ctx, "c-int", true, 0); err == nil {
+		t.Fatal("external case marked fixed")
+	}
+	if _, err := a.ReassignOwner(ctx, "c-int", "Platform", "", 0); err == nil {
+		t.Fatal("external case assigned an owner")
+	}
+	// Internal container cases can.
+	if _, err := a.MarkFixed(ctx, "c-ext", true, 0); err != nil {
+		t.Fatalf("internal case mark fixed: %v", err)
+	}
 }
 
 func TestOwnershipOnScanAndSchedule(t *testing.T) {

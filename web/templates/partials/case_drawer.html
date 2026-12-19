@@ -67,7 +67,12 @@
     </div>
   </div>
 
-  {{if .CanAct}}
+  {{if .Detail.External}}
+  <div class="section">
+    <h3>Actions</h3>
+    <p class="muted">External container — not owned by us, so we cannot fix it or assign an owner. Mark it <strong>Internal</strong> on the container resource if that changes.</p>
+  </div>
+  {{else if .CanAct}}
   <div class="section">
     <h3>Actions</h3>
     <div class="row wrap">

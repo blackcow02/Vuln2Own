@@ -386,7 +386,11 @@ Ownership) or when scanning an image / adding a scan schedule (`ScanRequest` /
 and in Vulnerabilities, but their cases are marked **external container**
 instead of "no owner found", are excluded from the Overview "No owner found"
 tile, and are grouped under an **External** row in "Open items by team" (no
-owner is expected). See [ADR 0019](adr/0019-adr-container-image-ownership-internal-vs-external.md).
+owner is expected). On Vulnerabilities they show an "external container" badge
+and a "cannot fix" status badge; the drawer hides mark-fixed/reassign actions
+with an explanation; `MarkFixed` and `ReassignOwner` reject external cases and
+bulk actions skip them with a message (we cannot fix or own external
+containers). See [ADR 0019](adr/0019-adr-container-image-ownership-internal-vs-external.md).
 
 **As built (applications):** applications/services are derived from the
 deploy inventory (`evidence.World.Applications`: CMDB `service`, `deploys.csv`
