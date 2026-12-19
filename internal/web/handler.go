@@ -1443,6 +1443,7 @@ type resourceContainerData struct {
 	baseData
 	Image        core.Image
 	Applications []core.Application
+	ExtraApps    []string
 	Reports      core.ImageReports
 	Cases        []core.Case
 	Schedules    []core.ScanSchedule
@@ -1492,6 +1493,15 @@ func (h *Handler) resourceContainer(w http.ResponseWriter, r *http.Request, rawR
 	}
 	data.CanEdit = canEditImage(sess.User, data.Image)
 	data.Applications, _ = h.svc.ListApplications(r.Context())
+	knownApp := map[string]bool{}
+	for _, app := range data.Applications {
+		knownApp[app.Name] = true
+	}
+	for _, svc := range data.Image.Services {
+		if !knownApp[svc] {
+			data.ExtraApps = append(data.ExtraApps, svc)
+		}
+	}
 	data.Comments, _ = h.svc.ListComments(r.Context(), "image", data.Image.Reference)
 	q := r.URL.Query()
 	data.Message = q.Get("msg")
@@ -1584,7 +1594,15 @@ func (h *Handler) resourceContainerEdit(w http.ResponseWriter, r *http.Request, 
 		http.Error(w, "forbidden: your team is not associated with this resource", http.StatusForbidden)
 		return
 	}
-	if apps, ok := r.Form["applications"]; ok {
+	_, hasApps := r.Form["applications"]
+	_, hasNewApps := r.Form["new_applications"]
+	if hasApps || hasNewApps {
+		apps := append([]string{}, r.Form["applications"]...)
+		for _, a := range strings.Split(r.FormValue("new_applications"), ",") {
+			if a = strings.TrimSpace(a); a != "" {
+				apps = append(apps, a)
+			}
+		}
 		if err := h.svc.UpdateImageServices(r.Context(), id, apps); err != nil {
 			http.Redirect(w, r, dest+"?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 			return

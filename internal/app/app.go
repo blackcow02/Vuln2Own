@@ -222,10 +222,8 @@ func (a *App) UpdateImageServices(ctx context.Context, imageID int64, services [
 		if svc == "" || seen[svc] {
 			continue
 		}
-		if len(known) > 0 {
-			if _, ok := known[svc]; !ok {
-				return fmt.Errorf("%w: unknown application %q", core.ErrInvalid, svc)
-			}
+		if len(svc) > 80 {
+			return fmt.Errorf("%w: application name too long", core.ErrInvalid)
 		}
 		seen[svc] = true
 		clean = append(clean, svc)

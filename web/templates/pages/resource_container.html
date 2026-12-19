@@ -30,9 +30,15 @@
                 {{if .Teams}}<span class="muted">({{joinStrings .Teams ", "}})</span>{{end}}
               </label>
               {{else}}
-              <span class="muted">No applications in the deploy inventory.</span>
+              <span class="muted">No applications in the deploy inventory yet — add one below.</span>
+              {{end}}
+              {{range .ExtraApps}}
+              <label style="flex-direction:row;align-items:center;gap:5px;font-size:12px;color:var(--text-primary)">
+                <input type="checkbox" name="applications" value="{{.}}" checked> {{.}} <span class="muted">(custom)</span>
+              </label>
               {{end}}
             </div>
+            <input type="text" name="new_applications" placeholder="Add application(s), comma-separated — e.g. artemis-api, hr-portal" style="margin-top:6px">
           </div>
           <label>Ownership
             <select name="ownership">

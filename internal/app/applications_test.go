@@ -90,8 +90,12 @@ func TestApplicationsAndMultiServiceImages(t *testing.T) {
 		}
 	}
 
-	// Unknown applications are rejected.
-	if err := a.UpdateImageServices(ctx, alpine.ID, []string{"not-an-app"}); err == nil {
-		t.Fatal("unknown application accepted")
+	// Applications outside the deploy inventory can be assigned as well.
+	if err := a.UpdateImageServices(ctx, alpine.ID, []string{"ci-runners", "custom-app"}); err != nil {
+		t.Fatalf("custom application rejected: %v", err)
+	}
+	got, err = st.GetImageByID(ctx, alpine.ID)
+	if err != nil || len(got.Services) != 2 || got.Services[1] != "custom-app" {
+		t.Fatalf("custom services = %+v, err=%v", got.Services, err)
 	}
 }

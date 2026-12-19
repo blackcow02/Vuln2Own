@@ -18,9 +18,12 @@ resource editor previously stored one free-text "owning service" per image.
   `core.Service.ListApplications`.
 - Store an image's applications as a list (`images.services_json`, migration
   0013; `core.Image.Services`), keeping the legacy `service` column as the
-  joined display string. `core.Service.UpdateImageServices` validates names
-  against the applications list, persists the list, and updates the in-memory
-  world labels (`SetImageServices`).
+  joined display string. `core.Service.UpdateImageServices` persists the list
+  and updates the in-memory world labels (`SetImageServices`). Applications
+  come from the inventory checkboxes **or** can be typed in
+  (`new_applications`, comma-separated) so containers can be assigned
+  applications that are not in the deploy inventory yet; custom ones show as
+  checked "(custom)" entries.
 - Tracked images that are in the deploy inventory **inherit their
   applications automatically** from `deploys.csv` / image labels when no
   explicit list has been saved; IT Security can override with the checkboxes

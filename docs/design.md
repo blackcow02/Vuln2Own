@@ -401,7 +401,9 @@ be used by **multiple applications**: `images.services_json` (migration 0013,
 against the applications list and updates world labels; image teams are the
 union of its applications' teams. Inventory images inherit their applications
 automatically from the deploy log/image labels until edited. Container detail
-edits applications with checkboxes; the containers list shows them joined; server detail offers the
+edits applications with checkboxes plus a free-text "Add application(s)"
+input (custom applications not in the inventory are allowed and shown as
+custom); the containers list shows them joined; server detail offers the
 applications list via datalist. See
 [ADR 0020](adr/0020-adr-applications-and-multi-service-containers.md).
 
