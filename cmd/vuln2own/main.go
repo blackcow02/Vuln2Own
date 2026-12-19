@@ -28,7 +28,7 @@ import (
 )
 
 func main() {
-	log.Printf("vuln2own %s", version.Full())
+	log.Printf("vuln2own %s", version.String())
 	if path, err := loadDotEnv(); err != nil {
 		log.Printf("could not read %s: %v", path, err)
 	} else if path != "" {
@@ -152,7 +152,7 @@ func main() {
 	})
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte(version.Full() + "\n"))
+		_, _ = w.Write([]byte(version.String() + "\n"))
 	})
 	mux.Handle("/api/", api.NewHandler(svc, a))
 	mux.Handle("/", webHandler)

@@ -221,7 +221,7 @@ Notes:
 ## Versioning
 
 The binary reports its version and build id at startup, on `GET /version`, and
-in the sidebar footer, e.g. `v0.01.20261218224237-beta (build 20261218.224237)`.
+in the sidebar footer, e.g. `v0.01.20261218224237-beta`.
 The atomic number is the UTC build time as YYYYMMDDHHMMSS; the build id is the
 same time as YYYYMMDD.HHMMSS, so they map to each other. Build with both
 injected:

@@ -48,7 +48,7 @@ func NewHandler(svc core.Service, a *auth.Authenticator) (*Handler, error) {
 		"watchTagURL":   watchTagURL,
 		"canEditHost":   canEditHost,
 		"canEditImage":  canEditImage,
-		"appVersion":    version.Full,
+		"appVersion":    version.String,
 		"daysLabel":     daysLabel,
 		"joinInts":      joinInts,
 		"pct":           pct,
