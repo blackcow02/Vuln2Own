@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/enrich"
@@ -39,6 +40,7 @@ type App struct {
 	importer     *imports.Importer
 	world        *evidence.World
 	feeds        *enrich.Feeds
+	newsMu       sync.RWMutex
 	news         []core.NewsItem
 	modelRouting map[string]string
 	modelKeySet  bool
@@ -608,9 +610,19 @@ func (a *App) NewsFeed(ctx context.Context) ([]core.NewsItem, error) {
 			Ransomware: k.Ransomware,
 		})
 	}
-	items = append(items, a.news...)
+	a.newsMu.RLock()
+	extra := append([]core.NewsItem(nil), a.news...)
+	a.newsMu.RUnlock()
+	items = append(items, extra...)
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Date > items[j].Date })
 	return items, nil
+}
+
+// SetNews replaces the in-memory extra news items (after a background refresh).
+func (a *App) SetNews(items []core.NewsItem) {
+	a.newsMu.Lock()
+	a.news = items
+	a.newsMu.Unlock()
 }
 
 // TeamDigest returns the latest digest for a team and its current cases.

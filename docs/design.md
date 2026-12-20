@@ -413,8 +413,12 @@ stored, so tags change with scans/imports. `CaseFilter.Tag` filters
 (`core.Service.NewsFeed`) merges CISA KEV additions from the bundled
 `data/feeds/kev.json` with optional bundled extra sources — NVD CVE JSON 2.0,
 OSV, CISA alerts RSS, MSRC Update Guide RSS — written to `data/feeds/news/`
-(`NEWS_DIR`) by `scripts/fetch-news.py` and loaded at startup (offline-first;
-re-run the script to refresh, like the KEV/EPSS feeds). Source chips
+(`NEWS_DIR`) by `scripts/fetch-news.py` (or the in-app Go fetcher) and loaded
+at startup (offline-first). With `NEWS_AUTO_REFRESH=on` (set in `fly.toml`;
+default off) the app refreshes the four feeds in the background at startup
+when stale (>`NEWS_REFRESH_HOURS`, default 24h) and daily, writing the JSON
+files atomically and reloading the in-memory feed (`App.SetNews`); a failing
+source keeps its existing file. `NVD_API_KEY` is optional (rate limits). Source chips
 (`src=kev|nvd|osv|cisa|msrc`) and a date window (`since=7|30|90|all`) narrow
 the stream; clicking tags toggles them in a multi-select (`?tag=a,b`, any
 match) that filters both the stream and the cases panel (Vulnerabilities

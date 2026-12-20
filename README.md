@@ -164,6 +164,8 @@ gitignored — copy `.env.example` to start).
 | `FEEDS_AUTO_REFRESH` | `false` | Refresh KEV/EPSS at startup when older than 24h and daily while running (default off; set `true`/`1` to enable) |
 | `FEEDS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for feed refresh |
 | `NEWS_DIR` | `data/feeds/news` | Bundled Watch news feeds (NVD, OSV, CISA alerts, MSRC) written by `scripts/fetch-news.py` |
+| `NEWS_AUTO_REFRESH` | `false` | Refresh NVD/OSV/CISA/MSRC news at startup when stale and daily (`on`/`1`/`true` enables; set on in `fly.toml`) |
+| `NEWS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for news refresh |
 | `DEV_TOOLS` | `false` | Enable the dev tools drawer (Ctrl+Alt+F) showing live Nexus API calls; `1`/`on`/`true`/`yes` enables |
 | `SCANNER_BIN_DIR` | `~/.local/share/vuln2own/bin` | Where the in-app installer puts scanner binaries |
 | `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |

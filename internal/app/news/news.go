@@ -53,6 +53,10 @@ func Load(dir string) ([]core.NewsItem, error) {
 		if source == "" {
 			source = strings.TrimSuffix(e.Name(), ".json")
 		}
+		// The fetch script writes source "cisa-alerts"; the UI source key is "cisa".
+		if source == "cisa-alerts" {
+			source = "cisa"
+		}
 		for _, it := range f.Items {
 			it.Source = source
 			it.Tags = normalizeTags(it.Tags)

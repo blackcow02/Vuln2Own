@@ -33,3 +33,18 @@ func TestDevToolsConfig(t *testing.T) {
 		t.Fatal("DEV_TOOLS=off should disable dev tools")
 	}
 }
+
+func TestNewsAutoRefreshConfig(t *testing.T) {
+	t.Setenv("NEWS_AUTO_REFRESH", "")
+	if loadConfig().NewsAutoRefresh {
+		t.Fatal("NEWS_AUTO_REFRESH should default off")
+	}
+	t.Setenv("NEWS_AUTO_REFRESH", "on")
+	if !loadConfig().NewsAutoRefresh {
+		t.Fatal("NEWS_AUTO_REFRESH=on should enable")
+	}
+	t.Setenv("NEWS_REFRESH_HOURS", "12")
+	if loadConfig().NewsRefreshHours != 12 {
+		t.Fatal("NEWS_REFRESH_HOURS not applied")
+	}
+}

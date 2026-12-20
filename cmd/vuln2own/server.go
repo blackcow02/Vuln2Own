@@ -97,6 +97,11 @@ func runServer(ctx context.Context, cfg config, ready func(addr string)) error {
 	} else if len(newsItems) > 0 {
 		log.Printf("news feeds: %d bundled item(s) from %s", len(newsItems), cfg.NewsDir)
 	}
+	if cfg.NewsAutoRefresh {
+		log.Printf("news auto-refresh: on (stale after %dh, NEWS_AUTO_REFRESH=off to disable)", cfg.NewsRefreshHours)
+	} else {
+		log.Printf("news auto-refresh: off (using bundled news in %s, NEWS_AUTO_REFRESH=on to enable)", cfg.NewsDir)
+	}
 
 	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds})
 	caps := scanSvc.Capabilities()
@@ -134,6 +139,11 @@ func runServer(ctx context.Context, cfg config, ready func(addr string)) error {
 		return err
 	}
 	var svc core.Service = appSvc
+
+	if cfg.NewsAutoRefresh {
+		go news.AutoRefresh(ctx, &http.Client{Timeout: 60 * time.Second}, cfg.NewsDir,
+			time.Duration(cfg.NewsRefreshHours)*time.Hour, appSvc.SetNews, log.Printf)
+	}
 
 	if cfg.DevTools {
 		log.Printf("dev tools: on (Ctrl+Alt+F opens the Nexus API call drawer)")

@@ -15,6 +15,11 @@ primary_region = "iad"
   TRIVY_CACHE_DIR = "/data/trivy-cache"
   SYNTH_DIR = "/app/data/synthetic"
   FEEDS_DIR = "/app/data/feeds"
+  NEWS_DIR = "/app/data/feeds/news"
+  # Daily refresh of NVD/OSV/CISA/MSRC news feeds into the volume (Watch page).
+  NEWS_AUTO_REFRESH = "on"
+  # Bundled KEV/EPSS snapshot; keep auto-refresh off in production.
+  FEEDS_AUTO_REFRESH = "off"
   # COOKIE_SECURE is enabled automatically when FLY_APP_NAME is set.
   # MODEL_DEFAULT defaults to "auto" (Nexus Auto).
 
