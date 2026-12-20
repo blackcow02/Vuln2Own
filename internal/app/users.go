@@ -81,6 +81,7 @@ func (a *App) CreateUser(ctx context.Context, req core.CreateUserRequest) (core.
 	if err != nil {
 		return core.User{}, err
 	}
+	a.syncUserToDirectory(rec.User)
 	return rec.User, nil
 }
 
@@ -106,7 +107,12 @@ func (a *App) SetUserActive(ctx context.Context, userID int64, active bool) erro
 			return fmt.Errorf("%w: cannot deactivate the last active security user", core.ErrConflict)
 		}
 	}
-	return a.store.SetUserActive(ctx, userID, active)
+	if err := a.store.SetUserActive(ctx, userID, active); err != nil {
+		return err
+	}
+	rec.Active = active
+	a.syncUserToDirectory(rec.User)
+	return nil
 }
 
 // SetUserCanBulkAssign grants or revokes the can_bulk_assign permission.

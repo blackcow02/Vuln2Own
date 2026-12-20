@@ -205,6 +205,25 @@ func loadImages(path string, w *World) error {
 	return nil
 }
 
+// SetPerson upserts a directory person in memory (used to sync app users so
+// they can own hosts and appear in triage evidence).
+func (w *World) SetPerson(p Person) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.People == nil {
+		w.People = make(map[string]Person)
+	}
+	w.People[strings.ToLower(strings.TrimSpace(p.Email))] = p
+}
+
+// PersonByEmail returns the directory person for email, if known.
+func (w *World) PersonByEmail(email string) (Person, bool) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	p, ok := w.People[strings.ToLower(strings.TrimSpace(email))]
+	return p, ok
+}
+
 // SetHost updates a host record in memory (used after editing a resource).
 func (w *World) SetHost(h Host) {
 	w.mu.Lock()

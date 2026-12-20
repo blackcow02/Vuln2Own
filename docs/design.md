@@ -499,6 +499,13 @@ in bulk with a message). `Current` filters the active statuses (`new`,
 filter option; `Resolved` is `resolved`; `All` shows everything. See
 [ADR 0024](adr/0024-adr-case-status-lifecycle-and-bulk-status.md).
 
+**Users ↔ directory sync:** app users (`users` table) are mirrored into the
+evidence directory (`evidence.World.People`) at startup, on user creation and
+on activation changes — new accounts get a directory entry (title from role,
+status active/disabled) and can be selected as CMDB host owners and cited in
+triage evidence; existing directory entries keep their name/team/title and only
+their status is updated. Host owner validation reads the directory.
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

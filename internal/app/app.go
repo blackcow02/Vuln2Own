@@ -69,7 +69,46 @@ func New(st *store.Store, opts ...Options) (*App, error) {
 	if err := a.syncHosts(context.Background()); err != nil {
 		return nil, err
 	}
+	a.syncUsersToDirectory(context.Background())
 	return a, nil
+}
+
+// syncUsersToDirectory mirrors app users into the evidence directory so new
+// accounts can own hosts and are visible to triage evidence. Directory entries
+// keep their name/team/title; only status is updated for existing people.
+func (a *App) syncUsersToDirectory(ctx context.Context) {
+	if a.world == nil {
+		return
+	}
+	users, err := a.store.ListUsers(ctx)
+	if err != nil {
+		return
+	}
+	for _, u := range users {
+		a.syncUserToDirectory(u)
+	}
+}
+
+func (a *App) syncUserToDirectory(u core.User) {
+	if a.world == nil || u.Email == "" {
+		return
+	}
+	status := "disabled"
+	if u.Active {
+		status = "active"
+	}
+	if p, ok := a.world.PersonByEmail(u.Email); ok {
+		p.Status = status
+		a.world.SetPerson(p)
+		return
+	}
+	title := "Engineer"
+	if u.Role == core.RoleSecurity {
+		title = "IT Security"
+	}
+	a.world.SetPerson(evidence.Person{
+		Name: u.Name, Email: u.Email, Team: u.Team, Title: title, Status: status,
+	})
 }
 
 // syncHosts seeds the hosts table from the synthetic world on first run and
@@ -929,7 +968,7 @@ func (a *App) UpdateHost(ctx context.Context, h core.HostInfo) (core.HostInfo, e
 		if a.world == nil {
 			return core.HostInfo{}, fmt.Errorf("%w: directory not loaded", core.ErrInvalid)
 		}
-		p, ok := a.world.People[strings.ToLower(h.OwnerEmail)]
+		p, ok := a.world.PersonByEmail(h.OwnerEmail)
 		if !ok {
 			return core.HostInfo{}, fmt.Errorf("%w: owner email %q is not in the directory", core.ErrInvalid, h.OwnerEmail)
 		}
