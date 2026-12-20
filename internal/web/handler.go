@@ -370,6 +370,31 @@ func (h *Handler) requireCSRF(w http.ResponseWriter, r *http.Request, sess auth.
 	return true
 }
 
+// activeUserNames returns active user names for assignee dropdowns: all users
+// for IT Security, otherwise only the signed-in user's team.
+func (h *Handler) activeUserNames(ctx context.Context, sess auth.Session, team string) []string {
+	users, err := h.svc.ListUsers(ctx)
+	if err != nil {
+		return nil
+	}
+	scope := team
+	if sess.User.Role != core.RoleSecurity {
+		scope = sess.User.Team
+	}
+	var out []string
+	for _, u := range users {
+		if !u.Active {
+			continue
+		}
+		if scope != "" && u.Team != scope {
+			continue
+		}
+		out = append(out, u.Name)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (h *Handler) teams(ctx context.Context, sess auth.Session) []string {
 	set := map[string]bool{}
 	for _, u := range auth.SeedUsers {
@@ -445,6 +470,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/fixed") && method == http.MethodPost:
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/fixed")
 		h.caseMarkFixed(w, r, id)
+		return
+	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/assignee") && method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/assignee")
+		h.caseAssignUser(w, r, id)
 		return
 	case strings.HasPrefix(path, "/cases/") && strings.HasSuffix(path, "/status") && method == http.MethodPost:
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/cases/"), "/status")
@@ -1017,6 +1046,7 @@ type vulnData struct {
 	Sort          string
 	Dir           string
 	CanBulkAssign bool
+	Users         []string
 	Error         string
 }
 
@@ -1127,6 +1157,7 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Sort:          sortKey,
 		Dir:           sortDir,
 		CanBulkAssign: sess.User.Role == core.RoleSecurity || sess.User.CanBulkAssign,
+		Users:         h.activeUserNames(r.Context(), sess, ""),
 		Error:         q.Get("error"),
 	}
 	// htmx filter/view requests swap only the results fragment; full page
@@ -1193,6 +1224,50 @@ func (h *Handler) bulkAction(w http.ResponseWriter, r *http.Request) {
 			}
 			if _, err := h.svc.ReassignOwner(r.Context(), id, owner, note, sess.User.ID); err != nil {
 				fail("bulk reassign: " + err.Error())
+				return
+			}
+		}
+		if skippedExternal > 0 {
+			msg := fmt.Sprintf("%d external container case(s) skipped — cannot assign an owner", skippedExternal)
+			http.Redirect(w, r, base+sep+"msg="+url.QueryEscape(msg), http.StatusSeeOther)
+			return
+		}
+	case "assign_user":
+		if sess.User.Role != core.RoleSecurity && !sess.User.CanBulkAssign {
+			http.Error(w, "forbidden: bulk assign permission required", http.StatusForbidden)
+			return
+		}
+		assignee := strings.TrimSpace(r.FormValue("assignee"))
+		if assignee != "" && sess.User.Role != core.RoleSecurity {
+			allowed := false
+			for _, name := range h.activeUserNames(r.Context(), sess, "") {
+				if strings.EqualFold(name, assignee) {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				fail("you can only assign users on your team")
+				return
+			}
+		}
+		skippedExternal := 0
+		for _, id := range ids {
+			existing, err := h.svc.GetCase(r.Context(), id)
+			if err != nil {
+				fail(err.Error())
+				return
+			}
+			if sess.User.Role != core.RoleSecurity && existing.Team != sess.User.Team {
+				fail("this case belongs to another team")
+				return
+			}
+			if existing.External && assignee != "" {
+				skippedExternal++
+				continue
+			}
+			if _, err := h.svc.AssignUser(r.Context(), id, assignee, note, sess.User.ID); err != nil {
+				fail("bulk assign user: " + err.Error())
 				return
 			}
 		}
@@ -1284,6 +1359,7 @@ type caseDrawerData struct {
 	Detail       core.CaseDetail
 	Statuses     []string
 	Teams        []string
+	Users        []string
 	Comments     []core.Comment
 	CommentError string
 	CanAct       bool
@@ -1304,6 +1380,7 @@ func (h *Handler) drawerData(ctx context.Context, sess auth.Session, detail core
 		Detail:     detail,
 		Statuses:   statuses,
 		Teams:      h.teams(ctx, sess),
+		Users:      h.activeUserNames(ctx, sess, detail.Team),
 		Comments:   comments,
 		CanAct:     isSecurity || detail.Team == sess.User.Team,
 		IsSecurity: isSecurity,
@@ -1325,6 +1402,46 @@ func (h *Handler) caseFragment(w http.ResponseWriter, r *http.Request, id string
 		return
 	}
 	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, detail))
+}
+
+func (h *Handler) caseAssignUser(w http.ResponseWriter, r *http.Request, id string) {
+	sess, ok := h.requireUser(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	detail, err := h.svc.GetCase(r.Context(), id)
+	if err != nil {
+		h.render(w, http.StatusNotFound, "sse_error", map[string]string{"Message": "Case not found."})
+		return
+	}
+	if sess.User.Role != core.RoleSecurity && detail.Team != sess.User.Team {
+		h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "This case belongs to another team."})
+		return
+	}
+	assignee := strings.TrimSpace(r.FormValue("assignee"))
+	if assignee != "" && sess.User.Role != core.RoleSecurity {
+		allowed := false
+		for _, name := range h.activeUserNames(r.Context(), sess, detail.Team) {
+			if strings.EqualFold(name, assignee) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			h.render(w, http.StatusForbidden, "sse_error", map[string]string{"Message": "You can only assign users on your team."})
+			return
+		}
+	}
+	updated, err := h.svc.AssignUser(r.Context(), id, assignee, strings.TrimSpace(r.FormValue("note")), sess.User.ID)
+	if err != nil {
+		h.render(w, http.StatusBadRequest, "sse_error", map[string]string{"Message": err.Error()})
+		return
+	}
+	w.Header().Set("HX-Trigger", "cases-refresh")
+	h.render(w, http.StatusOK, "case_drawer", h.drawerData(r.Context(), sess, updated))
 }
 
 func (h *Handler) caseReassign(w http.ResponseWriter, r *http.Request, id string) {

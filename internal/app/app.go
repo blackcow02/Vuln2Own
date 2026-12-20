@@ -552,6 +552,69 @@ func (a *App) SetCaseStatus(ctx context.Context, id, status string, actorUserID 
 	return a.GetCase(ctx, id)
 }
 
+// AssignUser sets an optional individual assignee (active user name) on a
+// case, independent of the owning team.
+func (a *App) AssignUser(ctx context.Context, id, assignee, note string, actorUserID int64) (core.CaseDetail, error) {
+	assignee = strings.TrimSpace(assignee)
+	existing, err := a.store.GetCaseRow(ctx, id)
+	if err != nil {
+		return core.CaseDetail{}, err
+	}
+	if a.externalImageRefs(ctx)[existing.Resource] {
+		return core.CaseDetail{}, fmt.Errorf("%w: external container — cannot assign an owner", core.ErrInvalid)
+	}
+	if assignee != "" {
+		users, err := a.store.ListUsers(ctx)
+		if err != nil {
+			return core.CaseDetail{}, err
+		}
+		found := false
+		for _, u := range users {
+			if u.Active && strings.EqualFold(u.Name, assignee) {
+				assignee = u.Name
+				found = true
+				break
+			}
+		}
+		if !found {
+			return core.CaseDetail{}, fmt.Errorf("%w: user %q not found or inactive", core.ErrInvalid, assignee)
+		}
+	}
+	prev := existing.Assignee
+	prevLabel := prev
+	if prevLabel == "" {
+		prevLabel = "unassigned"
+	}
+	var historyNote string
+	switch {
+	case assignee == "" && prev == "":
+		historyNote = "assignee cleared (was already unassigned)"
+	case assignee == "":
+		historyNote = fmt.Sprintf("unassigned user (was %s)", prevLabel)
+	case prev == assignee:
+		historyNote = fmt.Sprintf("assignee confirmed as %s", assignee)
+	case prev == "":
+		historyNote = fmt.Sprintf("assigned to %s", assignee)
+	default:
+		historyNote = fmt.Sprintf("assignee changed from %s to %s", prevLabel, assignee)
+	}
+	if n := strings.TrimSpace(note); n != "" {
+		historyNote += " — " + n
+	}
+	if err := a.store.UpdateCaseAssignee(ctx, id, assignee); err != nil {
+		return core.CaseDetail{}, err
+	}
+	if err := a.store.AddFindingEvent(ctx, store.FindingEvent{
+		CaseID:      id,
+		Kind:        "assigned",
+		ActorUserID: actorUserID,
+		Note:        historyNote,
+	}); err != nil {
+		return core.CaseDetail{}, err
+	}
+	return a.GetCase(ctx, id)
+}
+
 // MarkFixed marks a case as fixed awaiting the next scan (or undoes it).
 func (a *App) MarkFixed(ctx context.Context, id string, fixed bool, actorUserID int64) (core.CaseDetail, error) {
 	row, err := a.store.GetCaseRow(ctx, id)

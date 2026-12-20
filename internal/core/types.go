@@ -116,6 +116,7 @@ type Case struct {
 	Resource   string   `json:"resource"`
 	Service    string   `json:"service,omitempty"`
 	Team       string   `json:"team,omitempty"`
+	Assignee   string   `json:"assignee,omitempty"` // optional individual assignee (user name)
 	Confidence string   `json:"confidence,omitempty"`
 	Priority   string   `json:"priority,omitempty"`
 	KEV        bool     `json:"kev"`

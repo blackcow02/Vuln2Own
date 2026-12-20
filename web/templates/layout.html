@@ -193,6 +193,10 @@ function updateBulkBar() {
   if (action && statusLabel) {
     statusLabel.style.display = action.value === 'set_status' ? '' : 'none';
   }
+  var assigneeLabel = document.getElementById('bulk-assignee-label');
+  if (action && assigneeLabel) {
+    assigneeLabel.style.display = action.value === 'assign_user' ? '' : 'none';
+  }
 }
 document.addEventListener('change', function (e) {
   if (e.target.id === 'select-all') {

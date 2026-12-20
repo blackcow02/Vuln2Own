@@ -34,7 +34,7 @@ func (s *Store) CreateCase(ctx context.Context, c core.Case) error {
 // GetCaseRow returns the case with the given id.
 func (s *Store) GetCaseRow(ctx context.Context, id string) (core.Case, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT
-		id, title, status, severity, cve, resource, service, team, confidence, priority, kev, epss
+		id, title, status, severity, cve, resource, service, team, confidence, priority, kev, epss, assignee
 		FROM cases WHERE id = ?`, id)
 	c, err := scanCase(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -131,7 +131,7 @@ func caseConditions(f core.CaseFilter) ([]string, []any) {
 func (s *Store) ListCaseRows(ctx context.Context, f core.CaseFilter) ([]core.Case, error) {
 	query := `SELECT
 		cases.id, cases.title, cases.status, cases.severity, cases.cve, cases.resource,
-		cases.service, cases.team, cases.confidence, cases.priority, cases.kev, cases.epss
+		cases.service, cases.team, cases.confidence, cases.priority, cases.kev, cases.epss, cases.assignee
 		FROM cases`
 	conds, args := caseConditions(f)
 	if len(conds) > 0 {
@@ -268,6 +268,23 @@ func (s *Store) UpdateCaseStatus(ctx context.Context, id, status string) error {
 	return nil
 }
 
+// UpdateCaseAssignee sets (or clears) the case's individual assignee.
+func (s *Store) UpdateCaseAssignee(ctx context.Context, id, assignee string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE cases SET assignee = ?, updated_at = ? WHERE id = ?`,
+		assignee, formatTime(time.Now()), id)
+	if err != nil {
+		return fmt.Errorf("update case assignee: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.ErrNotFound
+	}
+	return nil
+}
+
 // UpdateCaseOwner sets a case's team and confidence.
 func (s *Store) UpdateCaseOwner(ctx context.Context, id, team, confidence string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE cases SET team = ?, confidence = ?, updated_at = ? WHERE id = ?`,
@@ -293,7 +310,7 @@ func scanCase(row rowScanner) (core.Case, error) {
 	)
 	if err := row.Scan(
 		&c.ID, &c.Title, &c.Status, &severity, &c.CVE, &c.Resource,
-		&c.Service, &c.Team, &c.Confidence, &c.Priority, &kev, &c.EPSS,
+		&c.Service, &c.Team, &c.Confidence, &c.Priority, &kev, &c.EPSS, &c.Assignee,
 	); err != nil {
 		return core.Case{}, err
 	}

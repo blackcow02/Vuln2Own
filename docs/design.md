@@ -513,6 +513,14 @@ import sample data" action (`POST /imports/sample`) that builds 2–4 random row
 from known hosts and KEV entries and imports them as a partial report for
 testing.
 
+**As built (case assignee):** cases keep team assignment (`cases.team`) and
+also carry an optional individual assignee (`cases.assignee`, migration 0017,
+active user name). `AssignUser` validates the user is active, blocks external
+containers and records `assigned` history events; the drawer has an "Assign to
+user" form (IT Security any active user; owning team only its team members),
+the Vulnerabilities list/cards show the assignee next to the team, and the
+bulk bar has an "Assign to user" action. Triage still assigns the team only.
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`
