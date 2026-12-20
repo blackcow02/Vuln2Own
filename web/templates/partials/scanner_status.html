@@ -19,7 +19,11 @@
         <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
         <input type="hidden" name="name" value="{{.Name}}">
         {{if eq $.Return "setup"}}<input type="hidden" name="return" value="setup">{{end}}
-        <button type="submit" class="primary" style="height:28px">{{icon "upload"}} Install {{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</button>
+        {{if eq .Name "scout"}}
+        <button type="button" class="primary" style="height:28px" disabled title="Docker Scout install is coming soon">{{icon "upload"}} Install Docker Scout (coming soon)</button>
+        {{else}}
+        <button type="submit" class="primary" style="height:28px">{{icon "upload"}} Install Trivy</button>
+        {{end}}
       </form>
       {{end}}
     </div>
