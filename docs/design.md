@@ -506,6 +506,13 @@ status active/disabled) and can be selected as CMDB host owners and cited in
 triage evidence; existing directory entries keep their name/team/title and only
 their status is updated. Host owner validation reads the directory.
 
+**CrowdStrike import helpers:** the CrowdStrike import panel on Scans & reports
+includes an example CSV disclosure, a template download
+(`GET /imports/template` → `crowdstrike-kev-template.csv`) and a "Generate &
+import sample data" action (`POST /imports/sample`) that builds 2–4 random rows
+from known hosts and KEV entries and imports them as a partial report for
+testing.
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

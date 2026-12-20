@@ -31,6 +31,20 @@
           <button type="submit" class="primary">{{icon "upload"}} Import CSV</button>
         </form>
         <p class="muted" style="margin-top:8px">Expected columns: Hostname, Asset criticality, Vulnerability ID, ExPRT rating, CVSS severity, Exploit status, Remediation, Vulnerable product versions, Vulnerability confidence, Days open. A <strong>complete</strong> import treats the file as the current state: findings/resources no longer present are resolved (with the reason recorded in case history). A <strong>partial</strong> import only adds or updates rows.</p>
+        <div class="row wrap" style="gap:10px;margin-top:10px;align-items:center">
+          <a class="btn" href="/imports/template">{{icon "file-text"}} Download CSV template</a>
+          <form class="inline" method="post" action="/imports/sample" data-busy="Generating…">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit">{{icon "plus"}} Generate &amp; import sample data</button>
+          </form>
+          <span class="muted">Sample data picks random hosts and KEV entries and imports as a partial report.</span>
+        </div>
+        <details style="margin-top:8px">
+          <summary class="muted" style="cursor:pointer">Example CSV rows</summary>
+          <pre class="devtools-pre" style="margin-top:6px">Hostname,Asset criticality,Vulnerability ID,ExPRT rating,CVSS severity,Exploit status,Remediation,Vulnerable product versions,Vulnerability confidence,Days open
+hr-app-02,Critical,CVE-2026-96951,Critical,High,Actively used (critical),Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085,Windows Server 2019 1809,Confirmed,21 days
+data-etl-03,High,CVE-2026-52910,High,High,No known exploitation,Update the linux kernel package,linux-signed 6.8.0-90.91,Confirmed,4 days</pre>
+        </details>
         <div class="table-wrap" style="margin-top:12px">
           <table>
             <thead><tr><th>When</th><th>File</th><th>Mode</th><th>Status</th><th>Rows</th><th>New</th><th>Resolved</th><th>Merged</th><th>Review</th><th>Rejected</th><th>Calls</th><th></th></tr></thead>

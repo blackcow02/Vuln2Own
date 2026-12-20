@@ -5,11 +5,13 @@ package web
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"sort"
@@ -499,6 +501,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case path == "/imports" && method == http.MethodPost:
 		h.importSubmit(w, r)
+		return
+	case path == "/imports/template" && method == http.MethodGet:
+		h.importTemplate(w, r)
+		return
+	case path == "/imports/sample" && method == http.MethodPost:
+		h.importSample(w, r)
 		return
 	case strings.HasPrefix(path, "/imports/") && strings.HasSuffix(path, "/confirm") && method == http.MethodPost:
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/imports/"), "/confirm")
@@ -2554,6 +2562,101 @@ type importDetailData struct {
 	Detail  core.ImportDetail
 	Message string
 	Error   string
+}
+
+const crowdStrikeHeader = "Hostname,Asset criticality,Vulnerability ID,ExPRT rating,CVSS severity,Exploit status,Remediation,Vulnerable product versions,Vulnerability confidence,Days open"
+
+// crowdStrikeCSV encodes rows with the standard CrowdStrike KEV header.
+func crowdStrikeCSV(rows [][]string) ([]byte, error) {
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	if err := w.Write([]string{"Hostname", "Asset criticality", "Vulnerability ID", "ExPRT rating", "CVSS severity", "Exploit status", "Remediation", "Vulnerable product versions", "Vulnerability confidence", "Days open"}); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if err := w.Write(row); err != nil {
+			return nil, err
+		}
+	}
+	w.Flush()
+	return buf.Bytes(), w.Error()
+}
+
+func (h *Handler) importTemplate(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireSecurity(w, r); !ok {
+		return
+	}
+	data, err := crowdStrikeCSV([][]string{
+		{"hr-app-02", "Critical", "CVE-2026-96951", "Critical", "High", "Actively used (critical)", "Install patch for Microsoft Windows Server 2019 17763 (Server): Security Update KB5131085", "Windows Server 2019 1809", "Confirmed", "21 days"},
+		{"data-etl-03", "High", "CVE-2026-52910", "High", "High", "No known exploitation", "Update the linux kernel package", "linux-signed 6.8.0-90.91", "Confirmed", "4 days"},
+	})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="crowdstrike-kev-template.csv"`)
+	_, _ = w.Write(data)
+}
+
+// importSample generates a small random CrowdStrike KEV CSV from known hosts
+// and KEV entries and imports it as a partial import, for testing the flow.
+func (h *Handler) importSample(w http.ResponseWriter, r *http.Request) {
+	sess, ok := h.requireSecurity(w, r)
+	if !ok {
+		return
+	}
+	if !h.requireCSRF(w, r, sess) {
+		return
+	}
+	ctx := r.Context()
+	hosts, _ := h.svc.ListHosts(ctx)
+	var hostNames []string
+	for _, host := range hosts {
+		if host.Hostname != "" {
+			hostNames = append(hostNames, host.Hostname)
+		}
+	}
+	if len(hostNames) == 0 {
+		hostNames = []string{"hr-app-02", "data-etl-03", "portal-web-01", "plat-cache-02"}
+	}
+	kev, _ := h.svc.KEVRecent(ctx, 60)
+	if len(kev) == 0 {
+		kev = []core.KEVItem{
+			{CVE: "CVE-2026-96951", Vendor: "Microsoft", Product: "Windows Server 2019"},
+			{CVE: "CVE-2026-52910", Vendor: "Linux", Product: "Kernel"},
+		}
+	}
+	severities := []string{"Critical", "High", "Medium"}
+	exploit := []string{"Actively used (critical)", "No known exploitation"}
+	n := 2 + rand.Intn(3)
+	rows := make([][]string, 0, n)
+	for i := 0; i < n; i++ {
+		host := hostNames[rand.Intn(len(hostNames))]
+		k := kev[rand.Intn(len(kev))]
+		product := strings.TrimSpace(k.Vendor + " " + k.Product)
+		if product == "" {
+			product = "Windows Server 2019 1809"
+		}
+		sev := severities[rand.Intn(len(severities))]
+		rows = append(rows, []string{
+			host, sev, k.CVE, sev, sev, exploit[rand.Intn(len(exploit))],
+			"Apply the vendor security update for " + product,
+			product, "Confirmed", fmt.Sprintf("%d days", rand.Intn(30)),
+		})
+	}
+	data, err := crowdStrikeCSV(rows)
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	filename := "sample-" + time.Now().UTC().Format("20060102-150405") + "-partial.csv"
+	summary, err := h.svc.ImportCrowdStrike(ctx, filename, data, sess.User.ID, "partial")
+	if err != nil {
+		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/imports/"+summary.ID+"?msg="+url.QueryEscape("Generated sample import complete"), http.StatusSeeOther)
 }
 
 func (h *Handler) importSubmit(w http.ResponseWriter, r *http.Request) {
