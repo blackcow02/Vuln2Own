@@ -211,10 +211,12 @@ type CaseFilter struct {
 	Source     string   `json:"source,omitempty"`
 	Resource   string   `json:"resource,omitempty"`
 	Team       string   `json:"team,omitempty"`
-	Unowned    bool     `json:"unowned,omitempty"` // cases with no team assigned
-	Tag        string   `json:"tag,omitempty"`     // technology tag (from finding packages)
-	Tags       []string `json:"tags,omitempty"`    // multiple technology tags (any match)
-	KEV        bool     `json:"kev,omitempty"`     // only KEV-listed cases
+	Unowned    bool     `json:"unowned,omitempty"`    // cases with no team assigned
+	Tag        string   `json:"tag,omitempty"`        // technology tag (from finding packages)
+	Tags       []string `json:"tags,omitempty"`       // multiple technology tags (any match)
+	External   string   `json:"external,omitempty"`   // "" | exclude | only — external container cases
+	CannotFix  string   `json:"cannot_fix,omitempty"` // "" | exclude | only — external containers or not_fixable
+	KEV        bool     `json:"kev,omitempty"`        // only KEV-listed cases
 	Confidence string   `json:"confidence,omitempty"`
 	Query      string   `json:"q,omitempty"`
 	Sort       string   `json:"sort,omitempty"` // column key: severity|id|resource|team|priority|kev|epss|status

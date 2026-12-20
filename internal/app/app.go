@@ -357,6 +357,26 @@ func (a *App) ListCases(ctx context.Context, f core.CaseFilter) ([]core.Case, er
 			}
 		}
 	}
+	if f.External != "" || f.CannotFix != "" {
+		filtered := cases[:0]
+		for _, c := range cases {
+			if f.External == "exclude" && c.External {
+				continue
+			}
+			if f.External == "only" && !c.External {
+				continue
+			}
+			cannotFix := c.External || c.Status == "not_fixable"
+			if f.CannotFix == "exclude" && cannotFix {
+				continue
+			}
+			if f.CannotFix == "only" && !cannotFix {
+				continue
+			}
+			filtered = append(filtered, c)
+		}
+		cases = filtered
+	}
 	return cases, err
 }
 

@@ -1028,6 +1028,14 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 		Query:      q.Get("q"),
 		KEV:        q.Get("kev") == "1",
 	}
+	switch q.Get("external") {
+	case "exclude", "only":
+		filter.External = q.Get("external")
+	}
+	switch q.Get("cannotfix") {
+	case "exclude", "only":
+		filter.CannotFix = q.Get("cannotfix")
+	}
 	for _, raw := range q["tag"] {
 		for _, part := range strings.Split(raw, ",") {
 			if t := core.TagFor(part); t != "" {
@@ -1088,6 +1096,12 @@ func (h *Handler) vulnerabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	if filter.KEV {
 		vals.Set("kev", "1")
+	}
+	if filter.External != "" {
+		vals.Set("external", filter.External)
+	}
+	if filter.CannotFix != "" {
+		vals.Set("cannotfix", filter.CannotFix)
 	}
 	if len(filter.Tags) > 0 {
 		vals.Set("tag", strings.Join(filter.Tags, ","))

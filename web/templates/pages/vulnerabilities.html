@@ -68,6 +68,20 @@
           <label class="grow">Search
             <input type="search" name="q" value="{{.Filter.Query}}" placeholder="CVE, host, image, package" style="width:100%">
           </label>
+          <label>External containers
+            <select name="external">
+              <option value="" {{if eq .Filter.External ""}}selected{{end}}>Include all</option>
+              <option value="exclude" {{if eq .Filter.External "exclude"}}selected{{end}}>Exclude external</option>
+              <option value="only" {{if eq .Filter.External "only"}}selected{{end}}>Only external</option>
+            </select>
+          </label>
+          <label>Cannot fix
+            <select name="cannotfix">
+              <option value="" {{if eq .Filter.CannotFix ""}}selected{{end}}>Include all</option>
+              <option value="exclude" {{if eq .Filter.CannotFix "exclude"}}selected{{end}}>Exclude cannot fix</option>
+              <option value="only" {{if eq .Filter.CannotFix "only"}}selected{{end}}>Only cannot fix</option>
+            </select>
+          </label>
           <label>Tag
             <select name="tag">
               <option value="">Any</option>
