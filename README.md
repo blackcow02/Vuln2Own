@@ -7,8 +7,8 @@
 
 [![Built for the Fireworks Ultra-fast Buildathon](docs/assets/buildathon-banner.svg)](https://ultra-fast-buildathon.fireworks.ai)
 
-<img src="docs/assets/motto-white.svg" alt="Every vulnerability gets an owner." height="34"><br>
-&emsp;&emsp;<img src="docs/assets/tagline.svg" alt="Because you can't Patch2Own what nobody owns." height="24">
+## *Every vulnerability gets an owner because nobody patches what nobody owns.*
+
 
 **Live demo:** https://vuln2own.fly.dev, password `demo-password` for every demo account (see [Demo accounts](#demo-accounts))\
 **Track:** [Fireworks Ultra-fast Buildathon](https://ultra-fast-buildathon.fireworks.ai), Indie, Open models only
@@ -216,15 +216,6 @@ only show the scenarios the demo tests.
 The largest benefit is in outcomes rather than hours. The 11 known-exploited
 findings (real) and the orphaned servers (synthetic test cases) are surfaced and routed, not buried in a
 2,513-row broadcast. "Fixed" also requires a clean re-test.
-
-### Fill in after a live triage run
-
-| Metric | Value |
-| --- | --- |
-| Cases judged / model calls | TODO |
-| Wall-clock time for the run | TODO |
-| Share routed by Nexus Auto | TODO (shown on Triage runs) |
-| Cases flagged `needs_review` | TODO |
 
 ### Before and after
 
@@ -529,40 +520,6 @@ served-model log shows what it picked.
 
 Nexus Analytics (Usage) and Savings screenshots go in
 [`docs/demo/screenshots/`](docs/demo/screenshots/).
-
-## Local OpenAI-compatible endpoint (development/testing only)
-
-For offline development or testing without spending Fireworks credits, the
-model layer can point at any local OpenAI-compatible server — Ollama,
-`llama-server` from llama.cpp, LM Studio, etc. The app only uses
-`<base>/chat/completions`, so no code changes are needed:
-
-```bash
-# Ollama example (small CPU-friendly model)
-ollama serve
-ollama pull qwen2.5:3b-instruct
-
-FIREWORKS_BASE_URL=http://127.0.0.1:11434/v1 \
-MODEL_DEFAULT=qwen2.5:3b-instruct \
-ALLOWED_MODELS=qwen2.5:3b-instruct \
-./vuln2own
-```
-
-`ALLOWED_MODELS` is required because any model other than `auto` is treated as
-a pin. `FIREWORKS_API_KEY` may stay unset for local servers. With
-`llama-server -m model.gguf --port 8081` use
-`FIREWORKS_BASE_URL=http://127.0.0.1:8081/v1`.
-
-Notes:
-
-- `model_calls.routing` will record `pinned` instead of `nexus-auto`.
-- Small 1–4B CPU models are slower and more likely to fail the strict JSON
-  and grounding validators, so more cases land in `needs_review`; 7–8B models
-  are more reliable if RAM allows.
-- **This is not the submitted configuration.** Hackathon submission requires
-  verified Fireworks Nexus usage and the open-weight category, so the demo and
-  deployed app stay on Nexus Auto (`MODEL_DEFAULT=auto`); this is only a
-  dev/testing escape hatch.
 
 ## Versioning
 
