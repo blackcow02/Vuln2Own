@@ -16,7 +16,7 @@
 
       {{if eq .User.Role "security"}}
       <div class="panel">
-        <h2>Docker Scout credentials</h2>
+        <h2>Docker Scout credentials <span class="badge review">Coming soon</span></h2>
         <p class="muted">Used for in-app Scout scans. Stored in SQLite and never shown again.</p>
         <form class="form-grid" method="post" action="/settings/scout">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">

@@ -4,7 +4,7 @@
   <div class="evidence-item">
     <div class="row spread">
       <span>
-        <strong>{{if eq .Name "trivy"}}Trivy{{else}}Docker Scout{{end}}</strong>
+        <strong>{{if eq .Name "trivy"}}Trivy{{else}}Docker Scout <span class="badge review">Coming soon</span>{{end}}</strong>
         {{if .Ready}}<span class="badge resolved">ready</span>
         {{else if .Available}}<span class="badge review">needs setup</span>
         {{else}}<span class="badge critical">not installed</span>{{end}}
