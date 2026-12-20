@@ -19,8 +19,9 @@ primary_region = "iad"
   # it at startup and daily). KEV/EPSS stay the bundled snapshot.
   NEWS_DIR = "/data/news"
   NEWS_AUTO_REFRESH = "on"
-  # Bundled KEV/EPSS snapshot; keep auto-refresh off in production.
-  FEEDS_AUTO_REFRESH = "off"
+  # Refresh KEV/EPSS at startup when stale (>24h) and daily into FEEDS_DIR.
+  FEEDS_AUTO_REFRESH = "on"
+  FEEDS_REFRESH_HOURS = "24"
   # COOKIE_SECURE is enabled automatically when FLY_APP_NAME is set.
   # MODEL_DEFAULT defaults to "auto" (Nexus Auto).
 
