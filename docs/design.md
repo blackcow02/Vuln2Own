@@ -74,6 +74,17 @@ reproducible builds). The version is logged at startup, returned by
 `GET /version`, and shown in the sidebar footer; unstamped builds (`go run`,
 `go test`) fall back to `v0.01-beta`. There is no separate build id.
 
+**Desktop mode (experimental branch):** the same binary can open a native
+window via Wails v2 (Linux WebKit2GTK 4.1, Windows WebView2). `vuln2own` bare
+opens the desktop window in `desktop`-tagged builds; `vuln2own serve` runs the
+web server (Docker/Fly use `serve`); `vuln2own version` prints the version.
+Desktop mode starts the existing HTTP server on `127.0.0.1:0` and loads a
+launcher page in the Wails asset server that navigates the webview to the
+loopback URL — no Wails bindings, one code path. `scripts/build-desktop.sh`
+builds Linux (CGO, `-tags "desktop production webkit2_41"`) and Windows
+(`CGO_ENABLED=0 -tags "desktop production"`). See
+[ADR 0025](adr/0025-adr-wails-desktop-shell.md).
+
 ## 4. Storage and data model
 
 SQLite (`modernc.org/sqlite`) with embedded migrations; synthetic world
