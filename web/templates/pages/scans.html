@@ -79,6 +79,9 @@ data-etl-03,High,CVE-2026-52910,High,High,No known exploitation,Update the linux
 
       <div class="panel">
         <h2>Scan an image</h2>
+        {{if .AllowedImages}}
+        <p class="muted" style="margin:0 0 10px">This demo allows scanning only these images: <strong>{{joinStrings .AllowedImages ", "}}</strong>. Each image can be scanned once — once added to scans it cannot be re-added.</p>
+        {{end}}
         <form class="form-grid" method="post" action="/scans" data-busy="Starting scan…">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="grow">Image reference
@@ -124,6 +127,7 @@ data-etl-03,High,CVE-2026-52910,High,High,No known exploitation,Update the linux
       <div class="panel">
         <div class="row spread">
           <h2>Scan schedules</h2>
+        {{if .AllowedImages}}<p class="muted" style="margin:0 0 8px">Schedules are limited to the same image list; images already added to scans cannot be re-added.</p>{{end}}
           {{template "schedule_help_button" .}}
         </div>
         {{template "schedule_help_dialog" .}}

@@ -48,3 +48,15 @@ func TestNewsAutoRefreshConfig(t *testing.T) {
 		t.Fatal("NEWS_REFRESH_HOURS not applied")
 	}
 }
+
+func TestScanAllowlistConfig(t *testing.T) {
+	t.Setenv("SCAN_ALLOWLIST", "")
+	cfg := loadConfig()
+	if len(cfg.ScanAllowlist) != 7 || cfg.ScanAllowlist[0] != "alpine:3.7" || cfg.ScanAllowlist[6] != "nginx:1.14-alpine" {
+		t.Fatalf("default allowlist = %v", cfg.ScanAllowlist)
+	}
+	t.Setenv("SCAN_ALLOWLIST", "alpine:3.9, nginx:1.14-alpine")
+	if got := loadConfig().ScanAllowlist; len(got) != 2 || got[1] != "nginx:1.14-alpine" {
+		t.Fatalf("override allowlist = %v", got)
+	}
+}

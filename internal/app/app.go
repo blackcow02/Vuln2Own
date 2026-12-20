@@ -786,6 +786,14 @@ func (a *App) ModelCallStats(ctx context.Context) (core.ModelCallStats, error) {
 	return stats, nil
 }
 
+// ScanAllowlist returns the configured in-app scan allowlist.
+func (a *App) ScanAllowlist() []string {
+	if a.scan == nil {
+		return nil
+	}
+	return a.scan.AllowedImages()
+}
+
 // ListModelCalls returns recent Nexus/Fireworks inference attempts, newest
 // first, optionally filtered by task and failures only.
 func (a *App) ListModelCalls(ctx context.Context, limit int, task string, errorsOnly bool) ([]core.ModelCall, error) {

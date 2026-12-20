@@ -1985,21 +1985,22 @@ type scanJobData struct {
 
 type scansData struct {
 	baseData
-	Job          *scanJobData
-	Schedules    []core.ScanSchedule
-	Images       []core.Image
-	Imports      []core.ImportSummary
-	Activity     []core.ScanActivity
-	Scanners     []core.ScannerStatus
-	TrivyReady   bool
-	ScoutReady   bool
-	ScannerPanel scannerStatusData
-	Message      string
-	Error        string
+	Job           *scanJobData
+	Schedules     []core.ScanSchedule
+	Images        []core.Image
+	Imports       []core.ImportSummary
+	Activity      []core.ScanActivity
+	Scanners      []core.ScannerStatus
+	TrivyReady    bool
+	ScoutReady    bool
+	ScannerPanel  scannerStatusData
+	AllowedImages []string
+	Message       string
+	Error         string
 }
 
 func (h *Handler) scansDataFor(ctx context.Context, sess auth.Session, jobID string) scansData {
-	data := scansData{baseData: h.base(sess, "Scans & reports", "scans")}
+	data := scansData{baseData: h.base(sess, "Scans & reports", "scans"), AllowedImages: h.svc.ScanAllowlist()}
 	if jobID != "" {
 		if job, err := h.svc.GetScan(ctx, jobID); err == nil {
 			done := job.Status == "done" || job.Status == "failed" || job.Status == "unchanged"

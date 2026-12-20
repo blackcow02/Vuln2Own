@@ -23,6 +23,20 @@ type config struct {
 	FeedsRefreshHours int
 	TrivyCacheDir     string
 	DevTools          bool
+	ScanAllowlist     []string
+}
+
+// defaultScanAllowlist is the demo's limited set of scannable images.
+const defaultScanAllowlist = "alpine:3.7,alpine:3.8,alpine:3.9,alpine:3.10,memcached:1.5-alpine,haproxy:1.8-alpine,nginx:1.14-alpine"
+
+func splitCSV(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func loadConfig() config {
@@ -41,6 +55,7 @@ func loadConfig() config {
 		FeedsRefreshHours: envIntOr("FEEDS_REFRESH_HOURS", 24),
 		TrivyCacheDir:     strings.TrimSpace(os.Getenv("TRIVY_CACHE_DIR")),
 		DevTools:          envBoolDefault("DEV_TOOLS", false),
+		ScanAllowlist:     splitCSV(envOr("SCAN_ALLOWLIST", defaultScanAllowlist)),
 	}
 }
 

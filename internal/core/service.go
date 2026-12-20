@@ -46,6 +46,7 @@ type Service interface {
 	ListApplications(ctx context.Context) ([]Application, error)
 	ScannerStatuses(ctx context.Context) ([]ScannerStatus, error)
 	InstallScanner(ctx context.Context, name string) error
+	ScanAllowlist() []string
 	SetupStatus(ctx context.Context) (SetupStatus, error)
 	DismissSetup(ctx context.Context) error
 	ListUsers(ctx context.Context) ([]User, error)

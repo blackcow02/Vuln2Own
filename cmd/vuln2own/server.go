@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/blackcow02/vuln2own/internal/api"
@@ -103,7 +104,10 @@ func runServer(ctx context.Context, cfg config, ready func(addr string)) error {
 		log.Printf("news auto-refresh: off (using bundled news in %s, NEWS_AUTO_REFRESH=on to enable)", cfg.NewsDir)
 	}
 
-	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds})
+	scanSvc := scan.NewService(st, scan.Options{TrivyCacheDir: cfg.TrivyCacheDir, Feeds: feeds, AllowedImages: cfg.ScanAllowlist})
+	if len(cfg.ScanAllowlist) > 0 {
+		log.Printf("image scan allowlist: %s (SCAN_ALLOWLIST to change)", strings.Join(cfg.ScanAllowlist, ", "))
+	}
 	caps := scanSvc.Capabilities()
 	log.Printf("scanners: trivy=%v scout=%v (bin dir: %s)", caps.Trivy, caps.Scout, scan.DefaultBinDir())
 	go scanSvc.WarmTrivyDB(ctx)

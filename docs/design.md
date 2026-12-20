@@ -521,6 +521,14 @@ user" form (IT Security any active user; owning team only its team members),
 the Vulnerabilities list/cards show the assignee next to the team, and the
 bulk bar has an "Assign to user" action. Triage still assigns the team only.
 
+**As built (scan allowlist):** in-app image scans and new schedules are limited
+to `SCAN_ALLOWLIST` (default `alpine:3.7`, `alpine:3.8`, `alpine:3.9`,
+`alpine:3.10`, `memcached:1.5-alpine`, `haproxy:1.8-alpine`,
+`nginx:1.14-alpine`); disallowed requests fail with the allowed list in the
+error. Once an image is tracked (added to scans or uploads) it cannot be
+re-added — scans/schedules for it are rejected with "already been added to
+scans". The Scans & reports page shows the list and the single-scan rule.
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

@@ -44,12 +44,17 @@ type Options struct {
 	Feeds         *enrich.Feeds
 	Installer     *Installer
 	BinDir        string
+	// AllowedImages limits in-app scans and schedules to this allowlist of
+	// image references (empty = no restriction).
+	AllowedImages []string
 }
 
 // Service runs scans, stores reports, computes diffs/agreement and manages
 // scheduled scans.
 type Service struct {
 	store         *store.Store
+	allowedImages []string
+	allowedSet    map[string]bool
 	runner        Runner
 	registry      DigestResolver
 	caps          Capabilities
@@ -123,7 +128,7 @@ func NewService(st *store.Store, opts Options) *Service {
 	if installer == nil {
 		installer = NewInstaller(binDir)
 	}
-	return &Service{
+	s := &Service{
 		store:         st,
 		runner:        runner,
 		registry:      registry,
@@ -137,6 +142,25 @@ func NewService(st *store.Store, opts Options) *Service {
 		trivyCacheDir: opts.TrivyCacheDir,
 		jobs:          make(map[string]core.ScanJob),
 	}
+	for _, img := range opts.AllowedImages {
+		img = strings.TrimSpace(img)
+		if img == "" {
+			continue
+		}
+		s.allowedImages = append(s.allowedImages, img)
+		if ref, err := ParseRef(img); err == nil {
+			if s.allowedSet == nil {
+				s.allowedSet = map[string]bool{}
+			}
+			s.allowedSet[imageKey(ref)] = true
+		} else {
+			if s.allowedSet == nil {
+				s.allowedSet = map[string]bool{}
+			}
+			s.allowedSet[strings.ToLower(img)] = true
+		}
+	}
+	return s
 }
 
 func (s *Service) activity(ctx context.Context, kind, image, message, reportID string) {
@@ -327,6 +351,39 @@ func (s *Service) InstallScanner(ctx context.Context, name string) error {
 }
 
 // StartScan validates the request, records a job and runs it in the background.
+// imageKey normalises a parsed ref to the allowlist key (Docker Hub library
+// prefix stripped), e.g. "alpine:3.9".
+func imageKey(r Ref) string {
+	name := strings.TrimPrefix(r.Name, "docker.io/library/")
+	name = strings.TrimPrefix(name, "library/")
+	tag := r.Tag
+	if tag == "" {
+		tag = "latest"
+	}
+	return name + ":" + tag
+}
+
+// AllowedImages returns the configured scan allowlist (may be empty).
+func (s *Service) AllowedImages() []string {
+	return append([]string(nil), s.allowedImages...)
+}
+
+// checkScanAllowed enforces the demo scan allowlist and the single-scan rule:
+// an image already present in tracked images cannot be scanned again.
+func (s *Service) checkScanAllowed(ctx context.Context, ref Ref) error {
+	if s.allowedSet != nil {
+		if !s.allowedSet[imageKey(ref)] {
+			return fmt.Errorf("%w: image scans are limited to: %s", core.ErrInvalid, strings.Join(s.allowedImages, ", "))
+		}
+	}
+	if _, err := s.store.GetImage(ctx, canonicalRef(ref)); err == nil {
+		return fmt.Errorf("%w: image %s has already been added to scans and cannot be re-added", core.ErrInvalid, imageKey(ref))
+	} else if !errors.Is(err, core.ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
 func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.ScanJob, error) {
 	raw := strings.TrimSpace(req.Image)
 	if req.Digest != "" && !strings.Contains(raw, "@") {
@@ -335,6 +392,9 @@ func (s *Service) StartScan(ctx context.Context, req core.ScanRequest) (core.Sca
 	ref, err := ParseRef(raw)
 	if err != nil {
 		return core.ScanJob{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+	}
+	if err := s.checkScanAllowed(ctx, ref); err != nil {
+		return core.ScanJob{}, err
 	}
 	scanners, err := s.resolveScanners(ctx, req.Scanners)
 	if err != nil {
@@ -993,6 +1053,9 @@ func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (co
 			ref, err := ParseRef(sched.Image)
 			if err != nil {
 				return core.ScanSchedule{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
+			}
+			if err := s.checkScanAllowed(ctx, ref); err != nil {
+				return core.ScanSchedule{}, err
 			}
 			img, err := s.store.UpsertImage(ctx, store.ImageRecord{
 				Reference:    canonicalRef(ref),

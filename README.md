@@ -430,6 +430,7 @@ gitignored — copy `.env.example` to start).
 | `FEEDS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for feed refresh |
 | `NEWS_DIR` | `data/feeds/news` | Bundled Watch news feeds (NVD, OSV, CISA alerts, MSRC) written by `scripts/fetch-news.py` |
 | `DEV_TOOLS` | `false` | Enable the dev tools drawer (Ctrl+Alt+F) showing live Nexus API calls; `1`/`on`/`true`/`yes` enables |
+| `SCAN_ALLOWLIST` | `alpine:3.7,alpine:3.8,alpine:3.9,alpine:3.10,memcached:1.5-alpine,haproxy:1.8-alpine,nginx:1.14-alpine` | Comma-separated images allowed for in-app scans/schedules (demo abuse guard); each image can be scanned once |
 | `SCANNER_BIN_DIR` | `~/.local/share/vuln2own/bin` | Where the in-app installer puts scanner binaries |
 | `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |
 | `API_URL` | — | Reserved for the remote client |
