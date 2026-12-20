@@ -15,8 +15,9 @@ primary_region = "iad"
   TRIVY_CACHE_DIR = "/data/trivy-cache"
   SYNTH_DIR = "/app/data/synthetic"
   FEEDS_DIR = "/app/data/feeds"
-  NEWS_DIR = "/app/data/feeds/news"
-  # Daily refresh of NVD/OSV/CISA/MSRC news feeds into the volume (Watch page).
+  # News feeds live on the volume (empty at first boot; the auto-refresh fills
+  # it at startup and daily). KEV/EPSS stay the bundled snapshot.
+  NEWS_DIR = "/data/news"
   NEWS_AUTO_REFRESH = "on"
   # Bundled KEV/EPSS snapshot; keep auto-refresh off in production.
   FEEDS_AUTO_REFRESH = "off"

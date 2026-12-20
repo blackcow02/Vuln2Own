@@ -29,9 +29,11 @@ hackathon demo and judges.
   `/healthz` check, `min_machines_running = 1`, `auto_stop = off`.
 - Env in `fly.toml`: `ADDR=:8080`, `DB_PATH=/data/vuln2own.db`,
   `TRIVY_CACHE_DIR=/data/trivy-cache`, `SYNTH_DIR=/app/data/synthetic`,
-  `FEEDS_DIR=/app/data/feeds`, `NEWS_DIR=/app/data/feeds/news`,
-  `NEWS_AUTO_REFRESH=on` (daily NVD/OSV/CISA/MSRC refresh into the volume),
-  `FEEDS_AUTO_REFRESH=off` (bundled KEV/EPSS snapshot).
+  `FEEDS_DIR=/app/data/feeds`, `NEWS_DIR=/data/news` (volume; empty at first
+  boot, filled by the auto-refresh), `NEWS_AUTO_REFRESH=on` (startup +
+  daily NVD/OSV/CISA/MSRC refresh into the volume), `FEEDS_AUTO_REFRESH=off`
+  (bundled KEV/EPSS snapshot). Optional `fly secrets set NVD_API_KEY=...`
+  avoids NVD's slow unauthenticated rate limit on the first fetch.
 - `COOKIE_SECURE` auto-enables when `FLY_APP_NAME` is set (Fly TLS). Demo
   accounts seeded at startup with `DEMO_PASSWORD` (default `demo-password`).
 - No `fly` CLI in this container and no git remote yet — the deploy itself
