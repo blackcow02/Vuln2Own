@@ -27,9 +27,7 @@
       </form>
       {{end}}
     </div>
-    {{if .Path}}<div class="muted mono">{{.Path}}</div>{{end}}
     {{if .Reason}}<div class="secondary">{{if .Warming}}<span class="spinner"></span> {{end}}{{.Reason}}</div>{{end}}
-    <div class="muted">{{.Hint}}</div>
     {{if and (eq .Name "scout") .Available (not .Ready)}}<div><a href="/settings">Add Docker Hub credentials in Settings →</a></div>{{end}}
   </div>
   {{end}}
