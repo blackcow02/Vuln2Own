@@ -24,6 +24,10 @@
           <span class="muted">Cards appear as each case is judged · click a card for details</span>
         </div>
         <div class="wall" id="triage-wall" hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
+        <div class="wall-summary" id="wall-summary" hidden>
+          <span>Run complete — <strong id="wall-count">0</strong> case(s) judged.</span>
+          <button type="button" class="btn-link" id="wall-toggle">Show wall</button>
+        </div>
         <div hx-ext="sse" sse-connect="/events/{{.RunID}}" sse-swap="done" hx-swap="innerHTML" style="display:none"></div>
       </div>
       {{else}}
@@ -39,6 +43,38 @@
   </div>
 </div>
 <div id="drawer"></div>
+<script>
+(function () {
+  var wall = document.getElementById('triage-wall');
+  if (!wall) return;
+  var summary = document.getElementById('wall-summary');
+  var countEl = document.getElementById('wall-count');
+  var toggle = document.getElementById('wall-toggle');
+  function scrollBottom() { wall.scrollTop = wall.scrollHeight; }
+  function collapse() {
+    if (countEl) countEl.textContent = wall.querySelectorAll('.case-card').length;
+    if (summary) summary.hidden = false;
+    wall.classList.add('collapsed');
+    if (toggle) toggle.textContent = 'Show wall';
+  }
+  var obs = new MutationObserver(function (muts) {
+    if (!wall.classList.contains('collapsed')) scrollBottom();
+    for (var i = 0; i < muts.length; i++) {
+      for (var j = 0; j < muts[i].addedNodes.length; j++) {
+        var n = muts[i].addedNodes[j];
+        if (n.nodeType === 1 && n.matches && n.matches('[data-run-done]')) collapse();
+      }
+    }
+  });
+  obs.observe(wall, { childList: true });
+  scrollBottom();
+  if (toggle) toggle.addEventListener('click', function () {
+    var collapsed = wall.classList.toggle('collapsed');
+    toggle.textContent = collapsed ? 'Show wall' : 'Hide wall';
+    if (!collapsed) scrollBottom();
+  });
+})();
+</script>
 {{template "foot" .}}
 {{end}}
 

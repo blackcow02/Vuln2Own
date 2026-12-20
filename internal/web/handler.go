@@ -2332,7 +2332,7 @@ func (h *Handler) sseFragment(ev core.Event) string {
 	case "run-started":
 		return h.renderString("sse_status", map[string]string{"Message": "Triage run started…"})
 	case "run-done":
-		return h.renderString("sse_status", map[string]string{"Message": "Triage run complete."})
+		return h.renderString("sse_status", map[string]string{"Message": "Triage run complete.", "Done": "1"})
 	case "error":
 		return h.renderString("sse_error", map[string]string{"Message": ev.Error})
 	}

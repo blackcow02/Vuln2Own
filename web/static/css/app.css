@@ -261,7 +261,11 @@ tbody tr.clickable:hover { background: var(--surface-2); }
 .tab:hover { text-decoration: none; color: var(--text-primary); }
 
 /* SSE wall */
-.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 12px; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 12px; max-height: 45vh; overflow-y: auto; align-content: start; }
+.wall.collapsed { display: none; }
+.wall-summary { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--text-secondary); font-size: 13px; }
+.wall-summary[hidden] { display: none; }
+.wall-summary .btn-link { color: var(--accent); background: none; border: none; cursor: pointer; padding: 0; font-size: 13px; text-decoration: underline; }
 .wall .case-card { cursor: pointer; }
 .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0; }
 .filters label { font-size: 11px; }
