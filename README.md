@@ -1,20 +1,302 @@
-# Vuln2Own
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo-light.svg" alt="Vuln2Own" width="320">
+</picture>
 
-**Every vulnerability gets an owner.**
 
-Vuln2Own turns findings from every security scanner into one list of real
-issues, each routed to the team that owns it. It reads Trivy JSON, Docker Scout
-SARIF and CrowdStrike KEV CSV exports, merges duplicates into one case per real
-issue, gathers owner evidence by code, and uses Fireworks Nexus Auto to judge
-owner, priority, reachability and fix in parallel — then gives each team one
-short digest covering only its own servers and container images.
 
-> Because you can't Patch2Own what nobody owns.
+[![Built for the Fireworks Ultra-fast Buildathon](docs/assets/buildathon-banner.svg)](https://ultra-fast-buildathon.fireworks.ai)
 
-Built for the **Fireworks Ultra-fast Buildathon** (Indie — Open Models, No
-Closed Models).
+<img src="docs/assets/motto-white.svg" alt="Every vulnerability gets an owner." height="34"><br>
+&emsp;&emsp;<img src="docs/assets/tagline.svg" alt="Because you can't Patch2Own what nobody owns." height="24">
 
-## What it does
+**Live demo:** https://vuln2own.fly.dev, password `demo-password` for every demo account (see [Demo accounts](#demo-accounts))\
+**Track:** [Fireworks Ultra-fast Buildathon](https://ultra-fast-buildathon.fireworks.ai), Indie, Open models only
+
+## The problem
+
+Software security findings pile up across scanners with no user or team
+identified to remediate them, so critical, actively exploited vulnerabilities
+sit unfixed.
+
+**Why now:** over the last several months, AI has sped up both sides of
+security. AI-assisted research finds and discloses vulnerabilities faster, and
+vendors ship security updates to match. The volume of advisories and patches
+reaching each team keeps growing. Most organizations still coordinate this
+work through email threads, Zoom calls, chat messages and spreadsheets. None of
+those tracks who owns a fix, whether it shipped, or whether a re-scan
+confirmed it.
+
+The same CVE on the same host shows up once in CrowdStrike, again in Trivy and
+again in Docker Scout. Owner records in the CMDB go stale when people leave.
+IT Security ends up sending one big broadcast that every engineer ignores,
+because most of it isn't theirs.
+
+**Who uses it:**
+
+- **IT Security analysts:** import and scan, triage, and route the work.
+- **Engineering teams:** see only the servers and images they own, with a
+  digest they can paste into chat.
+
+## The solution
+
+Vuln2Own merges scanner findings into one case, then uses Nexus Auto to
+assign an owner, priority and fix plan.
+
+In more detail: Vuln2Own reads Trivy JSON, Docker Scout SARIF and CrowdStrike
+KEV CSV exports. It merges duplicates into one case per real issue, gathers
+owner evidence by code, and uses Fireworks Nexus Auto to judge owner,
+priority, reachability and fix in parallel. Each team then gets one short
+digest covering only its own servers and container images.
+
+1. **Ingest:** Trivy JSON, Docker Scout SARIF and CrowdStrike KEV CSV exports
+   (upload or scan in the app), plus the bundled CISA KEV and EPSS feeds.
+2. **Merge:** an exact rule (resource + CVE) runs first. Nexus fuzzy merge
+   handles only what the rule can't decide, and every merge can be undone.
+3. **Evidence by code:** CMDB (asset inventory) owner, people directory (has the owner left?),
+   deploy log, tickets, image labels and naming patterns. The model reads this
+   evidence. It never invents it.
+4. **Judge in parallel:** four Nexus Auto calls per case (owner, priority,
+   reachability, fix). Each call returns strict JSON that is checked against
+   a schema and against the evidence. A failed check sets `needs_review`
+   instead of guessing.
+5. **Route:** each team gets one digest covering only its own resources.
+6. **Close on re-test, not self-attestation:** "Mark fixed" only moves a case
+   to *awaiting re-test*. A clean later scan or import closes it.
+
+![Case status flow](docs/demo/case-status-flow.png)
+
+## Workflow: import CrowdStrike, then triage
+
+This is the core loop. You can run it on the [live demo](https://vuln2own.fly.dev)
+or locally. The CrowdStrike exports, CMDB and directory used here are
+**synthetic** (see [Data](#data-whats-real-and-whats-synthetic)); the Trivy
+scans are real. Sign in as `security@demo.com` / `demo-password`.
+
+```mermaid
+flowchart LR
+  A[CrowdStrike KEV CSV] --> B[Import: exact merge]
+  B --> C[Nexus fuzzy merge for the rest]
+  C --> D[Current-state reconcile: new / resolved / reopened]
+  D --> E[Cases]
+  E --> F[Triage run: evidence by code]
+  F --> G[4 parallel Nexus Auto calls per case: owner, priority, reachability, fix]
+  G --> H[Team digests + case owner]
+```
+
+### 1. Import the CrowdStrike exports
+
+Go to **Scans & reports → CrowdStrike import**. Choose a file, leave
+**Report type** as *Complete*, and click **Import CSV**. Import the three
+snapshots in order:
+
+| File | Rows | What you should see |
+| --- | --- | --- |
+| `data/synthetic/crowdstrike-2026-12-01.csv` | 9 | 9 new findings become cases (status **New**) |
+| `data/synthetic/crowdstrike-2026-12-05.csv` | 10 | 2 new (`fin-batch-01`, `portal-web-01`); `hr-db-01 / CVE-2026-32202` is **resolved** because the export no longer reports it |
+| `data/synthetic/crowdstrike-2026-12-12.csv` | 11 | 2 new; `hr-db-01` **reopens**; 3 resolved (`data-etl-03`, `db-stg-01`, `hr-app-03 / CVE-2026-96951`); a duplicate `portal-web-01` row is merged by the exact rule; `hr-app-02.demo.local` goes to **Nexus fuzzy merge** and should join `hr-app-02` |
+
+Open any import from the history list to see its merge decisions (with the
+model's reasoning), the findings it resolved and why, and an **Undo** button
+for each merge.
+
+Two more behaviors you can check:
+
+- **Partial mode:** import `crowdstrike-2026-12-12-partial.csv`. A filename
+  containing `partial` selects it, or pick *Partial* under Report type. Rows
+  are added or updated, and nothing is resolved.
+- **Safety hold:** a complete export that is missing more than 20% of the
+  previous hosts is **Held for confirmation**. Nothing is resolved until you
+  click **Confirm and apply**.
+
+### 2. Run triage
+
+Go to **Triage runs → Start triage run**. For every open case without a
+verdict, the run:
+
+1. gathers evidence by code: CMDB owner, people directory status, deploy log,
+   tickets, image labels and naming patterns;
+2. makes four Nexus Auto calls in parallel (owner, priority, reachability,
+   fix), each returning strict JSON that is validated before it is saved;
+3. streams each finished case to the live wall over SSE, with counters for
+   calls, time and the Nexus Auto routing split;
+4. writes one digest per team.
+
+Cases that fail validation are flagged `needs_review`. A later run retries only
+those and the cases with no verdict.
+
+### 3. Check the result
+
+- **Vulnerabilities:** open `hr-app-02`. The CMDB owner (D. Novak) has
+  **departed**, and deploys, tickets and naming point to HR Systems. The owner
+  reasoning shows this and flags the stale record.
+- Open `db-stg-01`. It has no CMDB owner. Reassign it by hand, for example to
+  R. Iyer (Data).
+- **Teams:** each team's digest, ready to paste.
+- Sign in as an engineer (`mchen@demo.com`, `riyer@demo.com`). You see only
+  your own team's cases. **Mark fixed** moves a case to *awaiting re-test*, and
+  only a clean later import or scan closes it.
+
+You can also upload Trivy JSON or Scout SARIF reports (`data/scans/*.json`)
+before step 2. Those findings become cases in the same way.
+
+## Data: what's real and what's synthetic
+
+| Data | Real or synthetic | Source |
+| --- | --- | --- |
+| Trivy scan reports (`data/scans/`) | **Real** | Trivy scans of public images: node 14, nginx 1.18, python 3.9-slim, alpine 3.9, php 8.5-fpm |
+| CISA KEV and EPSS feeds (`data/feeds/`) | **Real** | Public CISA and FIRST feeds, bundled |
+| CMDB, people directory, deploy log, tickets, image labels | **Synthetic** | Generated from `data/synthetic/master.yaml` by `go run ./cmd/gensynth` |
+| CrowdStrike KEV CSV exports | **Synthetic** | Same generator, in CrowdStrike's KEV export column format |
+
+No real company can publish its asset inventory or staff list, so Vuln2Own
+puts a fictional organization around real scanner output. That organization
+contains deliberate traps whose correct answer is known in advance, so you can
+check the results:
+
+- `hr-app-02`: the CMDB owner has left the company (stale record).
+- `db-stg-01`: no CMDB owner at all.
+- `hr-app-02.demo.local`: the same host under a different name (tests Nexus fuzzy merge).
+- `hr-db-01 / CVE-2026-32202`: resolved on Dec 5, then reappears on Dec 12 (tests reopening).
+
+### Using your own CMDB and directory
+
+The evidence loader reads plain CSV files from `SYNTH_DIR`. To use real data,
+export from your CMDB (for example the ServiceNow `cmdb_ci_server` table) and
+your HR directory, map the columns, and point `SYNTH_DIR` at that folder:
+
+| File | Columns |
+| --- | --- |
+| `cmdb.csv` | `hostname,ip,team,service,environment,owner_name,owner_email` |
+| `directory.csv` | `name,email,team,title,status` (`active` or `departed`) |
+| `deploys.csv`, `tickets.csv`, `image-labels.json` | must exist, but a header-only CSV and `[]` are fine; owner guesses are weaker without them |
+
+Limits: the files load at startup (restart to refresh), there's no scheduled
+sync or upload page, and owner edits made in the UI are stored in SQLite, not
+written back to the CMDB.
+
+## How this maps to the judging rubric
+
+| Criterion | Where to look |
+| --- | --- |
+| **User value (40%)** | [The problem](#the-problem), [Expected impact](#expected-impact-and-assumptions), [Adoption barriers](#adoption-barriers) |
+| **Technical execution (30%)** | [Architecture](#architecture), [Failure handling](#failure-handling), [Known limitations](#known-limitations--future-work), `go test ./...` passes |
+| **Presentation (25%)** | Demo video (link: TODO) and [docs/demo/script.md](docs/demo/script.md) |
+| **Documentation (5%)** | [Workflow](#workflow-import-crowdstrike-then-triage), [Run locally](#run-locally), [Configuration](#configuration), [Reproduce the evaluation](#reproduce-the-evaluation) |
+
+## Expected impact and assumptions
+
+### Measured on the bundled data
+
+Counted directly from the files in `data/` with the same exact key the app
+uses (`internal/app/merge/exact.go`). No model is involved. The first three
+rows are **real** scanner and feed data. Rows marked *Synthetic* come from the
+fictional organization (see [Data](#data-whats-real-and-whats-synthetic)) and
+only show the scenarios the demo tests.
+
+| Signal | Count | Why it matters |
+| --- | --- | --- |
+| Raw Trivy findings across 5 real images | **2,513** | what a scanner hands an engineer |
+| Cases after the exact merge (image + package + CVE) | **2,508** | Trivy alone has few duplicates; merging pays off across tools (Trivy + Scout + CrowdStrike) |
+| Cases whose CVE is in **CISA KEV** (known exploited) | **11** (0.4%) | the findings that matter are buried |
+| *Synthetic:* servers whose CMDB owner has **left** or is **missing** | **2 of 13** | planted test cases, not a real-world rate; they show what happens without owner checks |
+| *Synthetic:* CrowdStrike rows marked *Actively used* (Dec 12) | **6 of 11** | planted test cases for prioritization |
+
+### Time saved: worked estimate (assumptions, not measurements)
+
+| Assumption | Value |
+| --- | --- |
+| Analyst time to find and verify an owner by hand (CMDB, directory, tickets) | 10 min per issue |
+| Owner checks needed per week (new KEV/critical issues after merge) | 30 |
+| Vuln2Own: analyst reviews the proposed owner and its evidence | 1 min per issue |
+
+→ about **4.5 analyst-hours a week** saved on owner lookup alone
+(30 × 9 min). Change the inputs to match your environment.
+
+The largest benefit is in outcomes rather than hours. The 11 known-exploited
+findings (real) and the orphaned servers (synthetic test cases) are surfaced and routed, not buried in a
+2,513-row broadcast. "Fixed" also requires a clean re-test.
+
+### Fill in after a live triage run
+
+| Metric | Value |
+| --- | --- |
+| Cases judged / model calls | TODO |
+| Wall-clock time for the run | TODO |
+| Share routed by Nexus Auto | TODO (shown on Triage runs) |
+| Cases flagged `needs_review` | TODO |
+
+### Before and after
+
+| What changes | Before | With Vuln2Own |
+| --- | --- | --- |
+| Duplicates across Trivy, Scout and CrowdStrike | merged by hand | one case per issue; merge decisions logged and undoable |
+| Owner | manual lookup | evidence gathered by code, owner proposed with reasoning |
+| Stale owner | found when a ticket bounces | flagged during triage |
+| What engineers receive | one org-wide broadcast | a digest scoped to their team |
+| "Fixed" means | the engineer says so | a re-test confirms it |
+
+## Adoption barriers
+
+- Connectors are **file imports** today: CrowdStrike KEV CSV, Trivy JSON and
+  Scout SARIF. There are no live API integrations yet.
+- Owner evidence comes from a **synthetic** CMDB and directory. A real
+  deployment needs CSV exports mapped to the expected columns (see
+  [Using your own CMDB](#using-your-own-cmdb-and-directory)). There's no live
+  ServiceNow or HR connector yet.
+- Sign-in uses demo accounts only. There is no SSO.
+- Scout lookups go through Docker's online service. Private company images
+  would need IT Security's approval first.
+
+## Failure handling
+
+- **Model output:** strict JSON with schema validation. Owners must be
+  grounded in the gathered evidence. Calls are retried, and anything that
+  still fails is marked `needs_review` rather than accepted.
+- **Rate and cost:** `MAX_CONCURRENCY` caps model calls in flight. Re-runs
+  judge only cases with no verdict or flagged `needs_review`. Live runs require
+  sign-in.
+- **Imports:** a complete export resolves anything it no longer reports and
+  records the reason. A *partial* export never resolves anything. Merges can be
+  undone, and suspicious imports are held for confirmation.
+- **Scanners:** image references are checked against a strict pattern and
+  passed as argument lists, never through a shell. Scans have timeouts and size
+  limits. A registry digest check skips images that haven't changed.
+- **Observability:** every model call is logged to `model_calls` (task,
+  requested and served model, routing, tokens, latency). `DEV_TOOLS=1` adds a
+  live drawer that shows the calls.
+
+## Reproduce the evaluation
+
+Follow [Workflow: import CrowdStrike, then triage](#workflow-import-crowdstrike-then-triage)
+and check each step against its expected result. Then record the triage run's
+counters in [Fill in after a live triage run](#fill-in-after-a-live-triage-run).
+
+## Technology
+
+| Layer | What we used | Why |
+| --- | --- | --- |
+| Language and server | **Go 1.27**, standard `net/http`, one binary | simple deploys; goroutines make the parallel model calls cheap |
+| UI | **htmx 2.0.4** + SSE extension, server-rendered HTML templates, Lucide icons | no JavaScript build step; the live triage wall streams over Server-Sent Events |
+| Storage | **SQLite** via `modernc.org/sqlite` (pure Go, no CGO), embedded migrations | one file on one volume; easy to reset for a demo |
+| AI | **Fireworks Nexus Auto** (`model: "auto"`) through the OpenAI-compatible Chat Completions API | open-weight models, routed per request; see [How we used Fireworks Nexus](#how-we-used-fireworks-nexus) |
+| Concurrency | `golang.org/x/sync/errgroup` + a semaphore (`MAX_CONCURRENCY`) | caps model calls in flight |
+| Auth | bcrypt (`golang.org/x/crypto`), httpOnly session cookies, CSRF tokens | role-scoped demo accounts |
+| Scanners | **Trivy** `v0.77.0`, **Docker Scout** CLI `v1.30.0` (optional) | scan in the app, or upload Trivy JSON / Scout SARIF |
+| Threat data | **CISA KEV** and **FIRST EPSS** feeds, bundled | known-exploited and exploit-likelihood signals for priority |
+| Synthetic data | `cmd/gensynth` + `gopkg.in/yaml.v3` | builds the fictional organization from one YAML file |
+| Hosting | **Fly.io**: one machine, one volume, Docker image with Trivy bundled | live demo at https://vuln2own.fly.dev |
+| Desktop (experimental) | **Wails v2** | same UI in a native window |
+| Built with | **Claude Code through the Nexus CLI** (`nexus claude on --model auto`) | all coding routed through Nexus |
+
+## Architecture
+
+One Go binary serves the htmx pages, the SSE wall and the `/api/v1` JSON API,
+and stores everything in SQLite. The web and API layers call `core.Service`
+only. See [`docs/design.md`](docs/design.md) and [`docs/adr/`](docs/adr/) for
+every decision.
+
+<details><summary>Full feature list</summary>
 
 - **Inputs:** Trivy JSON, Docker Scout SARIF (scan in-app or upload), CrowdStrike
   KEV CSV exports (import history, exact + Nexus fuzzy merge, current-state
@@ -41,15 +323,7 @@ Closed Models).
   container images (owning service) from their detail pages; edits persist in
   SQLite and feed later triage evidence.
 
-## Architecture
-
-One Go binary serves the htmx pages, HTML fragments, SSE endpoints and the
-`/api/v1` JSON API, and stores everything in SQLite. The web and API layers
-call `core.Service` only; `cmd/vuln2own` uses the in-process implementation and
-can switch to an HTTP client later via `API_URL`.
-
-See [`docs/design.md`](docs/design.md) for the as-built design and
-[`docs/adr/`](docs/adr/) for every decision.
+</details>
 
 ## Run locally
 
@@ -61,7 +335,7 @@ export FIREWORKS_API_KEY=...          # Fireworks key used for model calls
 go run ./cmd/vuln2own                 # http://localhost:8080
 ```
 
-Open `http://localhost:8080` and sign in with a demo account (quick buttons
+<a id="demo-accounts"></a>Open `http://localhost:8080` and sign in with a demo account (quick buttons
 on the login page), password `demo-password`:
 
 | Account | Role |
@@ -94,7 +368,7 @@ Demo flow:
 3. **Triage runs** → Start triage run and watch the wall fill over SSE.
 4. **Vulnerabilities** → open a case, read the evidence and reasoning, reassign
    or mark fixed.
-5. Sign in as an engineer → My team (not in the sidebar; reached via `/my-team`) shows only that team's cases and digest.
+5. Sign in as an engineer → Overview is scoped to that team (My team is still at `/my-team`).
 
 ### Scanners (optional)
 
@@ -164,8 +438,6 @@ gitignored — copy `.env.example` to start).
 | `FEEDS_AUTO_REFRESH` | `false` | Refresh KEV/EPSS at startup when older than 24h and daily while running (default off; set `true`/`1` to enable) |
 | `FEEDS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for feed refresh |
 | `NEWS_DIR` | `data/feeds/news` | Bundled Watch news feeds (NVD, OSV, CISA alerts, MSRC) written by `scripts/fetch-news.py` |
-| `NEWS_AUTO_REFRESH` | `false` | Refresh NVD/OSV/CISA/MSRC news at startup when stale and daily (`on`/`1`/`true` enables; set on in `fly.toml`) |
-| `NEWS_REFRESH_HOURS` | `24` | Stale threshold and ticker interval for news refresh |
 | `DEV_TOOLS` | `false` | Enable the dev tools drawer (Ctrl+Alt+F) showing live Nexus API calls; `1`/`on`/`true`/`yes` enables |
 | `SCANNER_BIN_DIR` | `~/.local/share/vuln2own/bin` | Where the in-app installer puts scanner binaries |
 | `COOKIE_SECURE` | auto on Fly | Force the Secure cookie flag |
@@ -173,16 +445,87 @@ gitignored — copy `.env.example` to start).
 
 ## How we used Fireworks Nexus
 
-- The whole project was built through the Nexus CLI (`nexus claude on --model
-  auto`), so build activity shows under the build key in Nexus Analytics.
-- Every runtime model call goes to Fireworks with model `auto` (Nexus Auto) and
-  is logged to `model_calls` (task, requested/served model, routing, tokens,
-  latency). The Triage runs and Overview pages show the routing split, e.g.
-  "N calls · 100% routed by Nexus Auto".
-- Open-weight only: no closed-provider keys are stored or sent, pins must be in
-  the `ALLOWED_MODELS` allowlist, and the default is `auto`.
-- A live check with `auto` returned `deepseek-v4p1-flash-1214-ultrafast`
-  (`nexus-auto`) in ~0.9 s.
+### Building with Nexus
+
+The whole project was built through the Nexus CLI (`nexus claude on --model
+auto`), so build activity shows under the build key in Nexus Analytics.
+
+### Nexus Auto in the scanner evaluation process
+
+Vuln2Own splits the work into **facts**, handled by code, and **judgments**,
+handled by Nexus Auto. Parsing, exact dedupe, KEV/EPSS lookup and evidence
+gathering are deterministic Go. The model is called only where judgment is
+needed, and every answer is checked against the facts before it is saved.
+
+```mermaid
+flowchart TD
+  S[Trivy JSON / Scout SARIF / CrowdStrike CSV] --> P[Parse + exact merge<br/>code]
+  P -->|rows the rule can't match| FM[Nexus Auto: fuzzy_merge<br/>batches of 40]
+  P --> C[Cases]
+  FM -->|high confidence: applied<br/>medium/low: review queue| C
+  C --> E[Evidence by code<br/>CMDB · directory · deploys · tickets · labels · KEV/EPSS]
+  E --> O[owner]
+  E --> PR[priority]
+  E --> R[reachability]
+  E --> F[fix]
+  O & PR & R & F --> V{Schema + grounding<br/>validators}
+  V -->|pass| SAVE[Verdict saved, owner assigned, case to Open]
+  V -->|fail twice| NR[needs_review]
+  SAVE --> D[Nexus Auto: digest<br/>one per team]
+```
+
+**Where Nexus Auto is called:**
+
+| Task | When | Input | Output (strict JSON) | Checked by code |
+| --- | --- | --- | --- | --- |
+| `fuzzy_merge` | CrowdStrike import, for rows the exact rule can't match | up to 40 candidates (asset, package, versions, CVE, source) | groups of ids with `high`/`medium`/`low` confidence and a reason | every id must come from the batch; only `high` is applied (and can be undone), `medium`/`low` go to a review queue |
+| `owner` | triage, per case | case facts + evidence list with ids | team, person, `high`/`conflicting`/`unknown`, `stale_record`, `relied_on` | `relied_on` must cite real evidence ids; a team is required unless confidence is `unknown` |
+| `priority` | triage, per case | same | `critical`/`high`/`medium`/`low` + `relied_on` | allowed values; evidence ids |
+| `reachability` | triage, per case | same | `reachable`/`not_reachable`/`unknown` + `relied_on` | allowed values; evidence ids |
+| `fix` | triage, per case | same + the fixed versions the scanners reported | outline, steps, `fixed_version` | `fixed_version` must be one the scanners reported, so the model can't invent a version |
+| `digest` | end of a triage run, per team | that team's judged cases | message + cited case ids | every case id must belong to that team's run |
+
+**How the calls run:**
+
+- **Parallel:** the four judgments for a case run at the same time, and cases
+  run concurrently up to `MAX_CONCURRENCY` (default 32) calls in flight.
+- **Deterministic settings:** `model: "auto"` and `temperature: 0`. Each call
+  sends an `x-fireworks-session-id` (for example `vuln2own:merge:<import id>`),
+  so related calls group together on the Nexus side.
+- **Retries:**
+  - **HTTP errors:** 429 and 5xx responses back off and retry, up to 3
+    attempts, honouring `Retry-After`.
+  - **Bad answers:** output that fails to parse or validate is retried once,
+    with the exact error sent back to the model ("relied_on cites unknown
+    evidence id …").
+  - **Still failing:** the case is flagged `needs_review`. Nothing unverified
+    is saved as fact.
+- **Code has the last word:**
+  - Container images marked *external* (third-party images the organization
+    runs but doesn't build) are never given an owner, whatever the model says.
+  - A case moves from **New** to **Open** only when the owner judgment
+    passed validation.
+- **Works without a model:** if no key is set or Nexus is unreachable, imports
+  still apply the exact merge and resolve findings that disappear; only fuzzy
+  merge is skipped.
+
+**Observability:** every call is written to the `model_calls` table: task,
+requested model, **served model** (from the response), routing (`nexus-auto`
+or `pinned`), tokens, latency, status, and Fireworks trace id. The Triage runs
+and Overview pages show the routing split, for example "N calls · 100% routed
+by Nexus Auto". `DEV_TOOLS=1` adds a live drawer (Ctrl+Alt+F) showing each
+request and response.
+
+**Open-weight only:** no closed-provider keys are stored or sent. The default
+is `auto`. A per-task pin (`MODEL_OWNER`, `MODEL_FIX`, and so on) must be in
+the `ALLOWED_MODELS` allowlist, or the app refuses to start. A live check with
+`auto` returned `deepseek-v4p1-flash-1214-ultrafast` (`nexus-auto`) in about
+0.9 s.
+
+**Why Nexus Auto fits:** the calls vary a lot. Owner reasoning over conflicting
+evidence is harder than choosing a priority from KEV and EPSS. Auto routes each
+request to a suitable open model without hand-tuning per task, and the
+served-model log shows what it picked.
 
 Nexus Analytics (Usage) and Savings screenshots go in
 [`docs/demo/screenshots/`](docs/demo/screenshots/).
