@@ -48,8 +48,9 @@ func TestScanAllowlistAndSingleScanRule(t *testing.T) {
 	if _, err := svc.StartScan(ctx, core.ScanRequest{Image: "alpine:3.9", Scanners: []string{"trivy"}}); err == nil || !strings.Contains(err.Error(), "already been added") {
 		t.Fatalf("duplicate scan err = %v", err)
 	}
-	if _, err := svc.SaveSchedule(ctx, core.ScanSchedule{Image: "alpine:3.9", Cadence: "daily", TimeOfDay: "02:00", Enabled: true}); err == nil || !strings.Contains(err.Error(), "already been added") {
-		t.Fatalf("duplicate schedule err = %v", err)
+	// Schedules may still target a tracked (allowlisted) image to rescan it.
+	if _, err := svc.SaveSchedule(ctx, core.ScanSchedule{Image: "alpine:3.9", Cadence: "daily", TimeOfDay: "02:00", Enabled: true}); err != nil {
+		t.Fatalf("schedule for tracked allowlisted image rejected: %v", err)
 	}
 }
 
@@ -114,5 +115,38 @@ func TestDeleteImageUntracksAndAllowsReAdd(t *testing.T) {
 	}
 	if err := svc.DeleteImage(ctx, "alpine:3.9"); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("second delete err = %v, want not found", err)
+	}
+}
+
+func TestDeleteScheduleUntracksImage(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(t.TempDir() + "/test.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := NewService(st, Options{
+		Capabilities:  Capabilities{Trivy: true, TrivyPath: "trivy"},
+		AllowedImages: []string{"alpine:3.9"},
+	})
+	sched, err := svc.SaveSchedule(ctx, core.ScanSchedule{Image: "alpine:3.9", Cadence: "daily", TimeOfDay: "02:00", Enabled: true})
+	if err != nil {
+		t.Fatalf("save schedule: %v", err)
+	}
+	if _, err := st.GetImage(ctx, "alpine:3.9"); err != nil {
+		t.Fatalf("image not tracked after schedule create: %v", err)
+	}
+	if err := svc.DeleteSchedule(ctx, sched.ID); err != nil {
+		t.Fatalf("delete schedule: %v", err)
+	}
+	if _, err := st.GetImage(ctx, "alpine:3.9"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("image still tracked after deleting last schedule: %v", err)
+	}
+	if err := svc.checkScanAllowed(ctx, mustParse(t, "alpine:3.9")); err != nil {
+		t.Fatalf("image cannot be re-added after schedule delete: %v", err)
+	}
+	// Re-adding via a new schedule works.
+	if _, err := svc.SaveSchedule(ctx, core.ScanSchedule{Image: "alpine:3.9", Cadence: "daily", TimeOfDay: "02:00", Enabled: true}); err != nil {
+		t.Fatalf("re-add schedule: %v", err)
 	}
 }

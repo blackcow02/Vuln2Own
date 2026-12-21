@@ -382,13 +382,20 @@ func (s *Service) AllowedImages() []string {
 	return append([]string(nil), s.allowedImages...)
 }
 
+// checkAllowlisted enforces the demo scan allowlist (no single-scan rule).
+func (s *Service) checkAllowlisted(ref Ref) error {
+	if s.allowedSet != nil && !s.allowedSet[imageKey(ref)] {
+		return fmt.Errorf("%w: image scans are limited to: %s", core.ErrInvalid, strings.Join(s.allowedImages, ", "))
+	}
+	return nil
+}
+
 // checkScanAllowed enforces the demo scan allowlist and the single-scan rule:
-// an image already present in tracked images cannot be scanned again.
+// an image already present in tracked images cannot be added again as a new
+// scan (schedules may still rescan tracked images).
 func (s *Service) checkScanAllowed(ctx context.Context, ref Ref) error {
-	if s.allowedSet != nil {
-		if !s.allowedSet[imageKey(ref)] {
-			return fmt.Errorf("%w: image scans are limited to: %s", core.ErrInvalid, strings.Join(s.allowedImages, ", "))
-		}
+	if err := s.checkAllowlisted(ref); err != nil {
+		return err
 	}
 	if _, err := s.store.GetImage(ctx, canonicalRef(ref)); err == nil {
 		return fmt.Errorf("%w: image %s has already been added to scans and cannot be re-added", core.ErrInvalid, imageKey(ref))
@@ -1068,7 +1075,7 @@ func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (co
 			if err != nil {
 				return core.ScanSchedule{}, fmt.Errorf("%w: %v", core.ErrInvalid, err)
 			}
-			if err := s.checkScanAllowed(ctx, ref); err != nil {
+			if err := s.checkAllowlisted(ref); err != nil {
 				return core.ScanSchedule{}, err
 			}
 			img, err := s.store.UpsertImage(ctx, store.ImageRecord{
@@ -1120,7 +1127,31 @@ func (s *Service) SaveSchedule(ctx context.Context, sched core.ScanSchedule) (co
 
 // DeleteSchedule removes a schedule.
 func (s *Service) DeleteSchedule(ctx context.Context, id int64) error {
-	return s.store.DeleteSchedule(ctx, id)
+	rec, err := s.store.GetSchedule(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.store.DeleteSchedule(ctx, id); err != nil {
+		return err
+	}
+	// Deleting the last schedule for an image untracks the image (and its scan
+	// data) so it can be added again.
+	remaining, err := s.store.ListSchedules(ctx)
+	if err != nil {
+		return err
+	}
+	for _, other := range remaining {
+		if other.ImageID == rec.ImageID {
+			return nil
+		}
+	}
+	if rec.Image != "" {
+		if err := s.store.DeleteImage(ctx, rec.Image); err != nil && !errors.Is(err, core.ErrNotFound) {
+			return err
+		}
+		s.activity(ctx, "image_deleted", rec.Image, "schedule deleted — image untracked", "")
+	}
+	return nil
 }
 
 // SetScheduleEnabled enables or disables a schedule. Enabling recomputes the

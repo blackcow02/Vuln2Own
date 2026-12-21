@@ -513,9 +513,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/scans" && method == http.MethodPost:
 		h.scanSubmit(w, r)
 		return
-	case path == "/scans/images/delete" && method == http.MethodPost:
-		h.scanImageDelete(w, r)
-		return
 	case path == "/scans/scanners/install" && method == http.MethodPost:
 		h.scannerInstall(w, r)
 		return
@@ -2047,26 +2044,6 @@ func (h *Handler) scansPage(w http.ResponseWriter, r *http.Request) {
 	data.Message = q.Get("msg")
 	data.Error = q.Get("error")
 	h.render(w, http.StatusOK, "scans.html", data)
-}
-
-func (h *Handler) scanImageDelete(w http.ResponseWriter, r *http.Request) {
-	sess, ok := h.requireSecurity(w, r)
-	if !ok {
-		return
-	}
-	if !h.requireCSRF(w, r, sess) {
-		return
-	}
-	ref := strings.TrimSpace(r.FormValue("reference"))
-	if ref == "" {
-		http.Redirect(w, r, "/scans?error="+url.QueryEscape("image reference is required"), http.StatusSeeOther)
-		return
-	}
-	if err := h.svc.DeleteImage(r.Context(), ref); err != nil {
-		http.Redirect(w, r, "/scans?error="+url.QueryEscape(err.Error()), http.StatusSeeOther)
-		return
-	}
-	http.Redirect(w, r, "/scans?msg="+url.QueryEscape("Image deleted: "+ref+" (no longer tracked; can be scanned again)"), http.StatusSeeOther)
 }
 
 func (h *Handler) scanSubmit(w http.ResponseWriter, r *http.Request) {

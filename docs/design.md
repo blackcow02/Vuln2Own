@@ -526,15 +526,20 @@ to `SCAN_ALLOWLIST` (default `alpine:3.7`, `alpine:3.8`, `alpine:3.9`,
 `alpine:3.10`, `memcached:1.5-alpine`, `haproxy:1.8-alpine`,
 `nginx:1.14-alpine`); disallowed requests fail with the allowed list in the
 error. Once an image is tracked (added to scans or uploads) it cannot be
-re-added — scans/schedules for it are rejected with "already been added to
-scans". The Scans & reports page shows the list and the single-scan rule.
+re-added as a new scan — `StartScan` rejects it with "already been added to
+scans"; schedules may still target a tracked allowlisted image to rescan it
+(and are limited to the allowlist); deleting the last schedule untracks the
+image. The Scans & reports page shows the list and the single-scan rule.
 
-**Delete tracked image:** the Tracked images table on Scans & reports has a
-Delete action (IT Security, CSRF-confirmed) → `POST /scans/images/delete` →
-`Store.DeleteImage`, which removes the image row, its reports (with diffs),
-its container findings, container cases for that resource and schedules in
-one transaction, and logs `image_deleted` activity. The image is no longer
-tracked and can be scanned/added again.
+**Tracked images / schedules lifecycle:** the Tracked images table is
+display-only; images are added and removed via scan schedules. Creating a
+schedule tracks the image (allowlist enforced); schedules may target an
+already-tracked allowlisted image to rescan it. Deleting the last schedule for
+an image calls `Store.DeleteImage`, which removes the image row, its reports
+(with diffs), container findings, container cases for that resource and
+schedules in one transaction and logs `image_deleted` activity — the image is
+no longer tracked and can be added/scanned again. Direct new scans
+(`StartScan`) still reject already-tracked images ("already been added").
 
 ## 10. API surface
 
