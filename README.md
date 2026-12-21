@@ -38,6 +38,23 @@ because most of it isn't theirs.
 - **Engineering teams:** see only the servers and images they own, with a
   digest they can paste into chat.
 
+## Key terms
+
+- **CMDB (Configuration Management Database):** the asset inventory of record
+  for the organisation — one row per server with hostname, IP, owning team,
+  service, environment, and CMDB owner name/email. Vuln2Own reads it from
+  `data/synthetic/cmdb.csv` and uses the owner/team as evidence for triage;
+  it is not written back to a real CMDB.
+- **People directory:** HR/identity list (name, email, team, title, status) used
+  to check whether an owner still works here (e.g. a departed CMDB owner is a
+  stale record). App users are synced into this directory in memory.
+- **Deploy log:** which container image build runs on which host for which
+  service (`deploys.csv`) — maps container findings back to teams/servers.
+- **KEV:** CISA's Known Exploited Vulnerabilities catalog (bundled `kev.json`);
+  **EPSS:** FIRST's Exploit Prediction Scoring System (bundled `epss.csv.gz`).
+- **Case:** one real issue, merged from findings across CrowdStrike, Trivy and
+  Scout, that gets a team owner, priority, status and history.
+
 ## The solution
 
 Vuln2Own merges scanner findings into one case, then uses Nexus Auto to
