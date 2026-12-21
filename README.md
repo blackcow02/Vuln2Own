@@ -294,7 +294,7 @@ counters in [Fill in after a live triage run](#fill-in-after-a-live-triage-run).
 | Threat data | **CISA KEV** and **FIRST EPSS** feeds, bundled | known-exploited and exploit-likelihood signals for priority |
 | Synthetic data | `cmd/gensynth` + `gopkg.in/yaml.v3` | builds the fictional organization from one YAML file |
 | Hosting | **Fly.io**: one machine, one volume, Docker image with Trivy bundled | live demo at https://vuln2own.fly.dev |
-| Desktop (experimental) | **Wails v2** | same UI in a native window |
+| Desktop (optional) | **Wails v2** | same UI in a native window (`./vuln2own` desktop build; `serve` for web) |
 | Built with | **Claude Code through the Nexus CLI** (`nexus claude on --model auto`) | all coding routed through Nexus |
 
 ## Architecture
@@ -565,8 +565,6 @@ evidence is harder than choosing a priority from KEV and EPSS. Auto routes each
 request to a suitable open model without hand-tuning per task, and the
 served-model log shows what it picked.
 
-Nexus Analytics (Usage) and Savings screenshots go in
-[`docs/demo/screenshots/`](docs/demo/screenshots/).
 
 ## Versioning
 
@@ -646,13 +644,16 @@ scripts/             fetch-feeds.sh, scan-images.sh, install-scanners.sh
 
 ## Desktop mode (Wails)
 
-The `wails-experimental-app` branch adds a native desktop window via
-[Wails v2](https://wails.io): the same binary serves the embedded UI in a
-native webview.
+The same Go binary can also run as a native desktop app via
+[Wails v2](https://wails.io) (Linux WebKit2GTK, Windows WebView2) — no Electron,
+no separate frontend build. The desktop shell starts the existing HTTP server
+on `127.0.0.1:<ephemeral port>` and opens it in a native window, so login,
+htmx and SSE work exactly as in the browser; all app behavior stays on one
+code path. See [ADR 0025](docs/adr/0025-adr-wails-desktop-shell.md).
 
 ```bash
 ./vuln2own-linux-amd64          # open the desktop app (desktop build)
-./vuln2own-linux-amd64 serve    # run the web server (default in server builds)
+./vuln2own-linux-amd64 serve    # run the web server (also default in server-only builds)
 ./vuln2own-linux-amd64 version  # print version
 ```
 
@@ -660,10 +661,15 @@ Build (Linux needs GTK3 + WebKit2GTK 4.1 dev packages):
 
 ```bash
 sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
-./scripts/build-desktop.sh   # tmp/vuln2own-linux-amd64 + tmp/vuln2own-windows-amd64.exe
+./scripts/build-desktop.sh   # tmp/vuln2own-linux-amd64 (Linux desktop) + tmp/vuln2own-windows-amd64.exe
 ```
 
-Runtime on Kubuntu/Ubuntu: `libgtk-3-0 libwebkit2gtk-4.1-0`. The Windows
-`.exe` cross-compiles without CGO and needs the WebView2 runtime (present with
-Edge on Windows 10/11). `scripts/build.sh` still builds the static
-cross-platform server binaries; Docker/Fly run `vuln2own serve`.
+- Runtime on Kubuntu/Ubuntu: `libgtk-3-0 libwebkit2gtk-4.1-0` (install the
+  WebKit one if the window fails to start: `sudo apt-get install -y libwebkit2gtk-4.1-0`).
+- The Windows `.exe` is cross-compiled without CGO (`-H=windowsgui`) and needs
+  the WebView2 runtime, present with Edge on Windows 10/11.
+- `scripts/build.sh` still builds the static cross-platform server binaries
+  (`CGO_ENABLED=0`, bare invocation = `serve`); Docker/Fly run `vuln2own serve`.
+- Desktop mode uses the same env/paths as `serve` (`DB_PATH`, `SYNTH_DIR`,
+  `FEEDS_DIR`, `NEWS_DIR`, `FIREWORKS_API_KEY`, …); it forces loopback HTTP so
+  secure cookies are disabled in that mode.
