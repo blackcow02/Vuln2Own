@@ -196,10 +196,10 @@ written back to the CMDB.
 
 | Criterion | Where to look |
 | --- | --- |
-| **User value (40%)** | [The problem](#the-problem), [Expected impact](#expected-impact-and-assumptions), [Adoption barriers](#adoption-barriers) |
-| **Technical execution (30%)** | [Architecture](#architecture), [Failure handling](#failure-handling), [Known limitations](#known-limitations--future-work), `go test ./...` passes |
-| **Presentation (25%)** | Demo video (link: TODO) and [docs/demo/script.md](docs/demo/script.md) |
-| **Documentation (5%)** | [Workflow](#workflow-import-crowdstrike-then-triage), [Run locally](#run-locally), [Configuration](#configuration), [Reproduce the evaluation](#reproduce-the-evaluation) |
+| **User value** | [The problem](#the-problem), [Expected impact](#expected-impact-and-assumptions), [Adoption barriers](#adoption-barriers) |
+| **Technical execution** | [Architecture](#architecture), [Failure handling](#failure-handling), [Known limitations](#known-limitations--future-work), `go test ./...` passes |
+| **Presentation** | Demo video and [docs/demo/script.md](docs/demo/script.md) |
+| **Documentation** | [Workflow](#workflow-import-crowdstrike-then-triage), [Run locally](#run-locally), [Configuration](#configuration), [Reproduce the evaluation](#reproduce-the-evaluation) |
 
 ## Expected impact and assumptions
 
@@ -342,6 +342,35 @@ scans (uploads work without them).
 export FIREWORKS_API_KEY=...          # Fireworks key used for model calls
 go run ./cmd/vuln2own                 # http://localhost:8080
 ```
+
+### Develop in the devcontainer
+
+The repo ships a VS Code / devcontainer setup (`.devcontainer/`) for developing
+inside a container with Go, the worktree mounts and Claude Code wired through
+Nexus.
+
+1. On the host, create `~/.fireworks.env` with a single value:
+
+   ```bash
+   FW_API_KEY=<your Fireworks API key>
+   ```
+
+   The devcontainer passes this file to the container (`--env-file`) and its
+   `postCreateCommand` logs Nexus in with the token, enables Nexus Auto
+   (`nexus auto --providers fireworks`) and runs `nexus claude on --model auto`
+   — so the container **auto-starts Nexus Claude** (routed through Nexus Auto),
+   then downloads Go modules.
+2. Open the repo folder in VS Code and **Reopen in Container** (or use the
+   devcontainer CLI). Port `8080` is forwarded; the worktree root
+   (`../../worktrees/personal/<repo>`) and `~/.gitconfig-personal` are mounted.
+3. Inside the container, run the app the same way:
+
+   ```bash
+   go run ./cmd/vuln2own serve      # http://localhost:8080
+   ```
+
+   The model-call key for the app itself is `FIREWORKS_API_KEY` (set it in
+   your shell or a project dotenv; `FW_API_KEY` is the Nexus CLI/build key).
 
 <a id="demo-accounts"></a>Open `http://localhost:8080` and sign in with a demo account (quick buttons
 on the login page), password `demo-password`:
