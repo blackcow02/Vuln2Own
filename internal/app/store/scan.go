@@ -588,6 +588,42 @@ func (s *Store) UpdateImageService(ctx context.Context, id int64, service string
 	return nil
 }
 
+// DeleteImage removes a tracked image together with its scan reports,
+// container findings and cases for that image, so it is no longer tracked and
+// can be added/scanned again. Returns core.ErrNotFound if the image is unknown.
+func (s *Store) DeleteImage(ctx context.Context, reference string) error {
+	img, err := s.GetImage(ctx, reference)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Findings from this image's reports (or any container finding on it).
+	if _, err := tx.ExecContext(ctx, `DELETE FROM findings WHERE report_id IN (SELECT id FROM reports WHERE image_id = ?)`, img.ID); err != nil {
+		return fmt.Errorf("delete image findings: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM findings WHERE asset = ? AND source IN ('trivy','scout')`, reference); err != nil {
+		return fmt.Errorf("delete image findings by asset: %w", err)
+	}
+	// Container cases for this image resource.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM cases WHERE resource = ?`, reference); err != nil {
+		return fmt.Errorf("delete image cases: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM reports WHERE image_id = ?`, img.ID); err != nil {
+		return fmt.Errorf("delete image reports: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM scan_schedules WHERE image_id = ?`, img.ID); err != nil {
+		return fmt.Errorf("delete image schedules: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM images WHERE id = ?`, img.ID); err != nil {
+		return fmt.Errorf("delete image: %w", err)
+	}
+	return tx.Commit()
+}
+
 // UpdateImageServices stores the applications/services that use an image.
 func (s *Store) UpdateImageServices(ctx context.Context, id int64, services []string) error {
 	if services == nil {

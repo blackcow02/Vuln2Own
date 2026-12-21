@@ -223,12 +223,24 @@ data-etl-03,High,CVE-2026-52910,High,High,No known exploitation,Update the linux
         <h2>Tracked images</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Image</th><th>Tag</th><th>Last scanned digest</th><th>Service</th></tr></thead>
+            <thead><tr><th>Image</th><th>Tag</th><th>Last scanned digest</th><th>Service</th><th></th></tr></thead>
             <tbody>
             {{range .Images}}
-              <tr><td><a href="/resources/container/{{.Reference}}">{{.Reference}}</a></td><td>{{.Tag}}</td><td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td><td>{{.Service}}</td></tr>
+              <tr>
+                <td><a href="/resources/container/{{.Reference}}">{{.Reference}}</a></td>
+                <td>{{.Tag}}</td>
+                <td class="mono">{{if .LastScannedDigest}}{{shortDigest .LastScannedDigest}}{{else}}<span class="muted">never</span>{{end}}</td>
+                <td>{{.Service}}</td>
+                <td>
+                  <form class="inline" method="post" action="/scans/images/delete" onsubmit="return confirm('Delete {{.Reference}} from tracked images? Its scan reports, findings and cases will be removed and it can be scanned again.')">
+                    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                    <input type="hidden" name="reference" value="{{.Reference}}">
+                    <button type="submit" class="danger" style="height:26px">{{icon "trash-2"}} Delete</button>
+                  </form>
+                </td>
+              </tr>
             {{else}}
-              <tr><td colspan="4" class="empty">No tracked images yet.</td></tr>
+              <tr><td colspan="5" class="empty">No tracked images yet.</td></tr>
             {{end}}
             </tbody>
           </table>

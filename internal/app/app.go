@@ -786,6 +786,14 @@ func (a *App) ModelCallStats(ctx context.Context) (core.ModelCallStats, error) {
 	return stats, nil
 }
 
+// DeleteImage removes a tracked image and its reports/findings/cases.
+func (a *App) DeleteImage(ctx context.Context, reference string) error {
+	if a.scan == nil {
+		return core.ErrUnavailable
+	}
+	return a.scan.DeleteImage(ctx, reference)
+}
+
 // ScanAllowlist returns the configured in-app scan allowlist.
 func (a *App) ScanAllowlist() []string {
 	if a.scan == nil {

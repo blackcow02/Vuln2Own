@@ -529,6 +529,13 @@ error. Once an image is tracked (added to scans or uploads) it cannot be
 re-added — scans/schedules for it are rejected with "already been added to
 scans". The Scans & reports page shows the list and the single-scan rule.
 
+**Delete tracked image:** the Tracked images table on Scans & reports has a
+Delete action (IT Security, CSRF-confirmed) → `POST /scans/images/delete` →
+`Store.DeleteImage`, which removes the image row, its reports (with diffs),
+its container findings, container cases for that resource and schedules in
+one transaction, and logs `image_deleted` activity. The image is no longer
+tracked and can be scanned/added again.
+
 ## 10. API surface
 
 **As built (Slice 6):** `internal/api` serves `/api/v1` JSON over `core.Service`

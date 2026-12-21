@@ -363,6 +363,20 @@ func imageKey(r Ref) string {
 	return name + ":" + tag
 }
 
+// DeleteImage removes a tracked image and its reports/findings/cases so it can
+// be scanned/added again.
+func (s *Service) DeleteImage(ctx context.Context, ref string) error {
+	canonical := ref
+	if parsed, err := ParseRef(ref); err == nil {
+		canonical = canonicalRef(parsed)
+	}
+	if err := s.store.DeleteImage(ctx, canonical); err != nil {
+		return err
+	}
+	s.activity(ctx, "image_deleted", canonical, "image removed from tracked images", "")
+	return nil
+}
+
 // AllowedImages returns the configured scan allowlist (may be empty).
 func (s *Service) AllowedImages() []string {
 	return append([]string(nil), s.allowedImages...)

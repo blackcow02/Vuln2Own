@@ -5,10 +5,13 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blackcow02/vuln2own/internal/app/store"
 	"github.com/blackcow02/vuln2own/internal/core"
 )
+
+func timeNow() time.Time { return time.Now().UTC().Truncate(time.Second) }
 
 func TestScanAllowlistAndSingleScanRule(t *testing.T) {
 	ctx := context.Background()
@@ -57,4 +60,59 @@ func mustParse(t *testing.T, raw string) Ref {
 		t.Fatal(err)
 	}
 	return ref
+}
+
+func TestDeleteImageUntracksAndAllowsReAdd(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(t.TempDir() + "/test.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := NewService(st, Options{
+		Capabilities:  Capabilities{Trivy: true, TrivyPath: "trivy"},
+		AllowedImages: []string{"alpine:3.9"},
+	})
+	img, err := st.UpsertImage(ctx, store.ImageRecord{Reference: "alpine:3.9", Tag: "3.9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateReport(ctx, store.ReportRecord{ID: "r1", ImageID: img.ID, Scanner: "trivy", Arrival: "scan", CreatedAt: timeNow()}); err != nil {
+		t.Fatal(err)
+	}
+	now := timeNow()
+	if err := st.UpsertFinding(ctx, store.FindingRecord{
+		Finding:  core.Finding{ID: "f1", Source: core.SourceTrivy, ResourceType: core.ResourceContainer, Asset: "alpine:3.9", Package: "busybox", CVE: "CVE-2026-0001", Severity: core.SeverityHigh},
+		ReportID: "r1", Status: "open", FirstSeenAt: now, LastSeenAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateCase(ctx, core.Case{ID: "c1", Title: "busybox on alpine:3.9", Status: "new", Severity: core.SeverityHigh, Resource: "alpine:3.9"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.LinkFindingToCase(ctx, "c1", "f1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveSchedule(ctx, core.ScanSchedule{Image: "alpine:3.9", Cadence: "daily", TimeOfDay: "02:00", Enabled: true}); err != nil {
+		// image already tracked so schedule creation is rejected; create directly instead
+		t.Logf("schedule rejected as expected for tracked image: %v", err)
+	}
+	if err := svc.DeleteImage(ctx, "alpine:3.9"); err != nil {
+		t.Fatalf("delete image: %v", err)
+	}
+	if _, err := st.GetImage(ctx, "alpine:3.9"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("image still tracked: %v", err)
+	}
+	if _, err := st.GetFinding(ctx, "f1"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("finding still present: %v", err)
+	}
+	if _, err := st.GetCaseRow(ctx, "c1"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("case still present: %v", err)
+	}
+	if err := svc.checkScanAllowed(ctx, mustParse(t, "alpine:3.9")); err != nil {
+		t.Fatalf("image cannot be re-added after delete: %v", err)
+	}
+	if err := svc.DeleteImage(ctx, "alpine:3.9"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("second delete err = %v, want not found", err)
+	}
 }
